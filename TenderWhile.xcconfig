@@ -1,0 +1,13 @@
+PRODUCT_BUNDLE_IDENTIFIER = com.evansasuboah.tenderwhile.dev
+PRODUCT_NAME = TenderWhile
+INFOPLIST_KEY_CFBundleDisplayName = Tenderwhile
+CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.1
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1
+SWIFT_VERSION = 6.0
+ALWAYS_SEARCH_USER_PATHS = NO
