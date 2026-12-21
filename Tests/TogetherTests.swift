@@ -37,3 +37,46 @@ import Testing
   v.send(.leave)
   #expect(v.scene == nil && v.weather == nil)
 }
+
+@Test func invitationUsesSavedNameAndWalksFromEitherSeat() {
+  #expect(Chair().invitation == "Sit with me")
+  #expect(Chair.unnamed.invitation == "Sit with me")
+  #expect(Chair(name: " Mum ").invitation == "Sit with Mum")
+  for seated in [false, true] {
+    var visit = Visit()
+    if seated { visit.send(.sit) }
+    visit.send(.together(.beside, reduced: false))
+    #expect(visit.place == .walking && visit.scene == .beside)
+    #expect(visit.fromSeat == seated)
+    visit.send(.arrive)
+    visit.send(.together(.morning, reduced: false))
+    #expect(visit.place == .chair)
+  }
+}
+
+@Test func glanceRiseStrideAndSettle() {
+  let glance = Arrival(seconds: 1)
+  #expect(glance.turn < -0.1 && glance.rise == 0 && glance.progress == 0)
+  let standing = Arrival(seconds: 2)
+  #expect(standing.rise > 0.95 && standing.progress == 0)
+  var distance = 0.0
+  for i in 0...330 {
+    let frame = Arrival(seconds: Double(i) / 60)
+    #expect(frame.progress >= distance)
+    distance = frame.progress
+  }
+  let end = Arrival(seconds: Arrival.duration)
+  #expect(end == Arrival(seconds: 100))
+  #expect(end.rise == 0 && end.progress == 1 && end.turn == 0 && end.sway == 0)
+}
+
+@Test func pausedSeatSkipsArrivalAndRestoresRoom() {
+  var visit = Visit()
+  visit.send(.sit)
+  visit.send(.toggleMotion)
+  visit.send(.together(.beside, reduced: false))
+  #expect(visit.place == .chair)
+  #expect(visit.ambience(active: true, reduced: false) == .paused)
+  visit.send(.back)
+  #expect(!visit.fromSeat && visit.scene == nil)
+}

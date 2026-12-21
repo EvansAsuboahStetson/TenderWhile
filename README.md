@@ -157,7 +157,9 @@ xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhi
 
 ## Sit with me
 
-Choose Sit with me from the room, the seated Tenderwhile menu or a saved chair. Beside You brings evening rain. One More Morning adds two steaming cups. The Quiet Between Us displays the chair’s photo only if one was saved. Until the Storm Passes draws a blanket into the foreground. Tap once to reveal the controls after they fade. VoiceOver and Reduce Motion keep them visible. Switch scenes from Weather → Sit with me. Back restores the previous room weather and lamp. Selecting a regular weather or lighting preset exits the arrangement.
+Choose Sit with me from the room, the seated Tenderwhile menu or a saved chair. A saved name changes the invitation to “Sit with Mum” or the equivalent. Beside You opens directly in evening rain. A brief dissolve introduces the lake view, then the camera glances toward the chair, rises, takes three steps and settles beside it. Skip, paused motion and Reduce Motion go straight to the seat. Switching scenes while seated skips the walk.
+
+A saved photograph stays on the table in all four scenes. One More Morning adds two steaming cups, The Quiet Between Us brings snow and Until the Storm Passes draws a blanket into the foreground. Tap once to reveal the controls after they fade. VoiceOver and Reduce Motion keep them visible. Switch scenes from Weather → the chair invitation. Back restores the previous room weather and lamp. Selecting a regular weather or lighting preset exits the arrangement.
 
 Beside.png is a generated transparent furniture sheet made for this project from the approved studies. ChairArt composites its cutouts with local chair and tray details. Metal adds light, steam and small depth offsets from the phone’s orientation. The room uses layers with limited perspective. Weather sound is off by default. AVAudioEnvironmentNode places the two channels of each local loop at opposite edges of the window and follows the same orientation as the camera. Headphones are recommended. Check spatial direction, motion comfort and performance on a physical iPhone.
 
@@ -167,4 +169,6 @@ For a simulator-only visual sweep with a sample chair and a muted audio clock ch
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -togetherFilm -testSpatial
 ```
 
-The iPhone 18 Pro simulator rendered all four scenes with a synthetic chair and muted playback clock checks. The unsigned iOS Release build and 41 tests passed with Xcode 27.2. Physical motion and listening checks remain open.
+Add `-arrivalFilm` to the sweep to include the 5.4-second arrival.
+
+The iPhone 18 Pro simulator rendered all four scenes with a synthetic chair and muted playback clock checks. The unsigned iOS Release build and 44 tests passed with Xcode 27.2. Physical motion and listening checks remain open.

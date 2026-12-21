@@ -55,18 +55,25 @@ final class RoomRenderer {
     else { return }
     let size = view.bounds.size
     let layout = RoomLayout(width: size.width, height: size.height)
-    let pose = view.pose
+    let path = view.arrival
+    let pose = path == nil ? view.pose : Approach(seconds: 0)
     let lighting = view.lighting
     let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
     view.weatherAudio?.orient(gaze)
+    let heading = path.map { Double.pi + $0.turn + $0.sway } ?? pose.yaw
     let values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
       lighting,
       SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll)),
-      SIMD4(Float(pose.yaw), Float(gaze.yaw), Float(gaze.pitch), view.stormPhase),
+      SIMD4(Float(heading), Float(gaze.yaw), Float(path?.pitch ?? gaze.pitch), view.stormPhase),
       view.sky,
-      SIMD4<Float>(view.closeTexture == nil ? 0 : 1, view.transition, 0, 0),
+      SIMD4<Float>(
+        view.closeTexture == nil ? 0 : 1, view.transition, view.framed ? 1 : 0,
+        view.fromSeat ? 1 : 0),
+      SIMD4<Float>(
+        Float(path?.rise ?? 0), Float(path?.progress ?? 1),
+        Float(path?.reveal ?? 1), path == nil ? 0 : 1),
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -186,6 +193,12 @@ final class RoomSurface: MTKView {
     return SIMD4(sources.x, sources.y, Float(clock.elapsed), mode == .off ? 0 : 1)
   }
 
+  var fromSeat = false
+  var framed = false
+  var arrival: Arrival? {
+    guard scene != nil, let start else { return nil }
+    return Arrival(seconds: CACurrentMediaTime() - start)
+  }
   private var start: Double?
   private var seated = false
   private var continuous = false
@@ -220,6 +233,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let motion: SeatMotion?
   let renderer: RoomRenderer
   let scene: Together?
+  let fromSeat: Bool
+  let framed: Bool
   let closeArt: UIImage?
   let furniture: UIImage
   let walkStart: Double?
@@ -230,7 +245,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let weatherAudio: WeatherAudio
 
   init(
-    scene: Together?, closeArt: UIImage?, weather: Weather?, weatherAudio: WeatherAudio,
+    scene: Together?, fromSeat: Bool, framed: Bool, closeArt: UIImage?, weather: Weather?,
+    weatherAudio: WeatherAudio,
     furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?,
     seated: Bool,
@@ -238,6 +254,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     brightness: Double, sun: Double
   ) {
     self.scene = scene
+    self.fromSeat = fromSeat
+    self.framed = framed
     self.closeArt = closeArt
     self.weatherAudio = weatherAudio
     rain = weather == .rain ? 1 : 0
@@ -293,7 +311,10 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     view.weatherAudio = weatherAudio
     view.sky = SIMD4(Float(rain), Float(thunder), Float(mist), Float(snow))
     view.furniture = furniture
+    view.fromSeat = fromSeat
+    view.framed = framed
     view.stage(scene, image: closeArt)
+    if walkStart != nil { view.previous = nil }
     view.motion = motion
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
     view.sources = SIMD2(Float(lamp), Float(sun))

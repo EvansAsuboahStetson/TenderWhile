@@ -11,6 +11,7 @@ import SwiftUI
   private(set) var art = ChairArt.make(Chair())
   private(set) var closeArt: UIImage?
   private var scene: Together?
+  private(set) var framed = false
   func stage(_ choice: Together?) {
     scene = choice
     var details = chair.details
@@ -21,6 +22,7 @@ import SwiftUI
         details = Chair(name: "Mum", photo: Light.outlook[.dusk]?.pngData())
       }
     #endif
+    framed = details.photo != nil
     closeArt = choice.map { ChairArt.make(details, empty: tray.empty, scene: $0) }
   }
   private let makeID: () -> UUID

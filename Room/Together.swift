@@ -13,3 +13,10 @@ enum Together: String, CaseIterable {
     }
   }
 }
+
+extension Chair {
+  var invitation: String {
+    let label = normalized.name
+    return label.isEmpty ? "Sit with me" : "Sit with \(label)"
+  }
+}

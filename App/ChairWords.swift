@@ -18,7 +18,7 @@ struct ChairMenu: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
-          TogetherMenu(selected: selected, choose: choose)
+          TogetherMenu(chair: model.chair, selected: selected, choose: choose)
           Text("What would you like to leave here?").font(.title2.weight(.light))
           VStack(spacing: 0) {
             ForEach(lines, id: \.self) { line in

@@ -70,8 +70,8 @@ struct VisitView: View {
 
   private func together(_ scene: Together) {
     editing = false
-    if visit.place == .room {
-      if audible && !reduced { footsteps.start() }
+    if visit.scene == nil && !visit.motionPaused && !reduced {
+      if audible { footsteps.start(beside: true) }
       started = CACurrentMediaTime()
     }
     visit.send(.together(scene, reduced: reduced))
@@ -119,6 +119,12 @@ struct VisitView: View {
           && CommandLine.arguments.contains("-togetherFilm")
         {
           if CommandLine.arguments.contains("-testSpatial") { visit.send(.toggleWeatherAudio) }
+          if CommandLine.arguments.contains("-arrivalFilm") {
+            audible = false
+            try? await Task.sleep(for: .seconds(2))
+            together(.beside)
+            try? await Task.sleep(for: .seconds(7))
+          }
           for choice in Together.allCases {
             visit.send(.together(choice, reduced: true))
             do { try await Task.sleep(for: .seconds(9)) } catch { return }
@@ -172,7 +178,8 @@ struct VisitView: View {
         return
       }
       do {
-        try await Task.sleep(for: .seconds(Approach.duration))
+        let duration = visit.scene == nil ? Approach.duration : Arrival.duration
+        try await Task.sleep(for: .seconds(max(0, started + duration - CACurrentMediaTime())))
         try Task.checkCancellation()
         arrive()
       } catch { return }
@@ -216,7 +223,7 @@ struct VisitView: View {
             if tracker.available { Toggle("Look around", isOn: $followPhone) }
           }
           if visit.place == .chair {
-            TogetherMenu(selected: visit.scene, choose: together)
+            TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
             Button("About this chair") {
               showWords = false
               editing = true
@@ -245,7 +252,7 @@ struct VisitView: View {
             Image(systemName: "chevron.down").font(.caption)
           }
           .frame(minHeight: 48)
-        }.accessibilityLabel("Room light").accessibilityValue(light.rawValue)
+        }.disabled(walking).accessibilityLabel("Room light").accessibilityValue(light.rawValue)
         Spacer()
         Button("Leave") { visit.send(.leave) }.frame(minWidth: 48, minHeight: 48)
       }.padding(.horizontal, 18)
@@ -288,7 +295,7 @@ struct VisitView: View {
                 HStack(spacing: 12) { choices(light) }.fixedSize()
                 VStack { choices(light) }
               }
-              TogetherMenu(selected: nil, choose: together)
+              TogetherMenu(chair: companion.chair, selected: nil, choose: together)
             } else {
               if walking {
                 // Keep the final step's hit target clear of Back as the controls change.
@@ -299,7 +306,7 @@ struct VisitView: View {
               } else if visit.place == .chair {
                 HStack(spacing: 10) {
                   Menu {
-                    TogetherMenu(selected: visit.scene, choose: together)
+                    TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
                     Divider()
                     weatherOptions
                   } label: {
@@ -391,7 +398,8 @@ struct VisitView: View {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
-        scene: visit.scene, weather: visit.weather, weatherAudio: weatherAudio,
+        scene: visit.scene, fromSeat: visit.fromSeat, framed: companion.framed,
+        weather: visit.weather, weatherAudio: weatherAudio,
         furniture: companion.art, closeArt: companion.closeArt,
         motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
