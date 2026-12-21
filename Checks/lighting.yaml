@@ -1,0 +1,26 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- launchApp
+- assertVisible: "Pendant brightness.*"
+- tapOn: "Room light.*"
+- tapOn: "Amber"
+- waitForAnimationToEnd
+- takeScreenshot: warm
+- tapOn: "Pendant brightness.*"
+- waitForAnimationToEnd
+- takeScreenshot: dim
+- swipe:
+    start: "26%,34%"
+    end: "26%,13%"
+    duration: 1650
+- takeScreenshot: bright
+- tapOn: "Room light.*"
+- tapOn: "Midnight"
+- waitForAnimationToEnd
+- takeScreenshot: night
+- tapOn: "Pendant brightness.*"
+- waitForAnimationToEnd
+- takeScreenshot: night-off
+- tapOn: "Pendant brightness.*"
+- waitForAnimationToEnd
+- takeScreenshot: night-on

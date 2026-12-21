@@ -23,14 +23,14 @@ struct VisitView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(.white).background(.black)
         } else {
-          room(light)
+          room(light, time: tick.date)
         }
       }
       .preferredColorScheme(light.dark || visit.place == .outside ? .dark : .light)
     }
   }
 
-  private func room(_ light: Light) -> some View {
+  private func room(_ light: Light, time: Date) -> some View {
     VStack(spacing: 0) {
       HStack {
         Button {
@@ -106,7 +106,19 @@ struct VisitView: View {
       }
     }
     .foregroundStyle(light.ink).tint(light.ink)
-    .background { Atmosphere(light: light, stone: visit.place == .stone) }
+    .background {
+      let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
+      let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
+      Atmosphere(
+        light: light, stone: visit.place == .stone, brightness: visit.brightness(for: light),
+        sun: min(1, max(0, (hour - 6) / 15)))
+    }
+    .overlay {
+      if visit.place != .stone {
+        PendantControl(brightness: visit.brightness(for: light)) { visit.send(.dim($0)) }
+          .ignoresSafeArea()
+      }
+    }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
     .sheet(
@@ -116,7 +128,9 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text("Touch and hold the stone, or choose Just sit. You can leave at any time.")
-          Text("Tap Tenderwhile to change the room light.")
+          Text(
+            "Tap Tenderwhile to change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
+          )
           Text(
             "This room has no live support. If you are in immediate danger, contact local emergency services."
           )

@@ -1,0 +1,118 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Raster { float4 position [[position]]; float2 uv; };
+vertex Raster fullscreen(uint id [[vertex_id]]) {
+    float2 p = float2((id << 1) & 2, id & 2);
+    return {float4(p * float2(2,-2) + float2(-1,1),0,1), p};
+}
+
+// Plan view in units of the room's width. The lateral footprint of a finite
+// emitter expands with distance behind the blocker (similar triangles).
+float occlusion(float2 p, float2 source, float2 foot, float radius, float height, float emitter) {
+    float2 ray = foot - source;
+    float t = dot(p - foot,ray) / max(dot(ray,ray),0.0001);
+    float softness = 0.004 + emitter * max(0.0,t);
+    float d = length(p - foot - ray * max(0.0,t));
+    float end = height / (1.0 - height);
+    return (1.0 - smoothstep(radius-softness,radius+softness,d)) *
+           (1.0 - smoothstep(end, end + 0.18,t));
+}
+
+float shadows(float2 p, float2 source, float emitter) {
+    float table = occlusion(p,source,float2(0.235,0.81),0.085,0.38,emitter);
+    float front = occlusion(p,source,float2(0.354,0.884),0.015,0.31,emitter);
+    float right = occlusion(p,source,float2(0.686,0.904),0.016,0.32,emitter);
+    float seat = occlusion(p,source,float2(0.58,0.795),0.215,0.52,emitter+0.06);
+    return max(max(front,right),max(table,seat*0.75));
+}
+
+float3 tile(texture2d<float> atlas, float2 uv, float2 offset) {
+    constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear);
+    float3 rgb = atlas.sample(s,(offset+uv)*0.5).rgb;
+    return rgb * rgb;
+}
+
+fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
+                         constant float4 *params [[buffer(0)]]) {
+    float4 w = params[0], frame = params[1];
+    float lamp = params[2].x, sun = params[2].y;
+    float2 p = (in.uv*frame.xy - float2(frame.x*0.5, frame.w))/frame.z + float2(0.5,0);
+    float2 uv = 0.004 + saturate(p)*0.992;
+    // Continue the plaster and floor into the control areas, preserving the cord.
+    float2 outside = float2(.008,0);
+    float stretch = smoothstep(0.0,0.10,abs(p.y-saturate(p.y)));
+    if (p.y < 0 && abs(p.x-0.288)<0.005) stretch=0;
+    float3 base = float3(0);
+    for(int i=0;i<4;i++) {
+        if(w[i] <= 0.0) continue;
+        float2 origin = float2(i%2,i/2);
+        float3 sample = tile(atlas,uv,origin);
+        if(stretch>0) {
+            float3 avg = float3(0);
+            for(int j=-4;j<=4;j++) {
+                float2 tap=uv+outside*float(j);
+                if(p.y<0 && abs(tap.x-.29)<.008) tap.x+=.014;
+                avg += tile(atlas,clamp(tap,0.004,0.996),origin);
+            }
+            sample = mix(sample,avg/9.0,stretch);
+        }
+        base += w[i]*sample;
+    }
+    float3 wall = w.x*float3(.97,.83,.68) + w.y*float3(.94,.47,.19)
+                + w.z*float3(.34,.17,.14) + w.w*float3(.075,.078,.09);
+    float2 bulb = float2(.288,.300);
+    float2 q = p-bulb;
+    float shade = 1.0-smoothstep(.030,.035,length(max(abs(q)-.039,0.0)));
+    // Perspective anchors, measured on the common atlas tile.
+    float table = smoothstep(.138,.155,p.x)*(1-smoothstep(.312,.33,p.x))*
+                  smoothstep(.62,.657,p.y)*(1-smoothstep(.839,.854,p.y));
+    float chair = smoothstep(.31,.36,p.x)*(1-smoothstep(.86,.91,p.x))*
+                  smoothstep(.40,.58,p.y)*(1-smoothstep(.78,.89,p.y));
+    float floorMask = smoothstep(.752,.806,p.y)*(1-table)*(1-chair);
+
+    // Only floor pixels can receive projected shadows. Mask the table, upholstery and throw.
+    float receiver = floorMask;
+    float leftLeg = 1.0-smoothstep(.012,.019,abs(p.x-.354));
+    float rightLeg = 1.0-smoothstep(.012,.019,abs(p.x-.69));
+    receiver *= 1.0 - max(leftLeg*(1-smoothstep(.875,.89,p.y)),rightLeg*(1-smoothstep(.89,.905,p.y)));
+    float2 ground = p;
+    float lampShadow = shadows(ground,float2(.288,.74),.095)*receiver;
+    float sunShadow = shadows(ground,float2(-.65,.46+.51*sun),.045)*receiver;
+    // A soft window mullion projected across the back wall.
+    float stripe = p.y - p.x*(.43-.17*sun) - (.055+.25*sun);
+    float window = exp(-stripe*stripe*720.0)*(1.0-smoothstep(.34,.42,p.y));
+    float daylight = dot(w,float4(1,.32,.22,0));
+    base *= 1.0-daylight*(.16*window*(1-shade)+.46*sunShadow);
+    // Sum independent irradiance estimates. Smooth out the change of plane
+    // where the floor meets the plaster and keep the table face continuous.
+    float2 floorDelta = (ground-float2(.288,.74))*float2(1.0,1.55);
+    float horizontal = 0.81/(1.0+6.5*dot(floorDelta,floorDelta));
+    float vertical = 1.0/(1.0+6.0*dot(q,q));
+    float reach = mix(vertical,horizontal,floorMask);
+    float visibility = reach*(1.0-.88*lampShadow);
+    float baked = dot(w,float4(0,.88,.68,.46));
+    float difference = lamp-baked;
+    float3 amber = float3(1,.47,.115);
+    float3 light = base * (1.0 - lampShadow*lamp*.39);
+    float dim = max(0.0,-difference)/max(.01,baked);
+    // Warmer texels carry more direct tungsten. Preserve blue skylight in shadow.
+    float tungsten = smoothstep(.0,.55,(base.r-base.b)/(base.r+.025));
+    float direct = mix(.26,1.0,tungsten) * (1.0-exp(-3.0*reach));
+    float3 residual = mix(float3(.16,.15,.14),float3(.045,.066,.11),w.w);
+    light *= mix(float3(1.0), residual, dim*direct);
+    float3 spill = amber * max(0.0,difference) * visibility *
+                   (base+0.28*sqrt(base)+.009)*2.9;
+    light += spill/(1.0+spill)*saturate(1.0-light);
+    // Relight the frosted material using the actual unlit globe as its diffuse map.
+    float3 unlit = tile(atlas,uv,float2(0.0));
+    float3 glass = unlit * dot(w,float4(1,.35,.21,.077));
+    float edge = saturate(1.0-dot(q,q)*99.0);
+    float3 litGlass = float3(1.0,.56,.18) + float3(0,.32,.29)*edge;
+    float3 globe = mix(glass,litGlass,smoothstep(0.0,.53,lamp));
+    float rim = 1.0-smoothstep(.031,.038,length(max(abs(q)-float2(.039,.041),0.0)));
+    light = mix(light,globe,rim*smoothstep(.0,.35,abs(difference)));
+    light += amber * lamp * (.085*exp(-dot(q,q)*70.0)+.012*visibility);
+    float controls = .52*(1-smoothstep(0.0,.26,in.uv.y)) + .94*smoothstep(.62,.83,in.uv.y);
+    return float4(mix(sqrt(saturate(light)),wall,controls),1);
+}

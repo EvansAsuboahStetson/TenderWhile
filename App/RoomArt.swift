@@ -78,17 +78,19 @@ extension Light {
 struct Atmosphere: View {
   let light: Light
   let stone: Bool
+  let brightness: Double
+  let sun: Double
+  @State private var renderer: RoomRenderer?
   @Environment(\.accessibilityReduceMotion) private var reduced
   var body: some View {
     ZStack {
       light.wall
-      ZStack {
-        ForEach(Light.allCases, id: \.self) { tone in
-          if tone == light {
-            tone.scene.compositingGroup().blendMode(.plusLighter).transition(.opacity)
-          }
-        }
-      }.compositingGroup()
+      if let renderer {
+        LitRoom(renderer: renderer, light: light, brightness: brightness, sun: sun)
+          .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
+      } else {
+        light.scene.id(light).brightness((brightness - light.pendant) * 0.19)
+      }
       ZStack {
         light.wall
         RadialGradient(
@@ -100,5 +102,47 @@ struct Atmosphere: View {
     .animation(reduced ? nil : .easeInOut(duration: 1.35), value: light)
     .animation(reduced ? nil : .easeInOut(duration: 0.48), value: stone)
     .ignoresSafeArea().allowsHitTesting(false)
+    .task { renderer = await RoomRenderer.load.value }
+  }
+}
+
+struct PendantControl: View {
+  let brightness: Double
+  let set: (Double) -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @State private var start: Double?
+  var body: some View {
+    GeometryReader { proxy in
+      let layout = RoomLayout(width: proxy.size.width, height: proxy.size.height)
+      let diameter = max(48, layout.side * 0.17)
+      Color.clear.frame(width: diameter, height: diameter)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+              let initial = start ?? brightness
+              start = initial
+              if abs(drag.translation.height) > 3 {
+                set(initial - drag.translation.height / 170)
+              }
+            }
+            .onEnded { drag in
+              if abs(drag.translation.height) <= 3 { toggle() }
+              start = nil
+            }
+        )
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Pendant brightness")
+        .accessibilityValue(brightness.formatted(.percent.precision(.fractionLength(0))))
+        .accessibilityAction { toggle() }
+        .accessibilityAdjustableAction { direction in
+          set(brightness + (direction == .increment ? 0.1 : -0.1))
+        }
+        .position(x: layout.lampX, y: layout.lampY)
+    }
+  }
+  private func toggle() {
+    withAnimation(reduced ? nil : .easeInOut(duration: 0.65)) { set(brightness > 0 ? 0 : 1) }
   }
 }
