@@ -27,13 +27,20 @@ struct VisitView: View {
   private enum AfterNote { case glide, depart }
   @State private var afterNote: AfterNote?
   @State private var note: NoteKind?
+  @State private var stoneArchive = false
   @State private var restoring = false
   @State private var throwing = false
   @State private var failed = false
   private var empty: Bool { companion.tray.empty }
   private func changeStone(_ empty: Bool) {
     do {
-      try companion.changeTray { $0.empty = empty }
+      try companion.changeTray { tray in
+        if empty {
+          tray.throwAway()
+        } else {
+          tray.bringStone()
+        }
+      }
       if visit.holdingStone {
         visit.send(.toggleStone)
         visit.send(.interruptLanding)
@@ -275,18 +282,25 @@ struct VisitView: View {
         model: companion, kind: kind, rest: { afterNote = .glide }, release: { afterNote = .depart }
       )
     }
-    .confirmationDialog(
-      "Would you like another stone?", isPresented: $restoring, titleVisibility: .visible
-    ) {
-      Button("Yes, bring one") { changeStone(false) }
-      Button("Cancel", role: .cancel) {}
+    .sheet(isPresented: $stoneArchive) {
+      WordsArchive(stone: true, model: companion) { stoneArchive = false }
     }
     .confirmationDialog(
-      "Throw the stone away? Your draft and saved entries will stay here.", isPresented: $throwing,
-      titleVisibility: .visible
+      companion.tray.draft == nil
+        ? "Would you like another stone?"
+        : "Recover the previous stone with its draft? This draft was left by an earlier version.",
+      isPresented: $restoring, titleVisibility: .visible
     ) {
-      Button("Throw it away") { changeStone(true) }
+      Button(companion.tray.draft == nil ? "Yes, bring one" : "Recover draft and stone") {
+        changeStone(false)
+      }
       Button("Cancel", role: .cancel) {}
+    }
+    .alert("Throw this stone away?", isPresented: $throwing) {
+      Button("Cancel", role: .cancel) {}
+      Button("Throw it away", role: .destructive) { changeStone(true) }
+    } message: {
+      Text(companion.tray.deletionWarning())
     }
     .alert("Couldn’t change the tray.", isPresented: $failed) { Button("Back", role: .cancel) {} }
     .background {
@@ -339,7 +353,7 @@ struct VisitView: View {
             "Tap the second chair to add a name or photograph. Tap it again to leave unsent words or read what you’ve left."
           )
           Text(
-            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Write or Speak lets you keep an entry on the chair, rest a draft or discard it."
+            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."
           )
           Text(
             "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
@@ -360,7 +374,7 @@ struct VisitView: View {
     VStack(spacing: 4) {
       if companion.unavailable {
         Button("Try loading again") { companion.load() }
-      } else if let draft = companion.tray.draft {
+      } else if !empty, let draft = companion.tray.draft {
         Button("Open draft") {
           switch draft {
           case .voice: note = .speak
@@ -373,8 +387,17 @@ struct VisitView: View {
           VStack { noteButtons }
         }
       }
+      if !companion.tray.entries.isEmpty {
+        Button {
+          stoneArchive = true
+        } label: {
+          Label("With this stone", systemImage: "tray").frame(minHeight: 44)
+        }
+      }
       if empty {
-        Button("Bring a stone") { restoring = true }.frame(minHeight: 44)
+        Button(companion.tray.draft == nil ? "Bring a stone" : "Recover previous stone") {
+          restoring = true
+        }.frame(minHeight: 44)
       } else {
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 26) { trayButtons }.fixedSize()

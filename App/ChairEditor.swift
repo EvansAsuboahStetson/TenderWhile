@@ -40,11 +40,6 @@ import SwiftUI
     } catch { unavailable = true }
   }
   func save(_ value: Chair) throws {
-    if unavailable && value == Chair() {
-      try store.erase()
-      update(RoomRecord())
-      return
-    }
     var next = room
     next.chair = value.normalized
     try commit(next)
@@ -155,7 +150,7 @@ struct ChairEditor: View {
         } else if model.chair.details != Chair() && !model.unavailable {
           Button("Remove saved details", role: .destructive) { removing = true }
         }
-        if !model.chair.words.isEmpty || model.unavailable {
+        if !model.chair.words.isEmpty && !model.unavailable {
           Button("Delete everything from this chair", role: .destructive) { eraseAll = true }
         }
         if failed {
@@ -188,11 +183,9 @@ struct ChairEditor: View {
           Button("Cancel", role: .cancel) {}
         }
     }
-    .confirmationDialog(
-      model.unavailable
-        ? "Permanently delete all chair and tray data, including drafts?"
-        : "Permanently delete the name, photograph, words and voice notes?", isPresented: $eraseAll,
-      titleVisibility: .visible
+    .alert(
+      "Permanently delete the name, photograph, words and voice notes on this chair? Everything with the stone will stay.",
+      isPresented: $eraseAll
     ) {
       Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
       Button("Cancel", role: .cancel) {}

@@ -10,9 +10,9 @@ Choose Hold the stone, then tap the stone once. It stays lifted and warm when yo
 
 ## Within reach
 
-Open Hold the stone or tap the tray on the right while seated. A quick flick or Slide across sends the onyx up the walnut slope. It settles within reach. Throw away requires confirmation and leaves the tray empty across launches. Tap the empty tray to bring another stone. Throwing alone leaves both the draft and saved chair entries intact.
+Open Hold the stone or tap the tray on the right while seated. A quick flick or Slide across sends the onyx up the walnut slope. It settles within reach. Throw away requires confirmation and leaves the tray empty across launches. Tap the empty tray to bring another stone. The confirmation lists saved notes, recordings and any draft. Cancel keeps them all. Confirm permanently removes those items with the stone. Sliding, setting down and leaving preserve them. A new stone starts empty.
 
-Write or Speak is optional. Record requests microphone access and captures up to two minutes. Playback is manual. Keep it moves the note to Words I’ve left on the chair. Let it rest saves one local draft, available through Open draft until kept or discarded. Let it go asks before discarding that draft and removing the stone. Deleting the chair archive leaves the separate tray draft intact. If the combined file cannot be opened, the recovery prompt covers all data.
+Write or Speak is optional. Record requests microphone access and captures up to two minutes. Playback is manual. Keep it saves the note with this stone. Tap With this stone to read, play or individually delete saved entries. Let it rest saves one local draft, available through Open draft until kept or discarded. Let it go asks before deleting the stone, its draft and all its entries. Deleting the chair archive leaves the stone intact. If the combined file cannot be opened, retry is available and destructive changes are blocked.
 
 Audio is recorded into a protected, backup-excluded working file. Stopping loads the recording into memory and removes the working file. Launch attempts to clean up interrupted recordings. Notes stay local and are accessible to anyone using the unlocked app. The archive is rewritten as a unit, so a large collection of voice notes can increase save time and memory use.
 
@@ -32,9 +32,9 @@ The system photo picker supplies only the selected image. A cloud-only original 
 
 ## Unsent words
 
-Tap any saved chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes the entire record after confirmation.
+Tap any saved chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes only the chair details and its entries after confirmation.
 
-The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 and 2 load without rewriting. The next save upgrades the record to version 3. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
+The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 through 3 load without rewriting. The next save upgrades the record to version 4. Previously kept entries stay on the chair because the old archive did not track which stone they came from. If an older build left a draft in an empty tray, the app offers to recover that previous stone explicitly. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
 
 ## Run
 
@@ -123,7 +123,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 
 ### Tray checks
 
-With the Debug simulator app installed and the QA tray initially occupied without a draft, run the sample note workflow. The QA store is separate from the standard store.
+With the Debug simulator app installed and the QA tray initially occupied without a draft or existing stone entries, run the sample note workflow. The QA store is separate from the standard store.
 
 ```sh
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -previewStone
@@ -132,4 +132,4 @@ xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhi
 xcodebuild -quiet -project TenderWhile.xcodeproj -scheme TenderWhile -configuration Release -destination 'generic/platform=iOS' -derivedDataPath .build/unsignedTray CODE_SIGNING_ALLOWED=NO build
 ```
 
-Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for iOS. Checks/verify.sh passed with 34 tests. The simulator exercised holding, writing, resting, keeping, throwing, restoring, opening the voice sheet and finding the saved entry. Actual voice capture, microphone permissions, playback routing and physical haptic feel remain unverified.
+Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for iOS. Checks/verify.sh passed with 37 tests. The simulator exercised holding, writing, resting, keeping, throwing, restoring, opening the voice sheet and finding the saved entry. Actual voice capture, microphone permissions, playback routing and physical haptic feel remain unverified.

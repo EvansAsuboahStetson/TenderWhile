@@ -122,7 +122,9 @@ private struct WordPage: View {
   private var blank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
-private struct WordsArchive: View {
+struct WordsArchive: View {
+  var stone = false
+  private var entries: [UnsentWords] { stone ? model.tray.entries : model.chair.words }
   let model: Companion
   let finish: () -> Void
   @Environment(\.dismiss) private var dismiss
@@ -132,7 +134,7 @@ private struct WordsArchive: View {
   @State private var failed = false
   var body: some View {
     NavigationStack {
-      List(model.chair.words) { entry in
+      List(entries) { entry in
         Button {
           selected = entry.id
         } label: {
@@ -151,10 +153,12 @@ private struct WordsArchive: View {
       }
       .scrollContentBackground(.hidden).background(Color.orange.opacity(0.055))
       .tint(.primary)
-      .navigationTitle("Words I’ve left").navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(stone ? "With this stone" : "Words I’ve left").navigationBarTitleDisplayMode(
+        .inline
+      )
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
       .navigationDestination(item: $selected) { id in
-        if let entry = model.chair.words.first(where: { $0.id == id }) {
+        if let entry = entries.first(where: { $0.id == id }) {
           ScrollView {
             if let bytes = entry.voice {
               VoicePlayback(data: bytes).padding(28)
@@ -181,11 +185,11 @@ private struct WordsArchive: View {
           ) {
             Button("Delete", role: .destructive) {
               do {
-                try model.remove(id)
+                if stone { try model.changeTray { $0.remove(id) } } else { try model.remove(id) }
                 selected = nil
-                if model.chair == Chair() {
+                if !stone && model.chair == Chair() {
                   finish()
-                } else if model.chair.words.isEmpty {
+                } else if entries.isEmpty {
                   dismiss()
                 }
               } catch { failed = true }

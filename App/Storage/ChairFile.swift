@@ -36,8 +36,9 @@ struct ChairFile {
     case 1:
       let details = try decoder.decode(Original.self, from: data).chair
       chair = Chair(name: details.name, photo: details.photo)
-    case 3:
-      let room = try decoder.decode(RoomRecord.self, from: data)
+    case let version where version == 3 || version == 4:
+      let room =
+        try version == 3 ? RoomRecord.previous(data) : decoder.decode(RoomRecord.self, from: data)
       guard room.valid else { throw Failure.invalid }
       return room
     case 2: chair = try decoder.decode(Record.self, from: data).chair

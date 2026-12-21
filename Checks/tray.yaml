@@ -15,6 +15,20 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "Record"
 - tapOn: "Back"
 - tapOn: "Throw away"
+- assertVisible: ".*permanently delete 1 note.*"
+- takeScreenshot: throwWarning
+- tapOn: "Cancel"
+- tapOn: "With this stone"
+- tapOn:
+    id: savedEntry
+    index: 0
+- assertVisible: "Example"
+- swipe:
+    start: "1%,50%"
+    end: "92%,50%"
+    duration: 450
+- tapOn: "Back"
+- tapOn: "Throw away"
 - tapOn: "Throw it away"
 - assertVisible: "Bring a stone"
 - takeScreenshot: quietTray
@@ -32,11 +46,6 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Bring a stone"
 - tapOn: "Yes, bring one"
 - assertVisible: "Write"
+- assertNotVisible: "With this stone"
 - tapOn: "Set it down"
 - assertVisible: "Second chair"
-- tapOn: "Second chair"
-- tapOn: "Words I’ve left"
-- tapOn:
-    id: savedEntry
-    index: 0
-- assertVisible: "Example"

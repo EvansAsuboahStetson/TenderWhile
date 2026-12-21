@@ -111,8 +111,9 @@ struct StoneNoteView: View {
           if let note {
             VStack(spacing: 8) {
               Button("Keep it") { save { try model.keep(note) } }.frame(minHeight: 44)
-              Text("Save in Words I’ve left on the chair.").font(.footnote).foregroundStyle(
-                .secondary)
+              Text("Save with this stone. Throwing it away deletes this entry too.").font(.footnote)
+                .foregroundStyle(
+                  .secondary)
               Divider()
               Button("Let it rest") {
                 save {
@@ -120,7 +121,7 @@ struct StoneNoteView: View {
                   rest()
                 }
               }.frame(minHeight: 44)
-              Text("Keep a private draft here for later.").font(.footnote).foregroundStyle(
+              Text("Keep a draft with this stone for later.").font(.footnote).foregroundStyle(
                 .secondary)
               Divider()
               Button("Let it go") {
@@ -195,26 +196,22 @@ struct StoneNoteView: View {
         stopRecording()
       }
       .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
-      .confirmationDialog(
-        closing
-          ? "Discard your unsaved changes?"
-          : "Discard this draft and throw the stone away? Saved entries stay on the chair.",
-        isPresented: $discard, titleVisibility: .visible
+      .alert(
+        closing ? "Discard your unsaved changes?" : "Throw this stone away?", isPresented: $discard
       ) {
-        Button(closing ? "Discard changes" : "Discard and throw", role: .destructive) {
+        Button(closing ? "Discard changes" : "Throw away and delete", role: .destructive) {
           if closing {
             dismiss()
           } else {
             save {
-              try model.changeTray {
-                $0.draft = nil
-                $0.empty = true
-              }
+              try model.changeTray { $0.throwAway() }
               release()
             }
           }
         }
         Button("Cancel", role: .cancel) {}
+      } message: {
+        if !closing { Text(model.tray.deletionWarning(includingDraft: true)) }
       }
       .alert(
         errorText ?? "",
