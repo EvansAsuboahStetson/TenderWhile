@@ -1,3 +1,5 @@
+import Foundation
+
 enum Light: String, CaseIterable {
   case morning, amber, dusk, midnight
 }
@@ -61,14 +63,7 @@ struct Visit: Equatable {
   }
 
   func light(at localHour: Int) -> Light {
-    if let weather { return weather.light }
-    if let override { return override }
-    switch localHour {
-    case 6..<12: return .morning
-    case 12..<17: return .amber
-    case 17..<21: return .dusk
-    default: return .midnight
-    }
+    Illumination.clock(Double(localHour), preset: weather?.light ?? override).light
   }
 
   mutating func send(_ action: Action) {
@@ -166,5 +161,25 @@ struct Visit: Equatable {
       default: break
       }
     }
+  }
+}
+
+extension Visit {
+  var followsTime: Bool { weather == nil && override == nil }
+
+  func illumination(at date: Date, site: SolarSite?, calendar: Calendar = .current) -> Illumination
+  {
+    var result: Illumination
+    if followsTime, let site {
+      let p = site.position(at: date)
+      result = .solar(p.altitude, direction: p.direction)
+    } else {
+      let time = calendar.dateComponents([.hour, .minute, .second], from: date)
+      let hour =
+        Double(time.hour ?? 0) + Double(time.minute ?? 0) / 60 + Double(time.second ?? 0) / 3600
+      result = .clock(hour, preset: weather?.light ?? override)
+    }
+    if let dimmer { result.lamp = dimmer }
+    return result
   }
 }
