@@ -116,6 +116,8 @@ extension Light {
 }
 
 struct Atmosphere: View {
+  let weather: Weather?
+  let weatherAudio: WeatherAudio
   let furniture: UIImage
   let motion: SeatMotion?
   let light: Light
@@ -132,7 +134,8 @@ struct Atmosphere: View {
       light.wall
       if let renderer {
         LitRoom(
-          furniture: furniture, motion: motion, renderer: renderer, walkStart: walkStart,
+          weather: weather, weatherAudio: weatherAudio, furniture: furniture, motion: motion,
+          renderer: renderer, walkStart: walkStart,
           seated: seated,
           ambience: ambience,
           light: light, brightness: brightness, sun: sun
@@ -166,6 +169,7 @@ struct Atmosphere: View {
         }
       }.opacity(stone ? 1 : 0)
     }
+    .animation(reduced ? nil : .easeInOut(duration: 1.35), value: weather)
     .animation(reduced ? nil : .easeInOut(duration: 1.35), value: light)
     .animation(reduced ? nil : .easeInOut(duration: 0.48), value: stone)
     .ignoresSafeArea().allowsHitTesting(false)

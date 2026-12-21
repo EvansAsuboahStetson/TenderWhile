@@ -133,3 +133,24 @@ xcodebuild -quiet -project TenderWhile.xcodeproj -scheme TenderWhile -configurat
 ```
 
 Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for iOS. Checks/verify.sh passed with 37 tests. The simulator exercised holding, writing, resting, keeping, throwing, restoring, opening the voice sheet and finding the saved entry. Actual voice capture, microphone permissions, playback routing and physical haptic feel remain unverified.
+
+## Weather at the window
+
+Choose Tenderwhile → Weather before sitting, or tap the weather icon beside Pause while seated. Clear restores your previous light. Choosing a light directly clears weather. Leave resets weather and its sound switch.
+
+- Rain at Dusk combines refracting drops and lake rings with stereo patter.
+- Distant Thunder lights the ridge, lake and room with a soft pulse. A low rumble follows about 2.6 seconds later.
+- Morning Mist drifts over the water with golden light and distant birds.
+- Midnight Snow layers falling flakes over moonlit pines with soft wind.
+
+Turn on Weather sound to listen while seated. Sound starts off, respects silent mode and stops on Pause, Help, editing, opening the tray or leaving the seat. Reduce Motion keeps a still view. The static fallback without Metal uses the matching light with the original landscape.
+
+Weather.png supplies four generated still landscapes. Metal animates the weather and lighting at runtime. Regenerate the synthesized 36-second stereo WAVs with `python3 Tools/weather.py` from the root using Python 3.12 and NumPy 2.3.5. The app has no Python dependency.
+
+The Debug iPhone 18 Pro simulator walkthrough exercised the weather menu, sound switch, Pause, Resume, Clear and Back. The unsigned Release build and 39 tests passed. Run the walkthrough and silent visual sweep with the installed Debug simulator build.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/trayQA Checks/weather.yaml
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -weatherFilm
+```

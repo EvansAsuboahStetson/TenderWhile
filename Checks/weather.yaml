@@ -1,0 +1,23 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn:
+    text: "Skip"
+    optional: true
+- tapOn: "Weather.*"
+- tapOn: "Rain at Dusk"
+- tapOn: "Weather.*"
+- tapOn: "Weather sound"
+- tapOn: "Weather.*"
+- tapOn: "Distant Thunder"
+- tapOn: "Pause room motion"
+- assertVisible: "Resume room motion"
+- tapOn: "Resume room motion"
+- tapOn: "Weather.*"
+- tapOn: "Morning Mist"
+- tapOn: "Weather.*"
+- tapOn: "Midnight Snow"
+- tapOn: "Weather.*"
+- tapOn: "Clear"
+- tapOn: "Back"
+- assertVisible: "Just sit"

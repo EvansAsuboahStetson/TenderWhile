@@ -48,6 +48,7 @@ struct VisitView: View {
     } catch { failed = true }
   }
   @State private var showWords = false
+  @State private var weatherAudio = WeatherAudio()
   @State private var footsteps = Footsteps()
   @State private var stoneSound = false
   @State private var slideSound = true
@@ -89,6 +90,15 @@ struct VisitView: View {
       try? ChairFile.live.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA"),
+          CommandLine.arguments.contains("-weatherFilm")
+        {
+          visit.send(.sit)
+          for sky in Weather.allCases {
+            visit.send(.weather(sky))
+            do { try await Task.sleep(for: .seconds(sky == .rain ? 11 : 9)) } catch { return }
+          }
+        }
         if CommandLine.arguments.contains("-previewTrayFilm")
           && CommandLine.arguments.contains("-chairQA")
         {
@@ -110,6 +120,10 @@ struct VisitView: View {
         }
       #endif
     }
+    .onChange(of: visit.soundscape(active: phase == .active && !editing), initial: true) {
+      _, choice in
+      weatherAudio.play(choice)
+    }
     .task(id: walking) {
       guard walking else {
         footsteps.stop()
@@ -129,11 +143,13 @@ struct VisitView: View {
     }
     .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
     .onChange(of: reduced) { _, value in
+      if value && visit.motionPaused && visit.place == .chair { visit.send(.toggleMotion) }
       if value && walking { arrive() }
       if value { visit.send(.finishLanding) }
     }
     .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
     .onDisappear {
+      weatherAudio.stop()
       footsteps.stop()
       tracker.configure(.off)
     }
@@ -163,12 +179,17 @@ struct VisitView: View {
               editing = true
             }
           }
+          Menu {
+            weatherOptions
+          } label: {
+            Label("Weather", systemImage: "cloud")
+          }
           Button("Follow local time") { visit.send(.lighting(nil)) }
           ForEach(Light.allCases, id: \.self) { choice in
             Button {
               visit.send(.lighting(choice))
             } label: {
-              if choice == light {
+              if choice == light && visit.weather == nil {
                 Label(choice.rawValue.capitalized, systemImage: "checkmark")
               } else {
                 Text(choice.rawValue.capitalized)
@@ -230,7 +251,14 @@ struct VisitView: View {
                   .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
                   .padding(.bottom, 66)
               } else if visit.place == .chair {
-                HStack(spacing: 16) {
+                HStack(spacing: 10) {
+                  Menu {
+                    weatherOptions
+                  } label: {
+                    Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)
+                      .overlay(Circle().stroke(light.ink))
+                  }.accessibilityLabel("Weather").accessibilityValue(
+                    visit.weather?.title ?? "Clear")
                   if !reduced {
                     Button {
                       visit.send(.toggleMotion)
@@ -312,7 +340,7 @@ struct VisitView: View {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
-        furniture: companion.art,
+        weather: visit.weather, weatherAudio: weatherAudio, furniture: companion.art,
         motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
@@ -352,6 +380,9 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
+            "Choose Weather in the Tenderwhile menu or tap the cloud while seated. Turn on Weather sound to listen while seated. Pause stills the view and sound. Clear returns to your room light."
+          )
+          Text(
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in the Tenderwhile menu."
           )
           Text(
@@ -375,6 +406,28 @@ struct VisitView: View {
     }
   }
 
+  @ViewBuilder private var weatherOptions: some View {
+    Button {
+      visit.send(.weather(nil))
+    } label: {
+      Label("Clear", systemImage: visit.weather == nil ? "checkmark" : "sun.max")
+    }
+    ForEach(Weather.allCases, id: \.self) { choice in
+      Button {
+        visit.send(.weather(choice))
+      } label: {
+        Label(choice.title, systemImage: visit.weather == choice ? "checkmark" : choice.icon)
+      }
+    }
+    Divider()
+    Toggle(
+      "Weather sound",
+      isOn: Binding(
+        get: { visit.weatherAudio },
+        set: { value in
+          if value != visit.weatherAudio { visit.send(.toggleWeatherAudio) }
+        }))
+  }
   private var stoneChoices: some View {
     VStack(spacing: 4) {
       if companion.unavailable {
