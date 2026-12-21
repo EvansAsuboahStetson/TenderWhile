@@ -197,10 +197,58 @@ float3 panel(texture2d<float> atlas, float2 uv, float4 weights) {
     return rgb;
 }
 
+// Confine water displacement to the reflection, away from the shore and curtain.
+float3 windowView(texture2d<float> outlook, float2 uv, float4 w, float t) {
+    float depth=saturate((uv.y-.46)/.125);
+    float lake=(1-smoothstep(.141,.182,abs(uv.x-.472)))*
+        smoothstep(.46,.48,uv.y)*(1-smoothstep(.543,.564,uv.y));
+    float shoreline=.46+.031*(1-smoothstep(.28,.47,uv.x));
+    lake*=smoothstep(shoreline,shoreline+.012,uv.y);
+    float2 sampleUV=uv;
+    float wave=0;
+    if(lake>0) {
+        float phase=log(1+depth*3)*60;
+        wave=sin(phase-2.1*t+3*sin(uv.x*37+t*.72))*.55+
+             sin(phase*1.73+1.32*t+uv.x*84)*.28+sin(phase*3.2-2.8*t-uv.x*39)*.17;
+        sampleUV+=lake*float2(.0028*sin(phase+t*1.3),wave*(.002+.005*depth));
+    }
+    float3 color=panel(outlook,sampleUV,w);
+    if(lake>0) {
+        float reflection=exp(-pow(abs(uv.x-.519)*16,2.0));
+        float glint=smoothstep(.54,.95,wave)*lake;
+        color*=1+.22*wave*lake;
+        color+=glint*(.035+.22*reflection)*mix(float3(1,.76,.46),float3(.42,.66,1),w.w);
+    }
+    // Wind carries two strata of translucent cloud across the arch.
+    float2 skyPoint=(uv-float2(.46,.252))*float2(4.18,6.95);
+    float sky=(1-smoothstep(.83,.98,length(skyPoint)))*(1-smoothstep(.27,.315,uv.y))*
+        (1-smoothstep(.55,.62,uv.x));
+    if(sky>0) {
+        float2 p=uv*float2(10,34);
+        float cloud=canopy(p-float2(t*.103,0))*.72+canopy(p*2.4-float2(t*.19,0))*.28;
+        float haze=sky*smoothstep(.31,.83,cloud);
+        color=mix(color,float3(.89,.93,1),haze*(.25*w.x+.095*w.y+.065*w.z));
+        color*=1-.38*haze*w.w;
+        // Occasional distant birds glide together above the ridge.
+        float time=fmod(t+2.,31.);
+        if(time<10. && w.w<1.) {
+            for(int i=0;i<3;i++) {
+                float2 r=uv-float2(.235+.047*time-.028*i,.234+.014*sin(time*.65)+.012*i);
+                float wing=abs(r.x)*(.43+.28*sin(t*5.1+i));
+                float silhouette=(1-smoothstep(.0005,.0016,abs(r.y+wing)))*
+                    (1-smoothstep(.005,.010,abs(r.x)));
+                color*=1-.73*sky*silhouette*(1-w.w);
+            }
+        }
+    }
+    return color;
+}
+
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
-                         texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]],
+                         texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
                          constant float4 *params [[buffer(0)]]) {
-    float yaw=params[4].x;
+    float yaw=params[4].x+params[4].y;
+    float pitch=params[4].z;
     if(yaw==0) return entrance(in.uv,atlas,params);
     // Rotate a ray from the phone through the three overlapping views.
     const float focal=.94;
@@ -218,20 +266,22 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                 + w.z*float3(.34,.17,.14) + w.w*float3(.075,.078,.09);
     float delta=params[2].x-dot(w,float4(0,.88,.68,.46));
     float3 rgb=0;
-    if(angle<2.68) {
-        float2 uv=float2(.5+.265*tan(angle-M_PI_F*.5),.40+.91*y/max(.8,sin(angle)));
-        rgb=panel(side,uv,w)*(1+.35*delta);
+    float separation=abs(angle-M_PI_F);
+    if(separation>.46) {
+        // Curve the side walls toward the approach, with the alcove and tree
+        // centered at the comfortable seated turning angle.
+        float offset=separation-1.15;
+        float arc=.43*min(offset,.4)+.29*max(0.,offset-.4);
+        float2 uv=float2(.5+sign(angle-M_PI_F)*arc,.46+.92*(y/max(.86,cos(offset))-pitch));
+        rgb=(angle<M_PI_F ? panel(side,uv,w) : panel(olive,uv,w))*(1+.35*delta);
     }
-    if(angle>2.51) {
+    if(separation<.56) {
         float a=angle-M_PI_F;
-        float2 uv=float2(.5+.84*focal*tan(a),.395+1.12*y/cos(a));
+        float2 uv=float2(.5+.84*focal*tan(a),.395+1.12*(y/cos(a)-pitch));
         // Nearby armrests rise into view faster than the distant horizon.
         uv.y+=(params[3].y-.153)*(.52+1.07*smoothstep(.49,.95,uv.y));
         float t=params[2].z;
-        float lake=(1-smoothstep(.16,.225,abs(uv.x-.46)))*
-            smoothstep(.46,.49,uv.y)*(1-smoothstep(.56,.60,uv.y));
-        uv.x+=lake*.0015*sin(uv.y*390+t*1.8)*sin(t*.72+uv.x*19);
-        float3 seat=panel(outlook,uv,w);
+        float3 seat=windowView(outlook,uv,w,t);
         float2 d=(uv-float2(.839,.23))*float2(1,1.5);
         float glow=exp(-dot(d,d)*14);
         float glass=1-smoothstep(.07,.101,length(d));
@@ -239,7 +289,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         seat+=max(delta,0.)*float3(1,.52,.17)*(.035+.34*glow+.58*glass);
         float breeze=canopy(uv*float2(7,12)+float2(.31*sin(t*.55),t*.05));
         seat*=1+.15*(breeze-.5)*smoothstep(.6,.76,uv.y)*smoothstep(0.,2.,t);
-        rgb=mix(rgb,seat,smoothstep(2.51,2.68,angle));
+        rgb=mix(seat,rgb,smoothstep(.46,.56,separation));
     }
     float veil=.55*(1-smoothstep(.02,.22,in.uv.y))+.92*smoothstep(.78,.965,in.uv.y);
     float3 color=mix(sqrt(saturate(rgb)),wall,veil);

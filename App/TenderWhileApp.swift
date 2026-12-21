@@ -24,6 +24,11 @@ struct VisitView: View {
   @State private var visit = Visit()
   @State private var footsteps = Footsteps()
   @State private var audible = true
+  @State private var tracker = SeatMotion()
+  @State private var followPhone = true
+  private var motion: SeatMotion? {
+    visit.place == .chair && followPhone && !reduced && tracker.available ? tracker : nil
+  }
   @State private var started = 0.0
   private var walking: Bool { visit.place == .walking }
 
@@ -65,7 +70,11 @@ struct VisitView: View {
     .onChange(of: phase) { _, value in if value != .active && walking { arrive() } }
     .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
     .onChange(of: reduced) { _, value in if value && walking { arrive() } }
-    .onDisappear { footsteps.stop() }
+    .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
+    .onDisappear {
+      footsteps.stop()
+      tracker.configure(.off)
+    }
   }
 
   private func room(_ light: Light, time: Date) -> some View {
@@ -80,6 +89,7 @@ struct VisitView: View {
         Menu {
           if !reduced {
             Toggle("Footsteps", isOn: $audible)
+            if tracker.available { Toggle("Look around", isOn: $followPhone) }
           }
           Button("Follow local time") { visit.send(.lighting(nil)) }
           ForEach(Light.allCases, id: \.self) { choice in
@@ -148,6 +158,14 @@ struct VisitView: View {
                     }.accessibilityLabel(
                       visit.motionPaused ? "Resume room motion" : "Pause room motion")
                   }
+                  if let motion, !visit.motionPaused {
+                    Button {
+                      motion.center()
+                    } label: {
+                      Image(systemName: "scope").font(.body).frame(width: 50, height: 50)
+                        .overlay(Circle().stroke(light.ink, lineWidth: 1))
+                    }.accessibilityLabel("Recenter view")
+                  }
                   pill("Back", .back, light)
                 }
               } else {
@@ -169,6 +187,7 @@ struct VisitView: View {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
+        motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
         ambience: visit.ambience(active: phase == .active, reduced: reduced),
@@ -177,7 +196,9 @@ struct VisitView: View {
     }
     .overlay {
       if visit.place != .stone && !walking {
-        PendantControl(seated: visit.place == .chair, brightness: visit.brightness(for: light)) {
+        PendantControl(
+          motion: motion, seated: visit.place == .chair, brightness: visit.brightness(for: light)
+        ) {
           visit.send(.dim($0))
         }
         .ignoresSafeArea()
@@ -191,6 +212,9 @@ struct VisitView: View {
     ) {
       NavigationStack {
         List {
+          Text(
+            "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in the Tenderwhile menu."
+          )
           Text("Touch and hold the stone, or choose Just sit. You can leave at any time.")
           Text(
             "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."

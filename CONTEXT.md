@@ -10,3 +10,5 @@ A **visit** lasts from entering to leaving. **Outside** is a neutral screen afte
 - For future private writing, put save, read and erase behind one storage seam. Keep filenames, encryption and failure handling out of views. Implement a test adapter and on-device adapter together when there is a real persistence requirement.
 
 The approach is a short, interruptible visit state. Approach.swift computes the four steps, half turn and seated camera pose from elapsed seconds. Footsteps.swift owns the audio player and the sound ends with this state. SittingClock.swift advances only during active seated ambience. The renderer projects the room, computes dappled shadows and draws small particles in the light. Pause freezes their positions. A debug-only switch simulates the visit's reduced-motion policy for UI checks.
+
+SeatMotion.swift owns Core Motion and polls on render frames. Gaze.swift filters relative angles and locates the pendant. Relight.txt uses the same angles to project the side walls and lake and animates the outdoor view on the seated clock.

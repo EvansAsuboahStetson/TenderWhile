@@ -79,6 +79,7 @@ extension Light {
 }
 
 struct Atmosphere: View {
+  let motion: SeatMotion?
   let light: Light
   let stone: Bool
   let walkStart: Double?
@@ -93,7 +94,8 @@ struct Atmosphere: View {
       light.wall
       if let renderer {
         LitRoom(
-          renderer: renderer, walkStart: walkStart, seated: seated, ambience: ambience,
+          motion: motion, renderer: renderer, walkStart: walkStart, seated: seated,
+          ambience: ambience,
           light: light, brightness: brightness, sun: sun
         )
         .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
@@ -120,10 +122,15 @@ struct Atmosphere: View {
     .animation(reduced ? nil : .easeInOut(duration: 0.48), value: stone)
     .ignoresSafeArea().allowsHitTesting(false)
     .task { renderer = await RoomRenderer.load.value }
+    .onChange(of: renderer != nil && motion != nil ? ambience : .off, initial: true) { _, next in
+      motion?.configure(next)
+    }
+    .onDisappear { motion?.configure(.off) }
   }
 }
 
 struct PendantControl: View {
+  let motion: SeatMotion?
   let seated: Bool
   let brightness: Double
   let set: (Double) -> Void
@@ -132,6 +139,7 @@ struct PendantControl: View {
   var body: some View {
     GeometryReader { proxy in
       let layout = RoomLayout(width: proxy.size.width, height: proxy.size.height)
+      let gaze = motion?.gaze ?? Gaze()
       let diameter = max(48, layout.side * 0.17)
       Color.clear.frame(width: diameter, height: diameter)
         .contentShape(Rectangle())
@@ -158,8 +166,11 @@ struct PendantControl: View {
           set(brightness + (direction == .increment ? 0.1 : -0.1))
         }
         .position(
-          x: seated ? proxy.size.width * 0.89 : layout.lampX,
-          y: seated ? proxy.size.height * 0.35 : layout.lampY)
+          x: seated ? proxy.size.width * gaze.lamp.x : layout.lampX,
+          y: seated ? proxy.size.height * gaze.lamp.y : layout.lampY
+        )
+        .allowsHitTesting(!seated || gaze.lampVisible)
+        .accessibilityHidden(seated && !gaze.lampVisible)
     }
   }
   private func toggle() {

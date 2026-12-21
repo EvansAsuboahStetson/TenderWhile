@@ -9,12 +9,13 @@ final class RoomRenderer {
   private let queue: MTLCommandQueue
   private let pipeline: MTLRenderPipelineState
   private let dust: MTLRenderPipelineState
-  private let atlas, side, outlook: MTLTexture
+  private let atlas, side, outlook, olive: MTLTexture
 
   private init?() async throws {
     guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(),
       let url = Bundle.main.url(forResource: "Relight", withExtension: "txt"),
       let image = UIImage(named: "Rooms")?.cgImage,
+      let oliveImage = UIImage(named: "Olive")?.cgImage,
       let sideImage = UIImage(named: "Side")?.cgImage,
       let outlookImage = UIImage(named: "Outlook")?.cgImage
     else { return nil }
@@ -37,6 +38,7 @@ final class RoomRenderer {
     target.destinationAlphaBlendFactor = .one
     dust = try await gpu.makeRenderPipelineState(descriptor: desc)
     let loader = MTKTextureLoader(device: gpu)
+    olive = try await loader.newTexture(cgImage: oliveImage, options: [.SRGB: false])
     side = try await loader.newTexture(cgImage: sideImage, options: [.SRGB: false])
     outlook = try await loader.newTexture(cgImage: outlookImage, options: [.SRGB: false])
     atlas = try await loader.newTexture(
@@ -51,17 +53,20 @@ final class RoomRenderer {
     let size = view.bounds.size
     let layout = RoomLayout(width: size.width, height: size.height)
     let pose = view.pose
+    let lighting = view.lighting
+    let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
     let values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
-      view.lighting,
+      lighting,
       SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll)),
-      SIMD4(Float(pose.yaw), 0, 0, 0),
+      SIMD4(Float(pose.yaw), Float(gaze.yaw), Float(gaze.pitch), 0),
     ]
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentTexture(atlas, index: 0)
     encoder.setFragmentTexture(side, index: 1)
     encoder.setFragmentTexture(outlook, index: 2)
+    encoder.setFragmentTexture(olive, index: 3)
     values.withUnsafeBytes { buffer in
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
@@ -79,6 +84,7 @@ final class RoomRenderer {
 }
 
 final class RoomSurface: MTKView {
+  var motion: SeatMotion?
   var renderer: RoomRenderer?
   var weights = SIMD4<Float>.zero
   var sources = SIMD2<Float>.zero
@@ -107,7 +113,7 @@ final class RoomSurface: MTKView {
       isPaused = !moving
       enableSetNeedsDisplay = !moving
     }
-    preferredFramesPerSecond = start == nil ? 24 : 60
+    preferredFramesPerSecond = start == nil && motion == nil ? 24 : 60
     if next != mode {
       clock.update(next, at: CACurrentMediaTime())
       mode = next
@@ -121,6 +127,7 @@ final class RoomSurface: MTKView {
 
 nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   typealias Pair = AnimatablePair<Double, Double>
+  let motion: SeatMotion?
   let renderer: RoomRenderer
   let walkStart: Double?
   let seated: Bool
@@ -128,9 +135,11 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   var morning, amber, dusk, midnight, lamp, sun: Double
 
   init(
-    renderer: RoomRenderer, walkStart: Double?, seated: Bool, ambience: Ambience, light: Light,
+    motion: SeatMotion?, renderer: RoomRenderer, walkStart: Double?, seated: Bool,
+    ambience: Ambience, light: Light,
     brightness: Double, sun: Double
   ) {
+    self.motion = motion
     self.renderer = renderer
     self.ambience = ambience
     self.walkStart = walkStart
@@ -166,6 +175,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   }
 
   @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
+    view.motion = motion
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
     view.sources = SIMD2(Float(lamp), Float(sun))
     view.configure(ambience, walkStart: walkStart, atChair: seated)

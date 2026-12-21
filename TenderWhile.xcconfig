@@ -12,3 +12,4 @@ TARGETED_DEVICE_FAMILY = 1
 SWIFT_VERSION = 6.0
 ALWAYS_SEARCH_USER_PATHS = NO
 SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = $(inherited) DEBUG
+INFOPLIST_KEY_NSMotionUsageDescription = Tenderwhile uses your phone’s orientation to look around while you sit. Motion stays on this device.

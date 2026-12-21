@@ -1,0 +1,6 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Recenter view"
+    timeout: 16000
