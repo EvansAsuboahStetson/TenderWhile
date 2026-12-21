@@ -23,3 +23,4 @@
 | TW-19 | Optional slide sound with a quiet turn, softer return and spatial movement | Checks/slide.py, Checks/landing.yaml, physical audio review pending |
 | TW-20 | Animated weather, paired light, audio opt-in and pause | Tests/WeatherTests.swift, Checks/weather.py, Checks/weather.yaml |
 | TW-21 | Sit with me scenes, opt-in directional weather and return to the previous room | Tests/TogetherTests.swift, simulator -togetherFilm -testSpatial, physical motion and headphone review pending |
+| TW-22 | Personal invitation, Beside You arrival from either starting point and framed photo across scenes | Tests/TogetherTests.swift, simulator -chairQA -togetherFilm -arrivalFilm, physical footsteps and motion review pending |

@@ -70,12 +70,20 @@ import UIKit
           CGRect(x: 670, y: 93, width: 534, height: 490),
           CGRect(x: 610, y: 1450, width: 1240, height: 1138))
         if scene == .morning {
+          let framed = chair.photo != nil
+          if framed {
+            c.saveGState()
+            c.translateBy(x: 947, y: 1474)
+            c.scaleBy(x: 0.66, y: 0.66)
+            c.translateBy(x: -720, y: -1492)
+          }
           for x in [770, 934] {
             shadow(CGRect(x: x, y: 1636, width: 136, height: 38), 14)
           }
           prop(
             CGRect(x: 36, y: 810, width: 570, height: 240),
             CGRect(x: 720, y: 1492, width: 400, height: 168))
+          if framed { c.restoreGState() }
         }
       }
       c.saveGState()
@@ -97,11 +105,13 @@ import UIKit
         UIImage(named: "Stone")?.draw(in: CGRect(x: 1351, y: 1448, width: 148, height: 100))
       }
       c.restoreGState()
-      if scene == nil || scene == .quiet, let data = chair.photo, let photo = UIImage(data: data) {
+      if let data = chair.photo, let photo = UIImage(data: data) {
         c.saveGState()
         if scene != nil {
-          c.translateBy(x: 780, y: 1640)
-          c.scaleBy(x: 2.08, y: 2.08)
+          let morning = scene == .morning
+          c.translateBy(x: morning ? 736 : 780, y: 1640)
+          let size: CGFloat = morning ? 1.43 : 2.08
+          c.scaleBy(x: size, y: size)
           c.translateBy(x: -1164, y: -1549)
         }
         shadow(CGRect(x: 1178, y: 1541, width: 173, height: 24), 14)

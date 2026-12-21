@@ -384,6 +384,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                          texture2d<float> companion [[texture(4)]], texture2d<float> scenery [[texture(5)]],
                          texture2d<float> closeArt [[texture(6)]], texture2d<float> previous [[texture(7)]],
                          constant float4 *params [[buffer(0)]]) {
+    float4 path=params[7]; // eye height, approach, opening dissolve, active
     float yaw=params[4].x+params[4].y;
     float pitch=params[4].z;
     if(yaw==0) return entrance(in.uv,atlas,companion,params);
@@ -404,6 +405,8 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
     float delta=params[2].x-dot(w,float4(0,.88,.68,.46));
     float3 rgb=0;
     float separation=abs(angle-M_PI_F);
+    // Keep the side-wall dissolve outside the chair during the scripted glance.
+    if(path.w>0.) separation=max(0.,separation-abs(yaw-M_PI_F));
     if(separation>.46) {
         // Curve the side walls toward the approach, with the alcove and tree
         // centered at the comfortable seated turning angle.
@@ -416,7 +419,15 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         float a=angle-M_PI_F;
         float2 uv=float2(.5+.84*focal*tan(a),.395+1.12*(y/cos(a)-pitch));
         // Nearby armrests rise into view faster than the distant horizon.
-        uv.y+=(params[3].y-.153)*(.52+1.07*smoothstep(.49,.95,uv.y));
+        if(path.w>0.) {
+            // A short diagonal move. The far wall travels less than the seat.
+            uv.x+=.033*(1.-path.y);
+            // Compress the outer periphery before rays leave the painted panorama.
+            if(uv.x<.13) uv.x=.13*exp((uv.x-.13)/.13);
+            uv.y-=path.x*(.049+.041*smoothstep(.41,.75,uv.y));
+        } else {
+            uv.y+=(params[3].y-.153)*(.52+1.07*smoothstep(.49,.95,uv.y));
+        }
         float t=params[2].z;
         float4 sky=params[5];
         float amount=dot(sky,float4(1));
@@ -438,7 +449,19 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
             nearUV+=depth*params[4].yz*float2(.047,-.058);
             nearUV.y+=.0015*depth*sin(t*1.13)*smoothstep(0.,2.,t);
         }
-        float4 furniture=closeArt.sample(chairSampler,nearUV);
+        if(path.w>0.) {
+            float retreat=1.-path.y;
+            float2 pivot=float2(.36,.60);
+            nearUV=pivot+(nearUV-pivot)*(1.+.39*retreat);
+            nearUV.x+=.062*retreat;
+            nearUV.y-=.104*path.x;
+            if(nearUV.x<.09) nearUV.x=.09*exp((nearUV.x-.09)/.09);
+            if(nearUV.x>.86) nearUV.x=1.-.14*exp((.86-nearUV.x)/.14);
+        }
+        constexpr sampler nearSampler(coord::normalized,address::clamp_to_edge,filter::linear);
+        float4 furniture=path.w>0. ? closeArt.sample(nearSampler,nearUV) : closeArt.sample(chairSampler,nearUV);
+        if(path.z<1. && params[6].w>.5)
+            furniture=mix(companion.sample(chairSampler,uv),furniture,path.z);
         if(params[6].y<1.)
             furniture=mix(previous.sample(chairSampler,nearUV),furniture,params[6].y);
         float3 tint=w.x*float3(1)+w.y*float3(1,.69,.39)+w.z*float3(.75,.55,.56)+w.w*float3(.36,.37,.49);
@@ -459,7 +482,9 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         }
         seat=mix(seat,material*material,furniture.a);
         if(together && sky.z>0. && params[2].w>0.) {
-            float vapor=steam(nearUV-float2(.525,.633),t,0.)+steam(nearUV-float2(.625,.633),t,8.);
+            float2 rim=params[6].z>.5 ? float2(.641,.622) : float2(.525,.633);
+            float spacing=params[6].z>.5 ? .066 : .100;
+            float vapor=steam(nearUV-rim,t,0.)+steam(nearUV-rim-float2(spacing,0.),t,8.);
             seat+=float3(.22,.195,.16)*sky.z*vapor*params[6].y;
         }
         float2 d=(uv-float2(.839,.23))*float2(1,1.5);
@@ -489,5 +514,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
     if(params[6].x>.5) veil*=.53+.47*smoothstep(.88,.998,in.uv.y);
     wall=mix(wall,float3(.096,.106,.135),params[5].x*.91);
     float3 color=mix(sqrt(saturate(rgb)),wall,veil);
+    if(path.z<1. && params[6].w<.5)
+        color=mix(entrance(in.uv,atlas,companion,params).rgb,color,path.z);
     return float4(mix(front,color,smoothstep(.50,.71,angle)),1);
 }
