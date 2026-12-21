@@ -116,8 +116,10 @@ struct ChairEditor: View {
             if draft.photo != nil {
               Button("Remove photograph", role: .destructive) { draft.photo = nil }
             }
-            if model.chair.details == Chair() && draft == Chair() {
-              Button("Leave it unnamed") { dismiss() }
+            if model.chair.details == Chair() && !model.chair.isUnnamed
+              && draft.normalized == Chair() && pick == nil
+            {
+              Button("Leave it unnamed") { save(.unnamed) }
             }
           } footer: {
             Text(
@@ -125,7 +127,9 @@ struct ChairEditor: View {
             ).foregroundStyle(.primary)
           }
         }
-        if model.chair.details != Chair() && !model.unavailable {
+        if model.chair.isUnnamed && !model.unavailable {
+          Button("Reset unnamed choice") { removing = true }
+        } else if model.chair.details != Chair() && !model.unavailable {
           Button("Remove saved details", role: .destructive) { removing = true }
         }
         if !model.chair.words.isEmpty || model.unavailable {
@@ -137,7 +141,7 @@ struct ChairEditor: View {
       }.scrollContentBackground(.hidden)
         .background(.ultraThinMaterial)
         .navigationTitle(
-          model.chair.details == Chair() && !model.unavailable
+          model.chair == Chair() && !model.unavailable
             ? "Who is this chair for?" : "About this chair"
         )
         .navigationBarTitleDisplayMode(.inline)
@@ -151,13 +155,13 @@ struct ChairEditor: View {
           }
         }
         .confirmationDialog(
-          model.chair.words.isEmpty
-            ? "Remove the name and photograph from this device?"
-            : "Remove the name and photograph? Your unsent words will stay here.",
+          removalQuestion,
           isPresented: $removing,
           titleVisibility: .visible
         ) {
-          Button("Remove saved details", role: .destructive) { save(Chair()) }
+          Button(
+            model.chair.isUnnamed ? "Reset choice" : "Remove saved details", role: .destructive
+          ) { save(Chair()) }
           Button("Cancel", role: .cancel) {}
         }
     }
@@ -184,6 +188,16 @@ struct ChairEditor: View {
       } catch { if !Task.isCancelled { failed = true } }
       if !Task.isCancelled { pick = nil }
     }
+  }
+  private var removalQuestion: String {
+    if model.chair.isUnnamed {
+      return model.chair.words.isEmpty
+        ? "Ask who this chair is for next time?"
+        : "Reset the unnamed choice? Your words and the quiet menu will stay until you delete the last entry."
+    }
+    return model.chair.words.isEmpty
+      ? "Remove the name and photograph from this device?"
+      : "Remove the name and photograph? Your unsent words will stay here."
   }
   private func save(_ value: Chair, erase: Bool = false) {
     do {

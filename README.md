@@ -18,13 +18,13 @@ The path is a fixed perspective projection of the room photographs with separate
 
 ## The second chair
 
-While seated, tap the empty chair across the rug or choose About this chair from the Tenderwhile menu. Leave it unnamed or save a name (up to 40 characters), a photograph, or both. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
+While seated, tap the empty chair across the rug or choose About this chair from the Tenderwhile menu. Choose **Leave it unnamed** to save an empty chair, or save a name (up to 40 characters), a photograph, or both. Your next tap opens the quiet menu, even after relaunch. Cancel leaves a new chair unset. About this chair lets you add details later or reset the unnamed choice. Reset keeps existing words accessible until the last entry is removed. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
 
 The system photo picker supplies only the selected image. A cloud-only original may need downloading by Photos. The app re-encodes a thumbnail up to 640 pixels and saves it with the name in a single protected Application Support file excluded from backup. Removing the thumbnail leaves the original intact. There is no sync or recovery after deleting the app.
 
 ## Unsent words
 
-Tap a personalized chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes the entire record after confirmation.
+Tap any saved chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes the entire record after confirmation.
 
 The app sends no words or replies. Saved entries share the protected local chair file. Existing version 1 records are read without changes until the next save upgrades them to version 2. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
 
@@ -62,7 +62,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/look.yaml
 
 ## Evidence and design
 
-Debug build and launch, 22 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
+Debug build and launch, 24 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
 
 The Just sit, seated lighting and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.
 
@@ -81,6 +81,15 @@ To exercise synthetic writing across relaunch, start with the same empty simulat
 
 ```sh
 for flow in words read; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -previewReduceMotion -chairQA
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens "Checks/$flow.yaml"
+done
+```
+
+To test the unnamed choice and its reset across relaunch in the isolated simulator folder, run the following with an empty QA record.
+
+```sh
+for flow in unnamed unnamedReturn; do
   xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -previewReduceMotion -chairQA
   MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens "Checks/$flow.yaml"
 done
