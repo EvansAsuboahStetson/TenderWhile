@@ -7,6 +7,14 @@ import Foundation
 struct ChairFile {
   let directory: URL
   private var file: URL { directory.appendingPathComponent("chair.json") }
+  private struct Header: Decodable { let version: Int }
+  private struct Original: Decodable {
+    struct Details: Decodable {
+      let name: String
+      let photo: Data?
+    }
+    let chair: Details
+  }
   private struct Record: Codable {
     let version: Int
     let chair: Chair
@@ -16,9 +24,17 @@ struct ChairFile {
   func read() throws -> Chair? {
     let data: Data
     do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return nil }
-    let record = try JSONDecoder().decode(Record.self, from: data)
-    guard record.version == 1, record.chair.valid else { throw Failure.invalid }
-    return record.chair
+    let decoder = JSONDecoder()
+    let chair: Chair
+    switch try decoder.decode(Header.self, from: data).version {
+    case 1:
+      let details = try decoder.decode(Original.self, from: data).chair
+      chair = Chair(name: details.name, photo: details.photo)
+    case 2: chair = try decoder.decode(Record.self, from: data).chair
+    default: throw Failure.invalid
+    }
+    guard chair.valid else { throw Failure.invalid }
+    return chair
   }
 
   func save(_ chair: Chair) throws {
@@ -29,7 +45,7 @@ struct ChairFile {
     var flags = URLResourceValues()
     flags.isExcludedFromBackup = true
     try folder.setResourceValues(flags)
-    let data = try JSONEncoder().encode(Record(version: 1, chair: chair.normalized))
+    let data = try JSONEncoder().encode(Record(version: 2, chair: chair.normalized))
     #if os(iOS)
       guard
         try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
