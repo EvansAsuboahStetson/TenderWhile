@@ -3,9 +3,11 @@ enum Light: String, CaseIterable {
 }
 
 struct Visit: Equatable {
-  enum Place { case room, chair, stone, outside }
+  enum Place { case room, walking, chair, stone, outside }
   enum Action {
     case enter, sit, hold, help, back, leave, toggleMotion
+    case approach(reduced: Bool)
+    case arrive
     case lighting(Light?)
     case dim(Double)
   }
@@ -48,11 +50,15 @@ struct Visit: Equatable {
       place = .outside
     case .back:
       if showingHelp { showingHelp = false } else { place = .room }
-    case .help: showingHelp = true
+    case .help:
+      if place == .walking { place = .chair }
+      showingHelp = true
     default:
       guard !showingHelp else { return }
       switch action {
       case .toggleMotion: if place == .chair { motionPaused.toggle() }
+      case .approach(let reduced): if place == .room { place = reduced ? .chair : .walking }
+      case .arrive: if place == .walking { place = .chair }
       case .sit: place = .chair
       case .hold: place = .stone
       case .lighting(let value):
