@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ChairMenu: View {
   let model: Companion
+  let selected: Together?
+  let choose: (Together) -> Void
   let about: () -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
@@ -16,6 +18,7 @@ struct ChairMenu: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
+          TogetherMenu(selected: selected, choose: choose)
           Text("What would you like to leave here?").font(.title2.weight(.light))
           VStack(spacing: 0) {
             ForEach(lines, id: \.self) { line in
@@ -41,7 +44,7 @@ struct ChairMenu: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
     }
-    .presentationDetents([.fraction(model.chair.words.isEmpty ? 0.54 : 0.63), .large])
+    .presentationDetents([.fraction(model.chair.words.isEmpty ? 0.63 : 0.72), .large])
     .tint(.primary)
     .presentationBackground { Rectangle().fill(.thinMaterial).overlay(Color.orange.opacity(0.055)) }
     .sheet(item: $opening) { start in

@@ -2,7 +2,7 @@ import UIKit
 
 /// Transparent layer in the same coordinates as one 2:3 outlook tile.
 @MainActor enum ChairArt {
-  static func make(_ chair: Chair, empty: Bool = false) -> UIImage {
+  static func make(_ chair: Chair, empty: Bool = false, scene: Together? = nil) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.preferredRange = .standard
@@ -17,15 +17,33 @@ import UIKit
         c.fillEllipse(in: rect)
         c.restoreGState()
       }
-      shadow(CGRect(x: 205, y: 1565, width: 670, height: 165), 55)
-      for (x, y) in [(228, 1664), (437, 1766), (804, 1686)] {
-        shadow(CGRect(x: x - 56, y: y - 14, width: 112, height: 26), 16)
+      let sheet = scene == nil ? nil : UIImage(named: "Beside")?.cgImage
+      func prop(_ crop: CGRect, _ rect: CGRect) {
+        guard let part = sheet?.cropping(to: crop) else { return }
+        UIImage(cgImage: part).draw(in: rect)
       }
-      UIImage(named: "Companion")?.draw(in: CGRect(x: 160, y: 1120, width: 760, height: 700))
+      if scene != nil {
+        shadow(CGRect(x: 0, y: 1890, width: 1100, height: 200), 68)
+        prop(
+          CGRect(x: 48, y: 27, width: 568, height: 578),
+          CGRect(x: -15, y: 990, width: 1080, height: 1100))
+      } else {
+        shadow(CGRect(x: 205, y: 1565, width: 670, height: 165), 55)
+        for (x, y) in [(228, 1664), (437, 1766), (804, 1686)] {
+          shadow(CGRect(x: x - 56, y: y - 14, width: 112, height: 26), 16)
+        }
+        UIImage(named: "Companion")?.draw(in: CGRect(x: 160, y: 1120, width: 760, height: 700))
+      }
       if !chair.name.isEmpty {
         c.saveGState()
-        c.translateBy(x: 435, y: 1544)
-        c.rotate(by: -0.055)
+        if scene != nil {
+          c.translateBy(x: 301, y: 1505)
+          c.rotate(by: -0.41)
+          c.scaleBy(x: 1.93, y: 1.43)
+        } else {
+          c.translateBy(x: 435, y: 1544)
+          c.rotate(by: -0.055)
+        }
         let plate = CGRect(x: -32, y: -16, width: 64, height: 32)
         c.setShadow(offset: CGSize(width: 0, height: 2), blur: 4, color: UIColor.black.cgColor)
         let path = UIBezierPath(roundedRect: plate, cornerRadius: 4)
@@ -47,6 +65,25 @@ import UIKit
           ])
         c.restoreGState()
       }
+      if scene != nil {
+        prop(
+          CGRect(x: 670, y: 93, width: 534, height: 490),
+          CGRect(x: 610, y: 1450, width: 1240, height: 1138))
+        if scene == .morning {
+          for x in [770, 934] {
+            shadow(CGRect(x: x, y: 1636, width: 136, height: 38), 14)
+          }
+          prop(
+            CGRect(x: 36, y: 810, width: 570, height: 240),
+            CGRect(x: 720, y: 1492, width: 400, height: 168))
+        }
+      }
+      c.saveGState()
+      if scene != nil {
+        c.translateBy(x: 1300, y: 1670)
+        c.scaleBy(x: 1.42, y: 1.42)
+        c.translateBy(x: -1426, y: -1526)
+      }
       // The entrance shader also samples this area of the furniture texture.
       let tray = CGRect(x: 1296, y: 1488, width: 259, height: 76)
       shadow(tray.offsetBy(dx: 4, dy: 10), 9)
@@ -59,7 +96,14 @@ import UIKit
         shadow(CGRect(x: 1364, y: 1511, width: 123, height: 26), 7)
         UIImage(named: "Stone")?.draw(in: CGRect(x: 1351, y: 1448, width: 148, height: 100))
       }
-      if let data = chair.photo, let photo = UIImage(data: data) {
+      c.restoreGState()
+      if scene == nil || scene == .quiet, let data = chair.photo, let photo = UIImage(data: data) {
+        c.saveGState()
+        if scene != nil {
+          c.translateBy(x: 780, y: 1640)
+          c.scaleBy(x: 2.08, y: 2.08)
+          c.translateBy(x: -1164, y: -1549)
+        }
         shadow(CGRect(x: 1178, y: 1541, width: 173, height: 24), 14)
         c.saveGState()
         c.translateBy(x: 1164, y: 1549)
@@ -82,6 +126,12 @@ import UIKit
         c.setAlpha(0.13)
         gradient(c, glass, [0xfff9de, 0xfff9de, 0x322010, 0x805533])
         c.restoreGState()
+        c.restoreGState()
+      }
+      if scene == .storm {
+        prop(
+          CGRect(x: 516, y: 638, width: 725, height: 604),
+          CGRect(x: -135, y: 1680, width: 1800, height: 1240))
       }
     }
   }
