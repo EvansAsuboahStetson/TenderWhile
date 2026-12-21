@@ -1,0 +1,23 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- launchApp
+- tapOn:
+    text: "Just sit"
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Skip"
+- tapOn:
+    text: "Skip"
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Back"
+- tapOn: "Back"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Pause room motion"
+    timeout: 12000
+- tapOn: "Pause room motion"
+- assertVisible: "Resume room motion"
+- takeScreenshot: seated
+- tapOn: "Resume room motion"
+- assertVisible: "Pause room motion"
+- tapOn: "Leave"
+- assertVisible: "Enter Tenderwhile"

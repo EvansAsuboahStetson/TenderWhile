@@ -33,11 +33,68 @@ float3 tile(texture2d<float> atlas, float2 uv, float2 offset) {
     return rgb * rgb;
 }
 
+// Camera moves in units of the chair distance. Intersect the viewing ray with
+// the floor and the upright layers and project back into the original camera.
+float2 roomPoint(float2 pixel, float4 eye) {
+    if(eye.z<=0) return pixel;
+    const float2 principal=float2(.5,.25);
+    float2 r=pixel-principal;
+    r=float2(r.x-r.y*eye.w,r.y+r.x*eye.w);
+    r.y-=eye.y*.25;
+    float2 front=eye.xy+r*(1-eye.z)+principal;
+    float2 wall=principal+(eye.xy+r*(1.16-eye.z))/1.16;
+    // Far wall meets the floor behind the seat. Occluders remain in front.
+    float back=smoothstep(.36,.53,front.x)*(1-smoothstep(.27,.435,front.y));
+    float2 hit=mix(front,wall,back);
+    if(r.y>0) {
+        float depth=eye.z+(.65-eye.y)/r.y;
+        if(depth<1.0) hit=principal+(eye.xy+r*(depth-eye.z))/depth;
+    }
+    return hit;
+}
+
+float hash21(float2 p) {
+    float3 a = fract(float3(p.xyx)*float3(.1031,.1030,.0973));
+    a+=dot(a,a.yzx+33.33);
+    return fract((a.x+a.y)*a.z);
+}
+float canopy(float2 p) {
+    float2 a=floor(p), f=fract(p);
+    f=f*f*(3-2*f);
+    return mix(mix(hash21(a),hash21(a+float2(1,0)),f.x),
+               mix(hash21(a+float2(0,1)),hash21(a+1),f.x),f.y);
+}
+
+// Airborne specks are small soft billboards with independent drift and depth.
+// The warm pendant and the window determine which ones catch the light.
+struct Speck { float4 position [[position]]; float2 local; float opacity; };
+vertex Speck mote(uint id [[vertex_id]],uint i [[instance_id]],constant float4 *params [[buffer(0)]]) {
+    float t=params[2].z;
+    float a=hash21(float2(i,12)), b=hash21(float2(i,71)), z=hash21(float2(i,103));
+    float speed=.008+.013*z;
+    float2 p=float2(fract(a+t*speed*.41),fract(b+t*speed));
+    p.x+=.017*sin(t*.55+i)+.03*sin(t*.24+z*20);
+    p.y+=.016*sin(t*.34+i);
+    float fade=smoothstep(0.0,.08,min(p.x,p.y))*(1-smoothstep(.88,1.,max(p.x,p.y)));
+    float2 toLamp=(p-float2(.12,.27))*float2(1,1.45);
+    float warm=params[2].x*exp(-dot(toLamp,toLamp)*3);
+    float ray=p.y-.38*p.x-.18;
+    float daylight=exp(-ray*ray*12)*dot(params[0],float4(1,.33,.46,.05));
+    float alpha=(.15+.45*z)*saturate(warm+daylight)*fade*smoothstep(.0,1.8,t);
+    float2 local=float2(id&1,id>>1)*2-1;
+    float2 uv=p*float2(1,.65)+float2(0,.10)+local*(.65+1.65*z)/params[1].xy;
+    return {float4(uv*float2(2,-2)+float2(-1,1),0,1),local,alpha};
+}
+fragment float4 scatter(Speck s [[stage_in]]) {
+    return float4(1,.94,.77,s.opacity*exp(-dot(s.local,s.local)*3.5));
+}
+
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
                          constant float4 *params [[buffer(0)]]) {
     float4 w = params[0], frame = params[1];
     float lamp = params[2].x, sun = params[2].y;
     float2 p = (in.uv*frame.xy - float2(frame.x*0.5, frame.w))/frame.z + float2(0.5,0);
+    p=roomPoint(p,params[3]);
     float2 uv = 0.004 + saturate(p)*0.992;
     // Continue the plaster and floor into the control areas, preserving the cord.
     float2 outside = float2(.008,0);
@@ -113,6 +170,20 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
     float rim = 1.0-smoothstep(.031,.038,length(max(abs(q)-float2(.039,.041),0.0)));
     light = mix(light,globe,rim*smoothstep(.0,.35,abs(difference)));
     light += amber * lamp * (.085*exp(-dot(q,q)*70.0)+.012*visibility);
+    if(params[2].w>0) {
+        float t=params[2].z;
+        float breeze=.056*sin(t*.48)+.021*sin(t*1.13);
+        float2 projected=p+float2(breeze,.021*cos(t*.61)+.014*sin(t*.97));
+        projected.y-=.36*projected.x;
+        float branches=canopy(projected*float2(6,10))*.7+
+            canopy(projected*float2(14,18)+float2(.21*sin(.73*t),0))*.3;
+        float shadePattern=smoothstep(.28,.71,branches)-.43;
+        float aperture=1-smoothstep(.18,.54,abs(projected.y-.034));
+        float ambient=smoothstep(.0,1.7,t)*(1-rim);
+        light*=1-ambient*aperture*shadePattern*(.46*daylight+.12);
+        light+=ambient*w.w*float3(.009,.022,.048)*aperture*smoothstep(.48,1.,p.x)*(.52-shadePattern);
+    }
     float controls = .52*(1-smoothstep(0.0,.26,in.uv.y)) + .94*smoothstep(.62,.83,in.uv.y);
+    controls=mix(controls,.38*(1-smoothstep(0.,.22,in.uv.y))+.91*smoothstep(.77,.94,in.uv.y),saturate(params[3].z/.405));
     return float4(mix(sqrt(saturate(light)),wall,controls),1);
 }

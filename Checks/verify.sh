@@ -4,6 +4,7 @@ xcrun swift-format lint --strict -r Room App Tests Package.swift
 swift test
 plutil -lint TenderWhile.xcodeproj/project.pbxproj
 test -s App/Relight.txt
+test -s App/Art/Steps.wav
 for file in App/Art/Rooms.png App/Art/Stone.png; do
   test -s "$file"
   sips -g pixelWidth -g pixelHeight "$file"

@@ -78,6 +78,9 @@ extension Light {
 struct Atmosphere: View {
   let light: Light
   let stone: Bool
+  let walkStart: Double?
+  let seated: Bool
+  let ambience: Ambience
   let brightness: Double
   let sun: Double
   @State private var renderer: RoomRenderer?
@@ -86,8 +89,11 @@ struct Atmosphere: View {
     ZStack {
       light.wall
       if let renderer {
-        LitRoom(renderer: renderer, light: light, brightness: brightness, sun: sun)
-          .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
+        LitRoom(
+          renderer: renderer, walkStart: walkStart, seated: seated, ambience: ambience,
+          light: light, brightness: brightness, sun: sun
+        )
+        .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
       } else {
         light.scene.id(light).brightness((brightness - light.pendant) * 0.19)
       }
@@ -107,6 +113,7 @@ struct Atmosphere: View {
 }
 
 struct PendantControl: View {
+  let seated: Bool
   let brightness: Double
   let set: (Double) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -139,7 +146,9 @@ struct PendantControl: View {
         .accessibilityAdjustableAction { direction in
           set(brightness + (direction == .increment ? 0.1 : -0.1))
         }
-        .position(x: layout.lampX, y: layout.lampY)
+        .position(
+          x: layout.lampX - (seated ? layout.side * 0.15 : 0),
+          y: layout.lampY - (seated ? layout.side * 0.19 : 0))
     }
   }
   private func toggle() {

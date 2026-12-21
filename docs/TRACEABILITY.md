@@ -9,3 +9,5 @@
 | TW-05 | Reduce Motion and accessible stone activation | App/Stone.swift, device review pending |
 | TW-06 | Drag rolls the stone, release resets it, reduced motion retains warmth | Tests/StonePoseTests.swift, Checks/visit.yaml, simulator recording |
 | TW-07 | Pendant brightness, directional daylight, floor shadows and visit reset | Tests/LightingTests.swift, Checks/lighting.yaml, visual inspection |
+| TW-08 | Just sit, optional stereo footfalls, Skip and quiet arrival | Tests/ApproachTests.swift, Checks/sit.yaml, Checks/still.yaml |
+| TW-09 | Pause and resume ambient motion without counting interruptions | Tests/SittingTests.swift, Checks/sit.yaml |

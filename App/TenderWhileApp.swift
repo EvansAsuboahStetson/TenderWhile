@@ -12,8 +12,31 @@ import SwiftUI
 }
 
 struct VisitView: View {
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.accessibilityReduceMotion) private var systemReduced
+  private var reduced: Bool {
+    #if DEBUG
+      return systemReduced || CommandLine.arguments.contains("-previewReduceMotion")
+    #else
+      return systemReduced
+    #endif
+  }
+  @Environment(\.scenePhase) private var phase
   @State private var visit = Visit()
+  @State private var footsteps = Footsteps()
+  @State private var audible = true
+  @State private var started = 0.0
+  private var walking: Bool { visit.place == .walking }
+
+  private func startVisit() {
+    if !reduced && audible { footsteps.start() }
+    started = CACurrentMediaTime()
+    visit.send(.approach(reduced: reduced))
+  }
+
+  private func arrive() {
+    footsteps.stop()
+    visit.send(.arrive)
+  }
   var body: some View {
     TimelineView(.everyMinute) { tick in
       let light = visit.light(at: Calendar.current.component(.hour, from: tick.date))
@@ -28,6 +51,21 @@ struct VisitView: View {
       }
       .preferredColorScheme(light.dark || visit.place == .outside ? .dark : .light)
     }
+    .task(id: walking) {
+      guard walking else {
+        footsteps.stop()
+        return
+      }
+      do {
+        try await Task.sleep(for: .seconds(Approach.duration))
+        try Task.checkCancellation()
+        arrive()
+      } catch { return }
+    }
+    .onChange(of: phase) { _, value in if value != .active && walking { arrive() } }
+    .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
+    .onChange(of: reduced) { _, value in if value && walking { arrive() } }
+    .onDisappear { footsteps.stop() }
   }
 
   private func room(_ light: Light, time: Date) -> some View {
@@ -40,6 +78,9 @@ struct VisitView: View {
         }.accessibilityLabel("Help")
         Spacer()
         Menu {
+          if !reduced {
+            Toggle("Footsteps", isOn: $audible)
+          }
           Button("Follow local time") { visit.send(.lighting(nil)) }
           ForEach(Light.allCases, id: \.self) { choice in
             Button {
@@ -89,8 +130,25 @@ struct VisitView: View {
                 VStack { choices(light) }
               }
             } else {
-              if visit.place == .chair {
-                pill("Back", .back, light)
+              if walking {
+                // Keep the final step's hit target clear of Back as the controls change.
+                Button("Skip", action: arrive).frame(minWidth: 100, minHeight: 50)
+                  .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
+                  .padding(.bottom, 66)
+              } else if visit.place == .chair {
+                HStack(spacing: 16) {
+                  if !reduced {
+                    Button {
+                      visit.send(.toggleMotion)
+                    } label: {
+                      Image(systemName: visit.motionPaused ? "play.fill" : "pause.fill")
+                        .font(.body).frame(width: 50, height: 50)
+                        .overlay(Circle().stroke(light.ink, lineWidth: 1))
+                    }.accessibilityLabel(
+                      visit.motionPaused ? "Resume room motion" : "Pause room motion")
+                  }
+                  pill("Back", .back, light)
+                }
               } else {
                 Button {
                   visit.send(.back)
@@ -110,13 +168,18 @@ struct VisitView: View {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
-        light: light, stone: visit.place == .stone, brightness: visit.brightness(for: light),
+        light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
+        seated: visit.place == .chair,
+        ambience: visit.ambience(active: phase == .active, reduced: reduced),
+        brightness: visit.brightness(for: light),
         sun: min(1, max(0, (hour - 6) / 15)))
     }
     .overlay {
-      if visit.place != .stone {
-        PendantControl(brightness: visit.brightness(for: light)) { visit.send(.dim($0)) }
-          .ignoresSafeArea()
+      if visit.place != .stone && !walking {
+        PendantControl(seated: visit.place == .chair, brightness: visit.brightness(for: light)) {
+          visit.send(.dim($0))
+        }
+        .ignoresSafeArea()
       }
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
@@ -129,7 +192,7 @@ struct VisitView: View {
         List {
           Text("Touch and hold the stone, or choose Just sit. You can leave at any time.")
           Text(
-            "Tap Tenderwhile to change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
+            "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
           )
           Text(
             "This room has no live support. If you are in immediate danger, contact local emergency services."
@@ -145,7 +208,16 @@ struct VisitView: View {
 
   @ViewBuilder private func choices(_ light: Light) -> some View {
     pill("Hold the stone", .hold, light, filled: true)
-    pill("Just sit", .sit, light)
+    Button(action: startVisit) {
+      HStack(spacing: 6) {
+        Text("Just sit")
+        if !reduced {
+          Image(systemName: audible ? "speaker.wave.1" : "speaker.slash").font(.caption)
+            .accessibilityHidden(true)
+        }
+      }.padding(.horizontal, 23).padding(.vertical, 15).overlay(Capsule().stroke(light.ink))
+    }.accessibilityHint(
+      !reduced && audible ? "Walk to the chair with footsteps. Change sound in Room light." : "")
   }
   private func pill(_ label: String, _ action: Visit.Action, _ light: Light, filled: Bool = false)
     -> some View

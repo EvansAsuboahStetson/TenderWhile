@@ -1,0 +1,9 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- assertNotVisible: "Skip"
+- assertVisible: "Back"
+- assertNotVisible: "Pause room motion"
+- takeScreenshot: still
+- tapOn: "Back"
+- assertVisible: "Just sit"

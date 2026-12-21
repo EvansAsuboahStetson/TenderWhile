@@ -1,13 +1,14 @@
 import MetalKit
 import SwiftUI
 
-/// One draw per parameter change. No display link or timer while the room is still.
+/// Draw on demand except during an active Just Sit visit.
 @MainActor
 final class RoomRenderer {
   static let load = Task { try? await RoomRenderer() }
   let gpu: MTLDevice
   private let queue: MTLCommandQueue
   private let pipeline: MTLRenderPipelineState
+  private let dust: MTLRenderPipelineState
   private let atlas: MTLTexture
 
   private init?() async throws {
@@ -24,6 +25,15 @@ final class RoomRenderer {
     desc.fragmentFunction = library.makeFunction(name: "relight")
     desc.colorAttachments[0].pixelFormat = .bgra8Unorm
     pipeline = try await gpu.makeRenderPipelineState(descriptor: desc)
+    desc.vertexFunction = library.makeFunction(name: "mote")
+    desc.fragmentFunction = library.makeFunction(name: "scatter")
+    let target = desc.colorAttachments[0]!
+    target.isBlendingEnabled = true
+    target.sourceRGBBlendFactor = .sourceAlpha
+    target.destinationRGBBlendFactor = .oneMinusSourceAlpha
+    target.sourceAlphaBlendFactor = .zero
+    target.destinationAlphaBlendFactor = .one
+    dust = try await gpu.makeRenderPipelineState(descriptor: desc)
     atlas = try await MTKTextureLoader(device: gpu).newTexture(
       cgImage: image, options: [.SRGB: false])
   }
@@ -38,7 +48,7 @@ final class RoomRenderer {
     let values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
-      view.sources,
+      view.lighting, view.camera,
     ]
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentTexture(atlas, index: 0)
@@ -46,6 +56,12 @@ final class RoomRenderer {
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    if view.mode != .off {
+      encoder.setRenderPipelineState(dust)
+      values.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
+      encoder.drawPrimitives(
+        type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 72)
+    }
     encoder.endEncoding()
     command.present(drawable)
     command.commit()
@@ -55,7 +71,40 @@ final class RoomRenderer {
 final class RoomSurface: MTKView {
   var renderer: RoomRenderer?
   var weights = SIMD4<Float>.zero
-  var sources = SIMD4<Float>.zero
+  var sources = SIMD2<Float>.zero
+  private var clock = SittingClock()
+  private(set) var mode = Ambience.off
+
+  var lighting: SIMD4<Float> {
+    clock.update(mode, at: CACurrentMediaTime())
+    return SIMD4(sources.x, sources.y, Float(clock.elapsed), mode == .off ? 0 : 1)
+  }
+
+  private var start: Double?
+  private var seated = false
+  private var continuous = false
+  var camera: SIMD4<Float> {
+    let pose = Approach(
+      seconds: start.map { CACurrentMediaTime() - $0 } ?? (seated ? Approach.duration : 0))
+    return SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll))
+  }
+
+  func configure(_ next: Ambience, walkStart: Double?, atChair: Bool) {
+    start = walkStart
+    seated = atChair
+    let moving = next == .playing || start != nil
+    if moving != continuous {
+      continuous = moving
+      isPaused = !moving
+      enableSetNeedsDisplay = !moving
+    }
+    preferredFramesPerSecond = start == nil ? 24 : 60
+    if next != mode {
+      clock.update(next, at: CACurrentMediaTime())
+      mode = next
+    }
+    if isPaused { setNeedsDisplay() }
+  }
   override func draw(_ rect: CGRect) {
     renderer?.draw(self)
   }
@@ -64,10 +113,19 @@ final class RoomSurface: MTKView {
 nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   typealias Pair = AnimatablePair<Double, Double>
   let renderer: RoomRenderer
+  let walkStart: Double?
+  let seated: Bool
+  let ambience: Ambience
   var morning, amber, dusk, midnight, lamp, sun: Double
 
-  init(renderer: RoomRenderer, light: Light, brightness: Double, sun: Double) {
+  init(
+    renderer: RoomRenderer, walkStart: Double?, seated: Bool, ambience: Ambience, light: Light,
+    brightness: Double, sun: Double
+  ) {
     self.renderer = renderer
+    self.ambience = ambience
+    self.walkStart = walkStart
+    self.seated = seated
     morning = light == .morning ? 1 : 0
     amber = light == .amber ? 1 : 0
     dusk = light == .dusk ? 1 : 0
@@ -91,6 +149,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   @MainActor func makeUIView(context: Context) -> RoomSurface {
     let view = RoomSurface(frame: .zero, device: renderer.gpu)
     view.renderer = renderer
+    view.preferredFramesPerSecond = 24
     view.isPaused = true
     view.enableSetNeedsDisplay = true
     view.isUserInteractionEnabled = false
@@ -99,7 +158,11 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
 
   @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
-    view.sources = SIMD4(Float(lamp), Float(sun), 0, 0)
-    view.setNeedsDisplay()
+    view.sources = SIMD2(Float(lamp), Float(sun))
+    view.configure(ambience, walkStart: walkStart, atChair: seated)
+  }
+
+  @MainActor static func dismantleUIView(_ view: RoomSurface, coordinator: ()) {
+    view.configure(.off, walkStart: nil, atChair: false)
   }
 }
