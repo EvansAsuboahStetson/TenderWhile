@@ -6,7 +6,7 @@ appId: com.evansasuboah.tenderwhile.dev
       id: "restingScene"
     timeout: 45000
 - tapOn:
-    point: "50%,43%"
+    point: "51%,49%"
 - assertVisible: "Stay a little longer"
 - assertVisible: "Leave some words"
 - assertVisible: "I’m ready to go"
@@ -14,7 +14,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Stay a little longer"
 - assertNotVisible: "Leave some words"
 - tapOn:
-    point: "50%,43%"
+    point: "51%,49%"
 - tapOn: "Leave some words"
 - assertVisible: "Leave here"
 - tapOn: "Cancel"
@@ -23,7 +23,7 @@ appId: com.evansasuboah.tenderwhile.dev
       id: "restingScene"
     timeout: 30000
 - tapOn:
-    point: "50%,43%"
+    point: "51%,49%"
 - tapOn: "I’m ready to go"
 - extendedWaitUntil:
     visible: "Just sit"

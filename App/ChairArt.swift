@@ -3,7 +3,7 @@ import UIKit
 /// Transparent layer in the same coordinates as one 2:3 outlook tile.
 @MainActor enum ChairArt {
   static func paperCenter(_ together: Bool) -> CGPoint {
-    together ? CGPoint(x: 964, y: 1715) : CGPoint(x: 1235, y: 1582)
+    together ? CGPoint(x: 964, y: 1715) : CGPoint(x: 1252, y: 1586)
   }
   static func make(
     _ chair: Chair, empty: Bool = false, scene: Together? = nil, paper: Bool = false,
@@ -146,7 +146,7 @@ import UIKit
         c.restoreGState()
         c.restoreGState()
       }
-      if paper {
+      if memory == nil {
         let center = paperCenter(scene != nil)
         c.saveGState()
         c.translateBy(x: center.x, y: center.y)
@@ -154,20 +154,35 @@ import UIKit
         let scale: CGFloat = scene == nil ? 0.56 : 1
         c.scaleBy(x: scale, y: scale)
         c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.4, d: 1, tx: 0, ty: 0))
-        let page = CGRect(x: -117, y: -30, width: 234, height: 60)
+        let page = CGRect(x: -117, y: paper ? -30 : -43, width: 234, height: paper ? 60 : 86)
         c.setShadow(offset: CGSize(width: 4, height: 8), blur: 13, color: UIColor.black.cgColor)
         UIColor.brown.setFill()
         c.fill(page.offsetBy(dx: 1, dy: 4))
         c.setShadow(offset: .zero, blur: 0, color: nil)
         gradient(c, page, [0xc59a64, 0xffedc7, 0xe3bd84])
-        c.beginPath()
-        c.move(to: page.origin)
-        c.addLine(to: CGPoint(x: 1, y: 14))
-        c.addLine(to: CGPoint(x: page.maxX, y: page.minY))
-        c.closePath()
-        c.setShadow(offset: CGSize(width: 0, height: 3), blur: 4, color: UIColor.brown.cgColor)
-        UIColor(red: 1, green: 0.92, blue: 0.76, alpha: 1).setFill()
-        c.fillPath()
+        if paper {
+          c.beginPath()
+          c.move(to: page.origin)
+          c.addLine(to: CGPoint(x: 1, y: 14))
+          c.addLine(to: CGPoint(x: page.maxX, y: page.minY))
+          c.closePath()
+          c.setShadow(offset: CGSize(width: 0, height: 3), blur: 4, color: UIColor.brown.cgColor)
+          UIColor(red: 1, green: 0.92, blue: 0.76, alpha: 1).setFill()
+          c.fillPath()
+        } else {
+          // The cut edges and a pencil distinguish a fresh sheet from a sealed letter.
+          gradient(c, page.offsetBy(dx: -4, dy: -4), [0xe2ba85, 0xfff5df, 0xffe4b8])
+          c.rotate(by: 0.14)
+          let pencil = CGRect(x: 74, y: -54, width: 11, height: 90)
+          c.setShadow(offset: CGSize(width: 3, height: 2), blur: 4, color: UIColor.brown.cgColor)
+          gradient(c, pencil, [0x402318, 0xad6839, 0x542717])
+          gradient(c, CGRect(x: 74, y: -48, width: 11, height: 8), [0x89532a, 0xffdf91, 0xb88340])
+          c.move(to: CGPoint(x: 74, y: 36))
+          c.addLine(to: CGPoint(x: 80, y: 49))
+          c.addLine(to: CGPoint(x: 85, y: 36))
+          c.setFillColor(UIColor.brown.cgColor)
+          c.fillPath()
+        }
         c.restoreGState()
       }
       if let memory { drawSheet(memory, together: scene != nil, in: c) }
@@ -176,7 +191,33 @@ import UIKit
           CGRect(x: 516, y: 638, width: 725, height: 604),
           CGRect(x: -135, y: 1680, width: 1800, height: 1240))
       }
+      let pull = drawerCenter(scene != nil)
+      c.saveGState()
+      c.translateBy(x: pull.x, y: pull.y)
+      if scene == nil { c.scaleBy(x: 0.64, y: 0.64) }
+      let face = CGRect(x: -170, y: -62, width: 340, height: 124)
+      let seam = UIBezierPath(roundedRect: face, cornerRadius: 14)
+      UIColor.black.withAlphaComponent(0.56).setStroke()
+      seam.lineWidth = 5
+      seam.stroke()
+      c.setShadow(offset: CGSize(width: 0, height: 9), blur: 9, color: UIColor.black.cgColor)
+      for x in [-61, 61] {
+        let disk = CGRect(x: x - 16, y: -16, width: 32, height: 32)
+        c.saveGState()
+        c.addEllipse(in: disk)
+        c.clip()
+        gradient(c, disk, [0xffe3a3, 0xc68940, 0x542e15])
+        c.restoreGState()
+      }
+      let bar = CGRect(x: -68, y: -12, width: 136, height: 24)
+      c.setFillColor(UIColor.brown.cgColor)
+      c.fill(bar)
+      gradient(c, bar, [0xab6b2c, 0xffeab5, 0xc48843, 0x52290a])
+      c.restoreGState()
     }
+  }
+  static func drawerCenter(_ together: Bool) -> CGPoint {
+    together ? CGPoint(x: 1220, y: 1940) : CGPoint(x: 1340, y: 1740)
   }
   // Artwork and hit targets share this projection on the tabletop.
   static func sheetRect(together: Bool, count: Int) -> CGRect {

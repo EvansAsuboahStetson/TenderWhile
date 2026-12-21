@@ -2,15 +2,15 @@
 
 You’re free to miss them here.
 
-An offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
+An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room light or follow local time. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
 
-Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open the Tenderwhile menu in the close-up to toggle Slide sound (on by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open Room settings in the close-up to toggle Slide sound (on by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
 
 ## Follow local time
 
-Tap Tenderwhile → Follow local time to request optional approximate location. After permission, the app requests a single foreground fix when entering automatic lighting. It rounds the coordinates to tenths of a degree, uses them in memory only and clears them when leaving automatic lighting or the foreground. There is no background tracking or web lookup. Without a usable location the clock blends across the old 06:00, 12:00, 17:00 and 21:00 boundaries. Re-select Follow local time to retry. The checkmark identifies the active mode.
+Tap Tenderwhile → Room settings → Follow local time to request optional approximate location. After permission, the app requests a single foreground fix when entering automatic lighting. It rounds the coordinates to tenths of a degree, uses them in memory only and clears them when leaving automatic lighting or the foreground. There is no background tracking or web lookup. Without a usable location the clock blends across the old 06:00, 12:00, 17:00 and 21:00 boundaries. Re-select Follow local time to retry. The checkmark identifies the active mode.
 
 Room/Solar.swift estimates solar elevation from the date and approximate position using [NOAA solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). This is an estimate for an unobstructed horizon. Actual visible sunlight varies with terrain and conditions. The sky crosses between amber and dusk at −0.833° and fades toward night below −4°. The renderer samples the solar mix every 15 seconds, eases the light across frames, cools shadows and adjusts the pendant. A manual dimmer setting still wins. Explicit lighting, weather and Sit with me scenes keep their own palettes. The non-Metal fallback uses the dominant tile.
 
@@ -31,21 +31,21 @@ Audio is recorded into a protected, backup-excluded working file. Stopping loads
 
 ## Just sit
 
-Tap Just sit to walk toward the chair in four steps, turn right and settle into the seat facing the lake. The speaker icon shows whether the steps will sound. You can turn off Footsteps in the Tenderwhile menu before starting. The app respects silent mode. Skip goes straight to the chair. Reduce Motion bypasses the walk, its audio and continuous ambience. Use Pause beside Back to still the moving shadows and dust. There is no countdown or saved duration.
+Tap Just sit to walk toward the chair in four steps, turn right and settle into the seat facing the lake. The speaker icon shows whether the steps will sound. You can turn off Footsteps in Room settings before starting. The app respects silent mode. Skip goes straight to the chair. Reduce Motion bypasses the walk, its audio and continuous ambience. Use Pause beside Back to still the moving shadows and dust. There is no countdown or saved duration.
 
-Once seated, turn your phone left or right or tilt up and down. Your initial angle faces the lake. Tap the target to recenter. Turn off Look around in the Tenderwhile menu to keep the window moving with a fixed camera. Pause freezes the view and the outdoor scene. Reduce Motion opens a steady view. The camera has limited travel, with an alcove on the left and an olive tree on the right. Motion samples stay in memory and are discarded when tracking stops.
+Once seated, turn your phone left or right or tilt up and down. Your initial angle faces the lake. Tap the target to recenter. Turn off Look around in Room settings to keep the window moving with a fixed camera. Pause freezes the view and the outdoor scene. Reduce Motion opens a steady view. The camera has limited travel, with an alcove on the left and an olive tree on the right. Motion samples stay in memory and are discarded when tracking stops.
 
 The path is a fixed perspective projection of the room photographs with separate floor and upright depths. The camera turns 180 degrees past an alcove and lowers to seated eye level. The two side views and lake view use generated artwork in four lighting presets. Their joins and depth are approximate. The static fallback has no camera animation. Regenerate the bundled sound with `python3 Tools/footsteps.py` using Python 3. The onset times are shared with Room/Approach.swift.
 
 ## The second chair
 
-While seated, tap the empty chair across the rug or choose About this chair from the Tenderwhile menu. Choose **Leave it unnamed** to save an empty chair, or save a name (up to 40 characters), a photograph, or both. Your next tap opens the quiet menu, even after relaunch. Cancel leaves a new chair unset. About this chair lets you add details later or reset the unnamed choice. Reset keeps existing words accessible until the last entry is removed. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
+While seated, tap the empty chair across the rug. Choose **Leave it unnamed** to save an empty chair, or save a name (up to 40 characters), a photograph, or both. Your next tap sits beside them, even after relaunch. Tap again while together for the chair menu, or touch and hold the chair to edit its details. Cancel leaves a new chair unset. About this chair lets you add details later or reset the unnamed choice. Reset keeps existing words accessible until the last entry is removed. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
 
 The system photo picker supplies only the selected image. A cloud-only original may need downloading by Photos. The app re-encodes a thumbnail up to 640 pixels and saves it with the name in a single protected Application Support file excluded from backup. Removing the thumbnail leaves the original intact. There is no sync or recovery after deleting the app.
 
 ## Bring a memory
 
-While seated, open Tenderwhile → Bring a memory. Choose Written card for a folded letter or Photo collage to select two to four still prints in order. The picker may need to download an original from iCloud. Tenderwhile keeps only re-encoded copies up to 640 pixels on the long edge in the protected room file, with no upload or automatic playback.
+Tap the brass drawer pull on either table or the framed photograph while seated. Reduce Motion and paused motion skip the lean and drawer slide. Choose Written card for a folded letter or Photo collage to select two to four still prints in order. The picker may need to download an original from iCloud. Tenderwhile keeps only re-encoded copies up to 640 pixels on the long edge in the protected room file, with no upload or automatic playback.
 
 Leave face up places the sheet near the portrait. Anyone with access to the unlocked room can see those pictures. A card and a collage share one place on the table. Replacing one keeps the earlier item in the drawer. The portrait and stone are independent. Tap a print to bring it forward and tap again to return it. Reduce Motion skips the movement.
 
@@ -60,7 +60,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 
 ## Unsent words
 
-Choose Leave some words while sitting together or in the seated Tenderwhile menu. Tap a saved chair for an editable opening line or Write your own. Leave here folds a sheet onto the table. Only one folded paper appears, with no text on its surface. Tap it to read it and use Put away to clear the table without deleting the letter. A new sheet replaces it on the table and keeps the previous one in Words I’ve left.
+Tap the blank sheet beside the stone to write. If a letter or collage occupies that spot, choose Written card in the drawer. Tap their chair while together for an editable opening line or Write your own. Leave here folds a sheet onto the table. Only one folded paper appears, with no text on its surface. Tap it to read it and use Put away to clear the table without deleting the letter. A new sheet replaces it on the table and keeps the previous one in Words I’ve left.
 
 In the writing menu, Keep privately slips the sheet into a drawer and saves to Words I’ve left without changing the tabletop. This drawer has the same access as the rest of the room. Let go discards only the unsaved draft after confirmation. Paper sound is off by default for each letter. Reduce Motion skips the folding animation and its sound. Regenerate the synthesized rustle with `python3 Tools/paper.py`.
 Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes only the chair details and its entries after confirmation.
@@ -176,7 +176,7 @@ Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for 
 
 ## Weather at the window
 
-Choose Tenderwhile → Weather before sitting, or tap the weather icon beside Pause while seated. Clear restores your previous light. Choosing a light directly clears weather. Leave resets weather and its sound switch.
+Choose Tenderwhile → Room settings → Weather before sitting, or tap the weather icon beside Pause while seated. Clear restores your previous light. Choosing a light directly clears weather. Leave resets weather and its sound switch.
 
 - Rain at Dusk combines refracting drops and lake rings with stereo patter.
 - Distant Thunder lights the ridge, lake and room with a soft pulse. A low rumble follows about 2.6 seconds later.
@@ -197,13 +197,13 @@ xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhi
 
 ## Sit with me
 
-Choose Sit with me from the room, the seated Tenderwhile menu or a saved chair. A saved name changes the invitation to “Sit with Mum” or the equivalent. Beside You opens directly in evening rain. A brief dissolve introduces the lake view, then the camera glances toward the chair, rises, takes three steps and settles beside it. Skip, paused motion and Reduce Motion go straight to the seat. Switching scenes while seated skips the walk.
+Choose Sit with me from the room, Room settings or a saved chair. A saved name changes the invitation to “Sit with Mum” or the equivalent. Beside You opens directly in evening rain. A brief dissolve introduces the lake view, then the camera glances toward the chair, rises, takes three steps and settles beside it. Skip, paused motion and Reduce Motion go straight to the seat. Switching scenes while seated skips the walk.
 
 A saved photograph stays on the table in all four scenes. One More Morning adds two steaming cups, The Quiet Between Us brings snow and Until the Storm Passes draws a blanket into the foreground.
 
-Once the scene controls fade, tap anywhere to see three choices. The ellipsis opens them sooner. Stay a little longer hides the controls until another tap. Leave some words opens the same writing sheet. I’m ready to go retraces the room walk and restores the previous weather and lamp. Skip completes the walk immediately. VoiceOver, paused motion and Reduce Motion show the choices without an automatic fade. Paused motion and Reduce Motion return directly.
+Once the scene controls fade, tap an empty part of the room to see three choices. The ellipsis opens them sooner. Stay a little longer hides the controls until another tap. Leave some words opens the same writing sheet. I’m ready to go retraces the room walk and restores the previous weather and lamp. Skip completes the walk immediately. VoiceOver, paused motion and Reduce Motion show the choices without an automatic fade. Paused motion and Reduce Motion return directly.
 
-The seated Tenderwhile menu keeps Leave some words and, when entries exist, Words I’ve left. Choose the chair invitation there to switch scenes. Selecting a regular weather or lighting preset exits the arrangement.
+Tap the window for weather and time. The Tenderwhile menu contains Room settings, Privacy, Help and Leave. Choose the chair invitation in Room settings to switch scenes. Selecting a regular weather or lighting preset exits the arrangement.
 
 Run the quiet-choice flow on a Debug simulator with an unnamed or unset test chair, motion enabled and VoiceOver off.
 
@@ -223,3 +223,12 @@ xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhi
 Add `-arrivalFilm` to the sweep to include the 5.4-second arrival.
 
 The iPhone 18 Pro simulator rendered all four scenes with a synthetic chair and muted playback clock checks. The unsigned iOS Release build and 44 tests passed with Xcode 27.2. Physical motion and listening checks remain open.
+
+## Room interaction checks
+
+The room object update passed 56 Swift tests, the asset and offline checks, and an unsigned iOS Release build. The simulator walkthrough covers the brass pull before and after sitting, writing from blank paper, window settings and Privacy. The memory walkthrough uses a sample portrait. Test VoiceOver, head movement and the real photo picker separately on an iPhone.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/objects Checks/objects.yaml
+```

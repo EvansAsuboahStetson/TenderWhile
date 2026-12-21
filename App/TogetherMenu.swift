@@ -47,10 +47,10 @@ struct QuietChoice: View {
     .padding(.bottom, 6)
     .background {
       LinearGradient(
-        colors: [.clear, .black.opacity(0.59), .black.opacity(0.75)],
+        colors: [.clear, .black.opacity(0.52), .black.opacity(0.52), .clear],
         startPoint: .top, endPoint: .bottom
       )
-      .padding(.top, -54).ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+      .padding(.vertical, -52).allowsHitTesting(false)
     }
   }
 

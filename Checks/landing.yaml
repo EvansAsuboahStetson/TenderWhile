@@ -1,13 +1,16 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - tapOn: "Hold the stone"
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Dusk"
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Set-down sound"
 - tapOn: "Slide across"
 - waitForAnimationToEnd
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Slide sound"
 - tapOn: "Slide across"
 - waitForAnimationToEnd

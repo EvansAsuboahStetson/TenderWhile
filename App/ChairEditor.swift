@@ -206,7 +206,7 @@ struct ChairEditor: View {
       }.scrollContentBackground(.hidden)
         .background(.ultraThinMaterial)
         .navigationTitle(
-          model.chair == Chair() && !model.unavailable
+          !model.chair.hasChosenSeat && !model.unavailable
             ? "Who is this chair for?" : "About this chair"
         )
         .navigationBarTitleDisplayMode(.inline)
@@ -274,50 +274,100 @@ struct ChairEditor: View {
 
 struct ChairTarget: View {
   let motion: SeatMotion?
-  let together: Bool
-  let paper: (() -> Void)?
-  let tray: () -> Void
-  let edit: () -> Void
+  let scene: Together?
+  let chair: Chair
+  let paper, tray, drawer, sit, edit: () -> Void
+  private var together: Bool { scene != nil }
+
   var body: some View {
     GeometryReader { proxy in
       let gaze = motion?.gaze ?? Gaze()
-      let table = atan(((together ? 0.8125 : 0.884) - 0.5) / (0.84 * 0.94))
-      let direction = table - gaze.yaw
-      if abs(direction) < 0.54 {
-        Button(action: tray) { Color.clear.contentShape(Rectangle()) }
-          .buttonStyle(.plain).accessibilityLabel("Walnut tray")
-          .frame(width: proxy.size.width * 0.2, height: 88)
-          .position(
-            x: proxy.size.width * (0.5 + 0.94 * tan(direction)),
-            y: proxy.size.height
-              * (0.5 + (((together ? 0.69 : 0.63) - 0.395) / 1.12 + gaze.pitch) * cos(table)
-                / cos(direction))
+      let w = proxy.size.width
+      let h = proxy.size.height
+      let center = ChairArt.drawerCenter(together)
+      let page = ChairArt.paperCenter(together)
+      let folded = chair.paperID != nil
+      let framed = scene == .morning
+      let sheet = chair.tableSheet != nil
+      Group {
+        Button(action: sit) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityLabel("Second chair")
+          .accessibilityHint(
+            chair.hasChosenSeat && !together
+              ? chair.invitation + ". Touch and hold to edit." : "About this chair"
           )
-      }
-      if let paper {
-        let point = ChairArt.paperCenter(together)
-        let bearing = atan((point.x / 1600 - 0.5) / (0.84 * 0.94))
-        let ray = bearing - gaze.yaw
-        if abs(ray) < 0.5 {
-          Button(action: paper) { Color.clear.contentShape(Rectangle()) }
-            .buttonStyle(.plain).accessibilityLabel("Open folded paper")
-            .frame(width: 54, height: 44)
+          .accessibilityAction(named: "About this chair", edit)
+          .contextMenu { Button("About this chair", action: edit) }
+          .frame(width: w * 0.41, height: h * 0.22)
+          .position(project(together ? 456 : 540, 1464, gaze, proxy.size))
+        if chair.photo != nil {
+          Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
+            .accessibilityLabel("Photograph")
+            .accessibilityHint("Bring a memory or open the drawer")
+            .frame(width: together ? 68 : 44, height: together ? 78 : 44)
             .position(
-              x: proxy.size.width * (0.5 + 0.94 * tan(ray)),
-              y: proxy.size.height
-                * (0.5 + ((point.y / 2400 - 0.395) / 1.12 + gaze.pitch) * cos(bearing) / cos(ray)))
+              project(
+                together ? (framed ? 835 : 920) : 1236, together ? (framed ? 1510 : 1456) : 1460,
+                gaze, proxy.size))
         }
-      }
-      let angle = atan(((together ? 0.30 : 0.337) - 0.5) / (0.84 * 0.94))
-      let ray = angle - gaze.yaw
-      if abs(ray) < 0.63 {
-        let x = 0.5 + 0.94 * tan(ray)
-        let y = 0.5 + ((0.61 - 0.395) / 1.12 + gaze.pitch) * cos(angle) / cos(ray)
-        Button(action: edit) { Color.clear.contentShape(Rectangle()) }
-          .buttonStyle(.plain).accessibilityLabel("Second chair")
-          .frame(width: proxy.size.width * 0.48, height: proxy.size.height * 0.23)
-          .position(x: proxy.size.width * x, y: proxy.size.height * y)
-      }
+        Button(action: tray) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityLabel("Walnut tray")
+          .frame(width: together ? 74 : 46, height: 46)
+          .position(
+            project(
+              together ? (sheet ? 1340 : 1300) : 1410, together ? (sheet ? 1580 : 1640) : 1498,
+              gaze, proxy.size))
+        Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityLabel("Open drawer")
+          .accessibilityHint("Bring a memory or revisit words and pictures")
+          .frame(width: 70, height: 44)
+          .position(project(center.x, center.y, gaze, proxy.size))
+        if !sheet {
+          Button(action: paper) { Color.clear.contentShape(Rectangle()) }
+            .accessibilityLabel(folded ? "Open folded paper" : "Blank paper")
+            .accessibilityHint(folded ? "Read the letter" : "Leave some words")
+            .frame(width: together ? 68 : 46, height: 44)
+            .position(project(page.x, page.y, gaze, proxy.size))
+        }
+      }.buttonStyle(.plain)
+    }
+  }
+
+  private func project(_ x: Double, _ y: Double, _ gaze: Gaze, _ size: CGSize) -> CGPoint {
+    let u = x / 1600 - (together ? 0.039 * gaze.yaw : 0)
+    let v = y / 2400 + (together ? 0.05 * gaze.pitch : 0)
+    let angle = atan((u - 0.5) / (0.84 * 0.94))
+    let ray = angle - gaze.yaw
+    guard abs(ray) < 0.72 else { return CGPoint(x: -1000, y: -1000) }
+    return CGPoint(
+      x: size.width * (0.5 + 0.94 * tan(ray)),
+      y: size.height * (0.5 + ((v - 0.395) / 1.12 + gaze.pitch) * cos(angle) / cos(ray)))
+  }
+}
+
+struct EntranceTargets: View {
+  let sit, hold, drawer: () -> Void
+  var body: some View {
+    GeometryReader { proxy in
+      let size = proxy.size
+      let layout = RoomLayout(width: size.width, height: size.height)
+      let x = size.width / 2 - layout.side * 0.266
+      Group {
+        Button(action: sit) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityLabel("Your chair").accessibilityHint("Just sit")
+          .frame(width: layout.side * 0.46, height: layout.side * 0.46)
+          .position(x: size.width / 2 + layout.side * 0.11, y: layout.top + layout.side * 0.65)
+        Button(action: hold) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityLabel("Walnut tray")
+          .frame(width: 64, height: 44)
+          .position(x: x, y: layout.top + layout.side * 0.62)
+        Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
+          .accessibilityLabel("Open drawer").accessibilityHint(
+            "Bring a memory or revisit words and pictures"
+          )
+          .frame(width: 64, height: 44)
+          .position(x: x, y: layout.top + layout.side * 0.73)
+      }.buttonStyle(.plain)
     }
   }
 }

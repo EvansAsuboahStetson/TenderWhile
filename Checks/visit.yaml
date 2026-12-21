@@ -2,7 +2,8 @@ appId: com.evansasuboah.tenderwhile.dev
 ---
 - launchApp
 - assertVisible: "Just sit"
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Amber"
 - waitForAnimationToEnd
 - takeScreenshot: amber
@@ -19,11 +20,13 @@ appId: com.evansasuboah.tenderwhile.dev
     duration: 1300
 - waitForAnimationToEnd
 - tapOn: "Set it down"
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Dusk"
 - waitForAnimationToEnd
 - takeScreenshot: dusk
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Midnight"
 - waitForAnimationToEnd
 - takeScreenshot: midnight
