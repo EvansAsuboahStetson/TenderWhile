@@ -5,7 +5,7 @@ enum Light: String, CaseIterable {
 struct Visit: Equatable {
   enum Place { case room, chair, stone, outside }
   enum Action {
-    case enter, sit, hold, help, back, leave
+    case enter, sit, hold, help, back, leave, toggleMotion
     case lighting(Light?)
     case dim(Double)
   }
@@ -13,6 +13,13 @@ struct Visit: Equatable {
   private(set) var place = Place.room
   private(set) var showingHelp = false
   private(set) var override: Light?
+
+  private(set) var motionPaused = false
+
+  func ambience(active: Bool, reduced: Bool) -> Ambience {
+    guard place == .chair, !reduced else { return .off }
+    return active && !showingHelp && !motionPaused ? .playing : .paused
+  }
 
   private var dimmer: Double?
 
@@ -45,6 +52,7 @@ struct Visit: Equatable {
     default:
       guard !showingHelp else { return }
       switch action {
+      case .toggleMotion: if place == .chair { motionPaused.toggle() }
       case .sit: place = .chair
       case .hold: place = .stone
       case .lighting(let value):
