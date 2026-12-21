@@ -204,9 +204,7 @@ struct WordPage: View {
     }
     .onChange(of: phase) { _, next in if next != .active { player?.stop() } }
     .onDisappear { player?.stop() }
-    .confirmationDialog(
-      "Discard these unsaved words?", isPresented: $discard, titleVisibility: .visible
-    ) {
+    .alert("Discard these unsaved words?", isPresented: $discard) {
       Button("Discard", role: .destructive) { dismiss() }
       Button("Keep writing", role: .cancel) {}
     }

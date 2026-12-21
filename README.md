@@ -44,6 +44,8 @@ With a clean PaperQA simulator folder, an installed Debug build and Maestro, che
 ```sh
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA -previewReduceMotion
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/paper Checks/paper.yaml
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/paper Checks/putAway.yaml
 ```
 
 ## Run

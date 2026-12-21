@@ -122,21 +122,21 @@ struct WordsArchive: View {
                 .frame(minHeight: stone ? 0 : 350, alignment: .topLeading)
                 .background { if !stone { Stationery() } }.padding(stone ? 0 : 18)
             }
+            if !stone && model.chair.paperID == id {
+              Button {
+                do {
+                  try model.putAway()
+                  dismiss()
+                } catch { putAwayFailed = true }
+              } label: {
+                Label("Put away", systemImage: "tray.and.arrow.down").frame(minHeight: 44)
+              }.accessibilityHint("Keep this letter in Words I’ve left and clear the table.")
+            }
           }
           .background(Color.orange.opacity(0.055))
           .navigationBarTitleDisplayMode(.inline)
           .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
           .toolbar {
-            if !stone && model.chair.paperID == id {
-              ToolbarItem(placement: .secondaryAction) {
-                Button("Put away") {
-                  do {
-                    try model.putAway()
-                    dismiss()
-                  } catch { putAwayFailed = true }
-                }
-              }
-            }
             ToolbarItem(placement: .primaryAction) {
               Button {
                 deleting = true
