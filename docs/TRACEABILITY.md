@@ -17,3 +17,5 @@
 | TW-13 | Personalized chair menu, explicit local writing, dated archive, migration and deletion | Tests/WordsTests.swift, Checks/words.yaml, Checks/read.yaml |
 | TW-14 | Save an unnamed chair and open its quiet menu across visits | Tests/ChairTests.swift, Checks/unnamed.yaml, Checks/unnamedReturn.yaml |
 | TW-15 | Touch texture, moving mineral light and interruptible landing | Tests/StonePoseTests.swift, Checks/stone.yaml, Checks/landing.yaml |
+| TW-16 | Tray placement, glide, seated return, persistent removal and restoration | Tests/TrayTests.swift, Checks/tray.yaml |
+| TW-17 | Explicit keep, rest and discard for writing or voice, legacy reads and draft isolation | Tests/TrayTests.swift, Tests/WordsTests.swift, Checks/tray.yaml, device audio check pending |

@@ -137,7 +137,9 @@ private struct WordsArchive: View {
           selected = entry.id
         } label: {
           HStack(spacing: 16) {
-            Image(systemName: "envelope").font(.title2).foregroundStyle(.secondary)
+            Image(systemName: entry.voice == nil ? "envelope" : "waveform").accessibilityLabel(
+              entry.voice == nil ? "Writing" : "Voice note"
+            ).font(.title2).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
               Text(entry.date, style: .date).font(.system(.headline, design: .serif))
               Text(entry.date, style: .time).font(.subheadline).foregroundStyle(.secondary)
@@ -154,8 +156,12 @@ private struct WordsArchive: View {
       .navigationDestination(item: $selected) { id in
         if let entry = model.chair.words.first(where: { $0.id == id }) {
           ScrollView {
-            Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
-              .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
+            if let bytes = entry.voice {
+              VoicePlayback(data: bytes).padding(28)
+            } else {
+              Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
+            }
           }
           .background(Color.orange.opacity(0.055))
           .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
@@ -169,7 +175,9 @@ private struct WordsArchive: View {
             }
           }
           .confirmationDialog(
-            "Permanently delete these words?", isPresented: $deleting, titleVisibility: .visible
+            entry.voice == nil
+              ? "Permanently delete these words?" : "Permanently delete this voice note?",
+            isPresented: $deleting, titleVisibility: .visible
           ) {
             Button("Delete", role: .destructive) {
               do {

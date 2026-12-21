@@ -2,11 +2,19 @@
 
 You’re free to miss them here.
 
-A first offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
+An offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
 
 Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open the Tenderwhile menu in the close-up to enable Stone sound. This optional contact sound starts off and respects silent mode. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+
+## Within reach
+
+Open Hold the stone or tap the tray on the right while seated. A quick flick or Slide across sends the onyx up the walnut slope. It settles within reach. Throw away requires confirmation and leaves the tray empty across launches. Tap the empty tray to bring another stone. Throwing alone leaves both the draft and saved chair entries intact.
+
+Write or Speak is optional. Record requests microphone access and captures up to two minutes. Playback is manual. Keep it moves the note to Words I’ve left on the chair. Let it rest saves one local draft, available through Open draft until kept or discarded. Let it go asks before discarding that draft and removing the stone. Deleting the chair archive leaves the separate tray draft intact. If the combined file cannot be opened, the recovery prompt covers all data.
+
+Audio is recorded into a protected, backup-excluded working file. Stopping loads the recording into memory and removes the working file. Launch attempts to clean up interrupted recordings. Notes stay local and are accessible to anyone using the unlocked app. The archive is rewritten as a unit, so a large collection of voice notes can increase save time and memory use.
 
 ## Just sit
 
@@ -26,7 +34,7 @@ The system photo picker supplies only the selected image. A cloud-only original 
 
 Tap any saved chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes the entire record after confirmation.
 
-The app sends no words or replies. Saved entries share the protected local chair file. Existing version 1 records are read without changes until the next save upgrades them to version 2. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
+The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 and 2 load without rewriting. The next save upgrades the record to version 3. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
 
 ## Run
 
@@ -112,3 +120,16 @@ For a simulator pass with sound enabled, run the following from the installed De
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/landing.yaml
 ```
+
+### Tray checks
+
+With the Debug simulator app installed and the QA tray initially occupied without a draft, run the sample note workflow. The QA store is separate from the standard store.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -previewStone
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/trayQA Checks/tray.yaml
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -previewTrayFilm
+xcodebuild -quiet -project TenderWhile.xcodeproj -scheme TenderWhile -configuration Release -destination 'generic/platform=iOS' -derivedDataPath .build/unsignedTray CODE_SIGNING_ALLOWED=NO build
+```
+
+Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for iOS. Checks/verify.sh passed with 34 tests. The simulator exercised holding, writing, resting, keeping, throwing, restoring, opening the voice sheet and finding the saved entry. Actual voice capture, microphone permissions, playback routing and physical haptic feel remain unverified.

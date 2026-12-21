@@ -13,10 +13,37 @@ extension Light {
   }
 
   // Crop only once. The atlas is row-major in daylight order.
-  private static let artwork = tiles("Rooms")
-  static let outlook = tiles("Outlook")
-  private static func tiles(_ name: String) -> [Light: UIImage] {
-    guard let atlas = UIImage(named: name)?.cgImage else { return [:] }
+  // Both render paths start with a clear tabletop. Extend a strip of the wall
+  // or curtain directly above the old pebble, preserving each tile's lighting.
+  static let roomAtlas = clearTable(
+    "Rooms", area: CGRect(x: 0.184, y: 0.60, width: 0.1, height: 0.047))
+  static let lakeAtlas = clearTable(
+    "Outlook", area: CGRect(x: 0.81, y: 0.59, width: 0.15, height: 0.05))
+  private static func clearTable(_ name: String, area: CGRect) -> UIImage? {
+    guard let atlas = UIImage(named: name), let image = atlas.cgImage else { return nil }
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    let width = atlas.size.width / 2
+    let height = atlas.size.height / 2
+    return UIGraphicsImageRenderer(size: atlas.size, format: format).image { _ in
+      atlas.draw(at: .zero)
+      for index in 0..<4 {
+        let rect = CGRect(
+          x: (CGFloat(index % 2) + area.minX) * width, y: (CGFloat(index / 2) + area.minY) * height,
+          width: area.width * width, height: area.height * height)
+        if let strip = image.cropping(
+          to: CGRect(x: rect.minX, y: rect.minY - 3, width: rect.width, height: 3))
+        {
+          UIImage(cgImage: strip).draw(in: rect)
+        }
+      }
+    }
+  }
+  private static let artwork = tiles(roomAtlas)
+  static let outlook = tiles(lakeAtlas)
+  private static func tiles(_ source: UIImage?) -> [Light: UIImage] {
+    guard let atlas = source?.cgImage else { return [:] }
     let side = atlas.width / 2
     let height = atlas.height / 2
     var images: [Light: UIImage] = [:]
@@ -31,7 +58,7 @@ extension Light {
 
   // Continue the plaster, cord and floor to the safe-area edges without
   // stretching the furniture. A thin strip preserves the light across the wall.
-  @ViewBuilder var scene: some View {
+  @ViewBuilder func scene(_ furniture: UIImage) -> some View {
     if let picture = Self.artwork[self], let cg = picture.cgImage {
       GeometryReader { proxy in
         let size = proxy.size
@@ -53,6 +80,16 @@ extension Light {
             }
           }.frame(height: top).clipped()
           Image(uiImage: picture).resizable().frame(height: side)
+            .overlay {
+              if let tray = furniture.cgImage?.cropping(
+                to: CGRect(x: 1292, y: 1433, width: 268, height: 142))
+              {
+                Image(uiImage: UIImage(cgImage: tray)).resizable().frame(
+                  width: side * 0.146, height: side * 0.042
+                )
+                .position(x: side * 0.234, y: side * 0.635)
+              }
+            }
           strip(cg, y: cg.height - 6).blur(radius: 9, opaque: true).frame(
             height: size.height - top - side)
         }
@@ -111,15 +148,22 @@ struct Atmosphere: View {
                 colors: [.clear, light.wall.opacity(0.88)], startPoint: UnitPoint(x: 0.5, y: 0.79),
                 endPoint: .bottom))
         } else {
-          light.scene.id(light).brightness((brightness - light.pendant) * 0.19)
+          light.scene(furniture).id(light).brightness((brightness - light.pendant) * 0.19)
         }
       }
       ZStack {
-        light.wall
-        RadialGradient(
-          colors: [.orange.opacity(0.48), light.wall, .black.opacity(0.09)],
-          center: .center, startRadius: 0, endRadius: 480
-        )
+        if stone {
+          Color(red: 0.057, green: 0.036, blue: 0.028)
+          if let lake = Light.outlook[light] {
+            Image(uiImage: lake).resizable().blur(radius: 10)
+              .overlay(
+                LinearGradient(
+                  colors: [
+                    .black.opacity(0.58), .black.opacity(0.38),
+                    Color(red: 0.057, green: 0.036, blue: 0.028), .black.opacity(0.96),
+                  ], startPoint: .top, endPoint: .bottom))
+          }
+        }
       }.opacity(stone ? 1 : 0)
     }
     .animation(reduced ? nil : .easeInOut(duration: 1.35), value: light)

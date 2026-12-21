@@ -4,7 +4,9 @@ import SwiftUI
 
 @Observable @MainActor final class Companion {
   private let store: any ChairStore
-  private(set) var chair = Chair()
+  private(set) var room = RoomRecord()
+  var chair: Chair { room.chair }
+  var tray: Tray { room.tray }
   private(set) var unavailable = false
   private(set) var art = ChairArt.make(Chair())
   private let makeID: () -> UUID
@@ -29,8 +31,8 @@ import SwiftUI
   }
   func load() {
     do {
-      let value = try store.read() ?? Chair()
-      if let bytes = value.photo, UIImage(data: bytes) == nil {
+      let value = try store.room()
+      if let bytes = value.chair.photo, UIImage(data: bytes) == nil {
         unavailable = true
         return
       }
@@ -38,15 +40,36 @@ import SwiftUI
     } catch { unavailable = true }
   }
   func save(_ value: Chair) throws {
-    if value == Chair() { try store.erase() } else { try store.save(value) }
-    update(value)
-  }
-  private func update(_ value: Chair) {
-    unavailable = false
-    if value != chair {
-      if value.details != chair.details { art = ChairArt.make(value.details) }
-      chair = value
+    if unavailable && value == Chair() {
+      try store.erase()
+      update(RoomRecord())
+      return
     }
+    var next = room
+    next.chair = value.normalized
+    try commit(next)
+  }
+  func keep(_ note: StoneNote) throws {
+    var next = room
+    try next.keep(note, id: makeID(), at: now())
+    try commit(next)
+  }
+  func changeTray(_ change: (inout Tray) -> Void) throws {
+    var next = room
+    change(&next.tray)
+    try commit(next)
+  }
+  private func commit(_ next: RoomRecord) throws {
+    guard !unavailable else { throw CocoaError(.fileReadUnknown) }
+    try store.write(next)
+    update(next)
+  }
+  private func update(_ value: RoomRecord) {
+    unavailable = false
+    if value.chair.details != chair.details || value.tray.empty != tray.empty {
+      art = ChairArt.make(value.chair.details, empty: value.tray.empty)
+    }
+    room = value
   }
 }
 
@@ -166,7 +189,9 @@ struct ChairEditor: View {
         }
     }
     .confirmationDialog(
-      "Permanently delete the name, photograph and all unsent words?", isPresented: $eraseAll,
+      model.unavailable
+        ? "Permanently delete all chair and tray data, including drafts?"
+        : "Permanently delete the name, photograph, words and voice notes?", isPresented: $eraseAll,
       titleVisibility: .visible
     ) {
       Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
@@ -209,10 +234,22 @@ struct ChairEditor: View {
 
 struct ChairTarget: View {
   let motion: SeatMotion?
+  let tray: () -> Void
   let edit: () -> Void
   var body: some View {
     GeometryReader { proxy in
       let gaze = motion?.gaze ?? Gaze()
+      let table = atan((0.884 - 0.5) / (0.84 * 0.94))
+      let direction = table - gaze.yaw
+      if abs(direction) < 0.54 {
+        Button(action: tray) { Color.clear.contentShape(Rectangle()) }
+          .buttonStyle(.plain).accessibilityLabel("Walnut tray")
+          .frame(width: proxy.size.width * 0.2, height: 88)
+          .position(
+            x: proxy.size.width * (0.5 + 0.94 * tan(direction)),
+            y: proxy.size.height
+              * (0.5 + ((0.63 - 0.395) / 1.12 + gaze.pitch) * cos(table) / cos(direction)))
+      }
       let angle = atan((0.337 - 0.5) / (0.84 * 0.94))
       let ray = angle - gaze.yaw
       if abs(ray) < 0.63 {

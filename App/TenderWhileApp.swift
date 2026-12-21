@@ -24,6 +24,22 @@ struct VisitView: View {
   @State private var visit = Visit()
   @State private var companion = Companion(store: ChairFile.live)
   @State private var editing = false
+  private enum AfterNote { case glide, depart }
+  @State private var afterNote: AfterNote?
+  @State private var note: NoteKind?
+  @State private var restoring = false
+  @State private var throwing = false
+  @State private var failed = false
+  private var empty: Bool { companion.tray.empty }
+  private func changeStone(_ empty: Bool) {
+    do {
+      try companion.changeTray { $0.empty = empty }
+      if visit.holdingStone {
+        visit.send(.toggleStone)
+        visit.send(.interruptLanding)
+      }
+    } catch { failed = true }
+  }
   @State private var showWords = false
   @State private var footsteps = Footsteps()
   @State private var stoneSound = false
@@ -58,9 +74,34 @@ struct VisitView: View {
           room(light, time: tick.date)
         }
       }
-      .preferredColorScheme(light.dark || visit.place == .outside ? .dark : .light)
+      .preferredColorScheme(
+        visit.place == .stone || light.dark || visit.place == .outside ? .dark : .light)
     }
-    .task { companion.load() }
+    .task {
+      try? ChairFile.live.clearCapture()
+      companion.load()
+      #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-previewTrayFilm")
+          && CommandLine.arguments.contains("-chairQA")
+        {
+          visit.send(.lighting(.midnight))
+          do {
+            try await Task.sleep(for: .seconds(3))
+            visit.send(.hold)
+            try await Task.sleep(for: .seconds(2))
+            visit.send(.toggleStone)
+            try await Task.sleep(for: .seconds(4))
+            visit.send(.glide(1))
+            try await Task.sleep(for: .seconds(3))
+            visit.send(.setDown)
+          } catch { return }
+        }
+        if CommandLine.arguments.contains("-previewStone") {
+          visit.send(.lighting(.midnight))
+          visit.send(.hold)
+        }
+      #endif
+    }
     .task(id: walking) {
       guard walking else {
         footsteps.stop()
@@ -135,20 +176,24 @@ struct VisitView: View {
       }.padding(.horizontal, 18)
       GeometryReader { bounds in
         ScrollView {
-          VStack(spacing: 20) {
+          VStack(spacing: visit.place == .stone ? 5 : 20) {
             Spacer(minLength: 0)
             if visit.place == .stone {
-              Text("Whatever you’re carrying,\nyou can hold it here.").font(.title.weight(.light))
-                .frame(
-                  maxWidth: .infinity, alignment: .leading
-                ).padding(.horizontal, 30)
+              Text(empty ? "Within reach" : "Whatever you’re carrying,\nyou can hold it here.")
+                .font(.system(.title, design: .serif).weight(.regular))
+                .multilineTextAlignment(.center).lineSpacing(4)
+                .frame(maxWidth: .infinity, minHeight: 80)
               Spacer(minLength: 0)
               Stone(
                 reduced: reduced, holding: visit.holdingStone, landing: visit.landing,
-                active: phase == .active && !visit.showingHelp, sound: stoneSound,
+                active: phase == .active && !visit.showingHelp && note == nil, sound: stoneSound,
+                light: light, empty: empty && afterNote != .depart, restore: { restoring = true },
                 send: { visit.send($0) }
               ).frame(
-                width: bounds.size.width, height: bounds.size.width / 1.2)
+                width: bounds.size.width, height: min(bounds.size.width, bounds.size.height * 0.53))
+              stoneChoices
+                .opacity(visit.landing != nil ? 0.28 : 1)
+                .animation(reduced ? nil : .easeInOut(duration: 0.35), value: visit.landing)
               Spacer(minLength: 0)
             } else {
               Color.clear.frame(height: max(0, bounds.size.height * 0.62 - 40)).allowsHitTesting(
@@ -198,9 +243,9 @@ struct VisitView: View {
                 Button {
                   visit.send(.setDown)
                 } label: {
-                  Label("Set it down", systemImage: "hand.tap").font(.title3)
+                  Label(empty ? "Back" : "Set it down", systemImage: "hand.tap").font(.title3)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .overlay(Capsule().stroke(light.ink, lineWidth: 1))
+                    .overlay(Capsule().stroke(.white.opacity(0.54), lineWidth: 1))
                 }.padding(.horizontal, 40)
               }
             }
@@ -208,7 +253,42 @@ struct VisitView: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
-    .foregroundStyle(light.ink).tint(light.ink)
+    .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
+      visit.place == .stone ? Light.midnight.ink : light.ink
+    )
+    .sheet(
+      item: $note,
+      onDismiss: {
+        switch afterNote {
+        case .glide: visit.send(.glide(1))
+        case .depart:
+          if visit.holdingStone {
+            visit.send(.toggleStone)
+            visit.send(.interruptLanding)
+          }
+        case nil: break
+        }
+        afterNote = nil
+      }
+    ) { kind in
+      StoneNoteView(
+        model: companion, kind: kind, rest: { afterNote = .glide }, release: { afterNote = .depart }
+      )
+    }
+    .confirmationDialog(
+      "Would you like another stone?", isPresented: $restoring, titleVisibility: .visible
+    ) {
+      Button("Yes, bring one") { changeStone(false) }
+      Button("Cancel", role: .cancel) {}
+    }
+    .confirmationDialog(
+      "Throw the stone away? Your draft and saved entries will stay here.", isPresented: $throwing,
+      titleVisibility: .visible
+    ) {
+      Button("Throw it away") { changeStone(true) }
+      Button("Cancel", role: .cancel) {}
+    }
+    .alert("Couldn’t change the tray.", isPresented: $failed) { Button("Back", role: .cancel) {} }
     .background {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
@@ -223,7 +303,7 @@ struct VisitView: View {
     }
     .overlay {
       if visit.place == .chair {
-        ChairTarget(motion: motion) {
+        ChairTarget(motion: motion, tray: { visit.send(.hold) }) {
           showWords = companion.chair != Chair() && !companion.unavailable
           editing = true
         }.ignoresSafeArea()
@@ -259,7 +339,7 @@ struct VisitView: View {
             "Tap the second chair to add a name or photograph. Tap it again to leave unsent words or read what you’ve left."
           )
           Text(
-            "Tap the stone to pick it up. You can lift your finger. Tap again to let it rest, or choose Set it down to return to the room."
+            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Write or Speak lets you keep an entry on the chair, rest a draft or discard it."
           )
           Text(
             "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
@@ -276,8 +356,51 @@ struct VisitView: View {
     }
   }
 
+  private var stoneChoices: some View {
+    VStack(spacing: 4) {
+      if companion.unavailable {
+        Button("Try loading again") { companion.load() }
+      } else if let draft = companion.tray.draft {
+        Button("Open draft") {
+          switch draft {
+          case .voice: note = .speak
+          case .writing: note = .write
+          }
+        }.frame(minHeight: 44)
+      } else if !empty {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 32) { noteButtons }.fixedSize()
+          VStack { noteButtons }
+        }
+      }
+      if empty {
+        Button("Bring a stone") { restoring = true }.frame(minHeight: 44)
+      } else {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 26) { trayButtons }.fixedSize()
+          VStack { trayButtons }
+        }.disabled(visit.landing != nil)
+      }
+    }.frame(minHeight: 98)
+  }
+  @ViewBuilder private var noteButtons: some View {
+    Button {
+      note = .write
+    } label: {
+      Label("Write", systemImage: "pencil.line").frame(minHeight: 44)
+    }
+    Button {
+      note = .speak
+    } label: {
+      Label("Speak", systemImage: "mic").frame(minHeight: 44)
+    }
+  }
+  @ViewBuilder private var trayButtons: some View {
+    Button("Slide across") { visit.send(.glide(1)) }.frame(minHeight: 44)
+    Button("Throw away") { throwing = true }.frame(minHeight: 44).disabled(companion.unavailable)
+  }
   @ViewBuilder private func choices(_ light: Light) -> some View {
-    pill("Hold the stone", .hold, light, filled: true)
+    pill(empty ? "Empty tray" : "Hold the stone", .hold, light, filled: true)
     Button(action: startVisit) {
       HStack(spacing: 6) {
         Text("Just sit")
