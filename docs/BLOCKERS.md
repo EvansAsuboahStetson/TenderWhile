@@ -8,3 +8,4 @@
 - Review stone texture strength, silent mode, landing audio timing and sustained GPU load on physical iPhones.
 
 Verify tray motion, haptic timing, VoiceOver and reduced motion on hardware. Exercise microphone refusal, short and two-minute recordings, interruption, lock, playback routing, protected file cleanup and large archive performance with synthetic material before release.
+Check sustained weather rendering, sensor tracking, silent mode and stereo mix on a physical iPhone.

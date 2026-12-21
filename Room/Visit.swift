@@ -15,6 +15,8 @@ struct Visit: Equatable {
     case approach(reduced: Bool)
     case arrive
     case lighting(Light?)
+    case weather(Weather?)
+    case toggleWeatherAudio
     case dim(Double)
   }
 
@@ -25,6 +27,12 @@ struct Visit: Equatable {
   private(set) var showingHelp = false
   private(set) var override: Light?
 
+  private(set) var weather: Weather?
+  private(set) var weatherAudio = false
+  func soundscape(active: Bool) -> Weather? {
+    guard active, weatherAudio, place == .chair, !showingHelp, !motionPaused else { return nil }
+    return weather
+  }
   private(set) var motionPaused = false
 
   func ambience(active: Bool, reduced: Bool) -> Ambience {
@@ -39,6 +47,7 @@ struct Visit: Equatable {
   }
 
   func light(at localHour: Int) -> Light {
+    if let weather { return weather.light }
     if let override { return override }
     switch localHour {
     case 6..<12: return .morning
@@ -106,7 +115,12 @@ struct Visit: Equatable {
         landing = nil
         if destination == .returnToRoom { send(.back) }
       case .interruptLanding: landing = nil
+      case .toggleWeatherAudio: weatherAudio.toggle()
+      case .weather(let sky):
+        weather = sky
+        dimmer = nil
       case .lighting(let value):
+        weather = nil
         override = value
         dimmer = nil
       case .dim(let value): dimmer = min(1, max(0, value))

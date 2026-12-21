@@ -252,9 +252,124 @@ float3 windowView(texture2d<float> outlook, float2 uv, float4 w, float t) {
     return color;
 }
 
+// Everything on the glass is evaluated in the projected outlook, before the
+// foreground furniture. Coordinates here refer to the 512 x 768 source tile.
+float pane(float2 uv) {
+    float2 p=uv*float2(512,768);
+    float arch=length(float2(p.x-251,min(0.,p.y-226)*.94));
+    float y=saturate((p.y-80)/247.);
+    float curtain=p.y<327 ? 280+62*y+27*y*y+16*pow(y,8.) : 385-.18*(p.y-327);
+    return (1-smoothstep(132.,135.,arch))*(1-smoothstep(458.,461.,p.y))
+        *(1-smoothstep(curtain-3.,curtain+1.,p.x));
+}
+
+float stormGlow(float t) {
+    float phase=fmod(t,36.);
+    float d=min(abs(phase-4.),abs(phase-23.));
+    return exp(-d*d*3.8);
+}
+
+// One flake per jittered cell with independent velocities per column.
+// Perspective, drift and defocus increase on the near layers.
+float flurry(float2 p,float t,float scale,float speed,float blur) {
+    p.x+=.017*sin(t*.55+scale)+.011*t+.014*sin(p.y*5.+t*.66);
+    p*=float2(scale,scale*1.32);
+    p.y-=speed*t*(.65+.65*hash21(float2(floor(p.x),scale)));
+    float2 cell=floor(p);
+    float seed=hash21(cell);
+    float2 center=.23+.54*float2(seed,hash21(cell+12.));
+    float2 r=fract(p)-center;
+    r.x+=.085*sin(seed*52.+t*.95);
+    r.y*=.88;
+    float size=.021+.038*seed;
+    return (1-smoothstep(size*.44,size+blur,length(r)))*(.35+.65*seed);
+}
+
+// Sticking points in each narrow path make the drop accelerate, catch and shed a trail.
+float3 droplets(float2 p,float t,float columns,float speed){
+    float2 grid=p*float2(columns,columns*.37);
+    float column=floor(grid.x);
+    float phase=hash21(float2(column,columns));
+    float run=t*speed*(.42+.75*phase)+phase*20.;
+    grid.y-=run+.10*sin(6.*run);
+    grid.y+=.29;
+    float seed=hash21(floor(grid));
+    float2 q=fract(grid)-float2(.28+seed*.44,.79);
+    q.x+=.045*sin(p.y*70.+phase*22.);
+    q.y*=3.05;
+    float radius=.065+.072*seed;
+    float2 d=q/float2(radius,radius*1.36);
+    float bead=1-smoothstep(.74,1.,length(d));
+    float streak=(1-smoothstep(.003,.028,abs(q.x)))*smoothstep(-2.15,-.22,q.y)*(1-smoothstep(-.06,0.,q.y));
+    float highlight=exp(-dot(d-float2(-.26,.44),d-float2(-.26,.44))*11.);
+    return float3(d*bead,highlight+.22*streak);
+}
+
+float3 exterior(texture2d<float> scenery,float2 uv,float4 sky,float t,float pulse,float2 gaze){
+    float2 glass=(uv-float2(.226,.106))/float2(.535,.495);
+    float2 p=glass+float2(.05*gaze.x,-.12*gaze.y);
+    p.x=.032+.936*p.x;
+    float rain=sky.x, storm=sky.y, mist=sky.z, snow=sky.w;
+    float depth=saturate((p.y-.672)*3.1);
+    float lake=smoothstep(.671+.056*(1-smoothstep(.04,.39,p.x)),.70+.056*(1-smoothstep(.04,.39,p.x)),p.y);
+    float phase=log(1.+depth*3.)*51.;
+    float wave=sin(phase-t*1.7+sin(p.x*21.+.6*t)*3.)*.52+
+        sin(phase*2.1+1.2*t+p.x*38.)*.31+sin(phase*4.7-t*2.9-p.x*62.)*.17;
+    float2 sampleUV=p;
+    sampleUV+=lake*float2(.0018*sin(phase+t),(.002+.006*depth)*wave);
+    float3 drops=0;
+    if(rain>0.) {
+        drops=droplets(glass,t,18.,.46)+droplets(glass+.25,t,39.,.13)*.68+
+              droplets(glass+.13,0.,62.,0.)*.46;
+        sampleUV+=drops.xy*float2(.023,.041)*rain;
+    }
+    float clouds=(1.-smoothstep(.24,.391,p.y))*storm;
+    if(clouds>0.) sampleUV.x+=clouds*.022*sin(t*.11+p.y*4.);
+    float3 c=panel(scenery,sampleUV,sky);
+    float3 rim=mist*float3(1,.65,.3)+snow*float3(.43,.66,1)+storm*float3(.56,.55,1)+rain*float3(.94,.56,.35);
+    c*=1.+wave*lake*.19;
+    c+=rim*lake*smoothstep(.71,.99,wave)*(.022+.089*exp(-abs(p.x-.52)*12.));
+    if(rain>0.) {
+        c*=1.-rain*.38*length(drops.xy);
+        c+=rain*drops.z*float3(.58,.62,.66);
+        float2 rings=p*float2(15,58);
+        float seed=hash21(floor(rings));
+        float age=fract(t*1.4+seed*31.);
+        float radius=length(fract(rings)-.5);
+        c+=rain*lake*.085*(1.-age)*(1.-smoothstep(.006,.047,abs(radius-.47*age)));
+    }
+    if(storm>0.) {
+        float2 r=p-float2(.52,.348);
+        float cloudLight=exp(-dot(r,r)*31.);
+        float bolt=0.;
+        if(pulse>.28 && p.y>.28 && p.y<.398) {
+            float bend=.024*(canopy(float2(p.y*113.,2.))-.5)+.008*(canopy(float2(p.y*408.,9.))-.5);
+            float dx=r.x+bend+.12*r.y;
+            bolt=(1.-smoothstep(.0004,.0026,abs(dx)))*smoothstep(.285,.329,p.y);
+            bolt+=.49*(1.-smoothstep(.0003,.0018,abs(dx+.57*r.y)))*smoothstep(.35,.357,p.y)*(1.-smoothstep(.36,.385,p.y));
+        }
+        c+=storm*float3(.52,.46,.91)*(pulse*(.42*cloudLight+.16*lake*exp(-abs(r.x)*18.))+bolt*pulse*pulse*smoothstep(.28,.65,pulse));
+    }
+    if(mist>0.) {
+        float wisps=canopy(p*float2(5.,28.)-float2(t*.092,0.))*.65+
+            canopy(p*float2(12.,40.)+float2(t*.15,0.))*.35;
+        float height=p.y-.60-.02*sin(8.*p.x+.22*t);
+        float fog=exp(-height*height*88.)*smoothstep(.05,.44,p.x);
+        c=mix(c,float3(1.,.79,.59),mist*fog*wisps*.52);
+        float ray=canopy(float2((p.x-.51)/(abs(p.y-.345)+.12)*7.+t*.084,3.));
+        c+=mist*float3(.16,.106,.054)*ray*exp(-length(p-float2(.51,.35))*3.);
+    }
+    if(snow>0.) {
+        float flakes=flurry(p,t,27.,1.56,.032)*.52+flurry(p,t,16.,1.58,.048)*.78+
+                     flurry(p,t,9.,1.41,.069)*.39+flurry(p,t,4.,.91,.117)*.115;
+        c=mix(c,float3(.81,.89,1.),snow*saturate(flakes));
+    }
+    return c;
+}
+
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
                          texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
-                         texture2d<float> companion [[texture(4)]],
+                         texture2d<float> companion [[texture(4)]], texture2d<float> scenery [[texture(5)]],
                          constant float4 *params [[buffer(0)]]) {
     float yaw=params[4].x+params[4].y;
     float pitch=params[4].z;
@@ -290,10 +405,21 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         // Nearby armrests rise into view faster than the distant horizon.
         uv.y+=(params[3].y-.153)*(.52+1.07*smoothstep(.49,.95,uv.y));
         float t=params[2].z;
+        float4 sky=params[5];
+        float amount=dot(sky,float4(1));
+        float pulse=stormGlow(params[4].w);
         float3 seat=windowView(outlook,uv,w,t);
+        if(amount>.001) {
+            float mask=pane(uv);
+            if(mask>0.) {
+                float3 vista=exterior(scenery,uv,sky/amount,t,pulse,params[4].yz);
+                seat=mix(seat,vista,mask*saturate(amount));
+            }
+        }
         constexpr sampler chairSampler(coord::normalized,address::clamp_to_zero,filter::linear);
         float4 furniture=companion.sample(chairSampler,uv);
         float3 tint=w.x*float3(1)+w.y*float3(1,.69,.39)+w.z*float3(.75,.55,.56)+w.w*float3(.36,.37,.49);
+        tint+=sky.x*float3(-.06,.065,.087)+sky.w*float3(.10,.076,.033);
         float3 material=saturate(furniture.rgb/max(.001,furniture.a))*tint;
         seat=mix(seat,material*material,furniture.a);
         float2 d=(uv-float2(.839,.23))*float2(1,1.5);
@@ -301,11 +427,26 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         float glass=1-smoothstep(.07,.101,length(d));
         seat*=1+min(delta,0.)*(.27+.72*glow);
         seat+=max(delta,0.)*float3(1,.52,.17)*(.035+.34*glow+.58*glass);
+        if(amount>.001) {
+            // Furniture in front of the opening still receives interior spill.
+            float room=1.-pane(uv)*(1.-furniture.a);
+            float floorLight=smoothstep(.588,.652,uv.y)*(1.-smoothstep(.78,.91,uv.y));
+            float beam=canopy(float2((uv.x+.76*uv.y)*8.+.12*sin(t*.21),2.));
+            float shaft=smoothstep(.15,.82,beam)*floorLight;
+            float halo=exp(-length((uv-float2(.49,.39))*float2(.97,1.4))*3.2);
+            float spill=room*(1.-max(glass,glow));
+            seat*=1.-sky.x*spill*float3(.41,.16,.02);
+            seat+=spill*(sky.y*float3(.081,.063,.16)*(.24+pulse)*(.18+halo+shaft)
+                +sky.z*float3(.32,.165,.057)*(.12+shaft+.38*halo)
+                +sky.w*float3(.012,.035,.071)*(.12+halo+.4*shaft));
+            seat+=sky.x*float3(.029,.021,.009)*floorLight*beam;
+        }
         float breeze=canopy(uv*float2(7,12)+float2(.31*sin(t*.55),t*.05));
         seat*=1+.15*(breeze-.5)*smoothstep(.6,.76,uv.y)*smoothstep(0.,2.,t);
         rgb=mix(seat,rgb,smoothstep(.46,.56,separation));
     }
     float veil=.55*(1-smoothstep(.02,.22,in.uv.y))+.92*smoothstep(.78,.965,in.uv.y);
+    wall=mix(wall,float3(.096,.106,.135),params[5].x*.91);
     float3 color=mix(sqrt(saturate(rgb)),wall,veil);
     return float4(mix(front,color,smoothstep(.50,.71,angle)),1);
 }

@@ -4,7 +4,13 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Room light.*"
 - tapOn: "Dusk"
 - tapOn: "Room light.*"
-- tapOn: "Stone sound"
+- tapOn: "Set-down sound"
+- tapOn: "Slide across"
+- waitForAnimationToEnd
+- tapOn: "Room light.*"
+- tapOn: "Slide sound"
+- tapOn: "Slide across"
+- waitForAnimationToEnd
 - tapOn:
     id: "closeUpStone"
 - assertVisible: "Release the stone"

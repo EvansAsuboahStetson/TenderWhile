@@ -6,6 +6,7 @@ import UIKit
   private let contact = UIImpactFeedbackGenerator(style: .soft)
   private var grain = StoneGrain()
   private var player: AVAudioPlayer?
+  private var slide: AVAudioPlayer?
   private static let side = 96
   private static let mineral: [UInt8] = {
     var samples = [UInt8](repeating: 128, count: side * side)
@@ -43,6 +44,23 @@ import UIKit
     }
   }
   func endTouch() { grain = StoneGrain() }
+  func startSlide(force: Double) {
+    stopSlide()
+    guard let url = Bundle.main.url(forResource: "Slide", withExtension: "wav") else { return }
+    do {
+      try AVAudioSession.sharedInstance().setCategory(.ambient)
+      let sound = try AVAudioPlayer(contentsOf: url)
+      sound.volume = Float(min(1, abs(force)))
+      if sound.play() { slide = sound }
+    } catch { stopSlide() }
+  }
+  func followSlide(position: Double) {
+    slide?.pan = Float(position * 0.46)
+  }
+  func stopSlide() {
+    slide?.stop()
+    slide = nil
+  }
   func prepare(sound: Bool) {
     contact.prepare()
     guard sound, let url = Bundle.main.url(forResource: "Contact", withExtension: "wav") else {
@@ -58,9 +76,13 @@ import UIKit
     contact.impactOccurred(intensity: 0.62)
     if sound { player?.play() }
   }
-  func stop() {
+  func stopContact() {
     player?.stop()
     player = nil
+  }
+  func stop() {
+    stopSlide()
+    stopContact()
     endTouch()
   }
 }
