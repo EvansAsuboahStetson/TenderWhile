@@ -74,3 +74,12 @@ private let samples = (1...4).map { Data([UInt8($0)]) }
   try file.write(value)
   #expect(try file.room().chair.sheets.isEmpty)
 }
+
+@Test func writingBeforeNamingDoesNotSkipTheInvitation() throws {
+  var chair = Chair()
+  try chair.leave("Sample", id: UUID(), at: .distantPast, onTable: true)
+  #expect(!chair.hasChosenSeat)
+  #expect(chair.withDetails(.unnamed).hasChosenSeat)
+  #expect(chair.withDetails(Chair(name: "Sample")).hasChosenSeat)
+  #expect(chair.withDetails(Chair(photo: Data([1]))).hasChosenSeat)
+}

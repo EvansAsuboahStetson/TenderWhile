@@ -28,3 +28,4 @@
 | TW-24 | Quiet scene choices, paper handoff and walk back to previous room | Tests/TogetherTests.swift, Checks/quiet.yaml, physical motion and audio review pending |
 | TW-25 | Local solar lighting, clock fallback and manual overrides | Tests/SolarTests.swift, Checks/sun.yaml, simulator golden and blue hour studies, physical location and battery review pending |
 | TW-26 | Ordered collages, face-down cards, individual print inspection and drawer | Tests/MemoryTests.swift, Checks/memory.yaml, device photo picker and motion review pending |
+| TW-27 | Room objects, drawer, portrait, blank paper, seat selection and compact menu | Tests/MemoryTests.swift, Checks/objects.yaml, Checks/memory.yaml, physical VoiceOver and head tracking review pending |

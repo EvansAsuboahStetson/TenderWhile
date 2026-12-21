@@ -5,7 +5,7 @@ struct Memories: View {
   let model: Companion
   let write: () -> Void
   let words: () -> Void
-  @Environment(\.dismiss) private var dismiss
+  let close: () -> Void
   @Environment(\.scenePhase) private var phase
   @State private var picking = false
   @State private var picks: [PhotosPickerItem] = []
@@ -16,6 +16,22 @@ struct Memories: View {
   @State private var selected: MemorySheet?
   @State private var deleting = false
 
+  private static let grain: UIImage? = {
+    guard let wood = UIImage(named: "Walnut")?.cgImage else { return nil }
+    let width = Double(wood.width)
+    return wood.cropping(
+      to: CGRect(x: 0.23 * width, y: 0.32 * width, width: 0.52 * width, height: 0.32 * width)
+    ).map { UIImage(cgImage: $0) }
+  }()
+  private var lining: some View {
+    ZStack {
+      Color(red: 0.18, green: 0.09, blue: 0.04)
+      if let grain = Self.grain { Image(uiImage: grain).resizable() }
+      LinearGradient(
+        colors: [.black.opacity(0.60), .black.opacity(0.38), .black.opacity(0.70)],
+        startPoint: .top, endPoint: .bottom)
+    }.ignoresSafeArea()
+  }
   var body: some View {
     NavigationStack {
       ScrollView {
@@ -65,7 +81,7 @@ struct Memories: View {
           Text(
             "Anyone who opens the unlocked room can see face-up prints. Small copies stay on this device. Nothing is sent."
           )
-          .font(.subheadline).foregroundStyle(.secondary)
+          .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
           if !prints.isEmpty {
             Button("Leave face up") { save { try model.bring(prints, onTable: true) } }
               .buttonStyle(.borderedProminent).tint(.brown).controlSize(.large)
@@ -74,7 +90,7 @@ struct Memories: View {
               .disabled(prints.count < 2).frame(minHeight: 44)
           } else if model.chair.hasKeepsakes && !loading {
             Divider()
-            Text("In this room").font(.system(.title2, design: .serif))
+            Text("In the drawer").font(.system(.title2, design: .serif))
             if !model.chair.words.isEmpty {
               Button(action: words) {
                 Label("Words I’ve left", systemImage: "envelope.open").frame(minHeight: 44)
@@ -93,7 +109,7 @@ struct Memories: View {
                         + (sheet.id == model.chair.tableSheet?.id
                           ? "On the table" : "In the drawer")
                     )
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
                   }
                   Spacer()
                   Image(systemName: "chevron.right").font(.caption)
@@ -103,8 +119,9 @@ struct Memories: View {
           }
         }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
       }
+      .background(lining).toolbarBackground(.hidden, for: .navigationBar)
       .navigationTitle("Bring a memory").navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
+      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { close() } } }
       .navigationDestination(item: $selected) { sheet in
         ScrollView {
           VStack(spacing: 20) {
@@ -118,6 +135,7 @@ struct Memories: View {
             Button("Delete collage", role: .destructive) { deleting = true }.frame(minHeight: 44)
           }.padding(22)
         }
+        .background(lining).toolbarBackground(.hidden, for: .navigationBar)
         .navigationTitle("Photo collage")
         .alert("Delete this collage from the room and drawer?", isPresented: $deleting) {
           Button("Cancel", role: .cancel) {}
@@ -128,7 +146,28 @@ struct Memories: View {
       }
     }
     .tint(.primary)
-    .presentationBackground(.thinMaterial)
+    .clipShape(RoundedRectangle(cornerRadius: 16))
+    .padding(12).padding(.bottom, 26)
+    .overlay(alignment: .bottom) {
+      Capsule().fill(
+        LinearGradient(
+          colors: [.brown, .yellow.opacity(0.65), .white, .brown], startPoint: .top,
+          endPoint: .bottom)
+      ).frame(width: 94, height: 9).shadow(radius: 4, y: 4).padding(.bottom, 14).allowsHitTesting(
+        false)
+    }
+    .background {
+      ZStack {
+        Color.brown
+        if let grain = Self.grain { Image(uiImage: grain).resizable() }
+        LinearGradient(
+          colors: [.black.opacity(0.15), .black.opacity(0.54)], startPoint: .top, endPoint: .bottom)
+      }.clipShape(RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(.orange.opacity(0.28)))
+        .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
+    }
+    .padding(.horizontal, 10)
+    .environment(\.colorScheme, .dark)
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
     .alert("The collage couldn’t be saved or changed.", isPresented: $failed) {
       Button("Back", role: .cancel) {}
@@ -162,17 +201,19 @@ struct Memories: View {
       Image(systemName: icon).font(.title2).frame(width: 32)
       VStack(alignment: .leading, spacing: 6) {
         Text(title).font(.system(.title3, design: .serif))
-        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+        Text(detail).font(.subheadline).foregroundStyle(.primary.opacity(0.89))
       }
       Spacer()
     }.multilineTextAlignment(.leading).padding(16)
-      .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
+      .foregroundStyle(Color(red: 0.22, green: 0.11, blue: 0.055)).background {
+        Stationery().environment(\.colorScheme, .light)
+      }
   }
 
   private func save(_ change: () throws -> Void) {
     do {
       try change()
-      dismiss()
+      close()
     } catch { failed = true }
   }
 }

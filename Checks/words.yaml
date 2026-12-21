@@ -8,6 +8,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - hideKeyboard
 - tapOn: "Save"
 - tapOn: "Second chair"
+- tapOn: "Second chair"
 - assertVisible: "Something happened today"
 - takeScreenshot: wordsMenu
 - tapOn: "I miss you"

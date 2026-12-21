@@ -24,7 +24,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Keep privately"
 - assertVisible: "Second chair"
 - assertNotVisible: "Open folded paper"
-- tapOn: "Room light.*"
+- tapOn: "Open drawer"
 - tapOn: "Words I’ve left"
 - assertNotVisible: "Private example"
 - tapOn:

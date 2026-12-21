@@ -24,6 +24,7 @@ public struct Chair: Codable, Equatable, Sendable {
   // Absent on existing records. This choice has no visual representation.
   private enum Choice: String, Codable, Sendable { case unnamed }
   private var choice: Choice?
+  var hasChosenSeat: Bool { isUnnamed || !name.isEmpty || photo != nil }
   var isUnnamed: Bool { choice == .unnamed }
   static var unnamed: Chair {
     var value = Chair()

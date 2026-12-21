@@ -1,10 +1,12 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - assertVisible: "dusk"
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - tapOn: "Amber"
 - assertVisible: "amber"
-- tapOn: "Room light.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
 - takeScreenshot: lightMenu
 - tapOn: "Follow local time.*"
 - assertVisible: "dusk"

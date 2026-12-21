@@ -127,6 +127,13 @@ float4 entrance(float2 screen, texture2d<float> atlas, texture2d<float> companio
         float3 wood = saturate(item.rgb/max(.001,item.a));
         base = mix(base,wood*wood*dot(w,float4(1,.8,.63,.45)),item.a);
     }
+    float2 drawer=(p-float2(.234,.718))/float2(.144,.055);
+    if(all(abs(drawer)<.55)) {
+        constexpr sampler hardware(coord::normalized,address::clamp_to_zero,filter::linear);
+        float4 pull=companion.sample(hardware,float2(1340,1740)/float2(1600,2400)+drawer*float2(.149,.041));
+        float3 brass=saturate(pull.rgb/max(.001,pull.a));
+        base=mix(base,brass*brass*dot(w,float4(1,.87,.75,.64)),pull.a);
+    }
     float2 bulb = float2(.288,.300);
     float2 q = p-bulb;
     float shade = 1.0-smoothstep(.030,.035,length(max(abs(q)-.039,0.0)));
