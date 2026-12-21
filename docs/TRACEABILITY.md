@@ -7,7 +7,7 @@
 | TW-03 | Help preserves place, Leave clears visit | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-04 | Four local lights and a temporary override | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-05 | Reduce Motion and accessible stone activation | App/Stone.swift, device review pending |
-| TW-06 | Drag rolls the stone, release resets it, reduced motion retains warmth | Tests/StonePoseTests.swift, Checks/visit.yaml, simulator recording |
+| TW-06 | Tap toggles the hold, rolling keeps it held, exiting clears it, Reduce Motion retains warmth | Tests/StonePoseTests.swift, Checks/stone.yaml, Checks/visit.yaml |
 | TW-07 | Pendant brightness, directional daylight, floor shadows and visit reset | Tests/LightingTests.swift, Checks/lighting.yaml, visual inspection |
 | TW-08 | Just sit, optional stereo footfalls, Skip and quiet arrival | Tests/ApproachTests.swift, Checks/sit.yaml, Checks/still.yaml |
 | TW-09 | Pause and resume ambient motion without counting interruptions | Tests/SittingTests.swift, Checks/sit.yaml |
@@ -15,3 +15,8 @@
 | TW-11 | Seated phone orientation, recentering and animated lake and sky | Tests/GazeTests.swift, Checks/look.yaml, Checks/watch.yaml, Checks/still.yaml |
 | TW-12 | Optional companion chair, nameplate, framed photo, local storage and removal | Tests/ChairTests.swift, Checks/chair.yaml, simulator inspection |
 | TW-13 | Personalized chair menu, explicit local writing, dated archive, migration and deletion | Tests/WordsTests.swift, Checks/words.yaml, Checks/read.yaml |
+| TW-14 | Save an unnamed chair and open its quiet menu across visits | Tests/ChairTests.swift, Checks/unnamed.yaml, Checks/unnamedReturn.yaml |
+| TW-15 | Touch texture, moving mineral light and interruptible landing | Tests/StonePoseTests.swift, Checks/stone.yaml, Checks/landing.yaml |
+| TW-16 | Tray placement, glide, seated return, persistent removal and restoration | Tests/TrayTests.swift, Checks/tray.yaml |
+| TW-17 | Explicit keep, rest and discard for writing or voice, legacy reads and draft isolation | Tests/TrayTests.swift, Tests/WordsTests.swift, Checks/tray.yaml, device audio check pending |
+| TW-18 | Separate stone archive, permanent confirmed throw, chair isolation and empty replacement | Tests/TrayTests.swift, Checks/tray.yaml |

@@ -4,10 +4,23 @@ struct UnsentWords: Codable, Equatable, Identifiable, Sendable {
   let id: UUID
   let date: Date
   let text: String
-  var valid: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  var voice: Data?
+  var valid: Bool {
+    if let voice { return text.isEmpty && StoneNote.voice(voice).valid }
+    return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
 }
 
 public struct Chair: Codable, Equatable, Sendable {
+  // Absent on existing records. This choice has no visual representation.
+  private enum Choice: String, Codable, Sendable { case unnamed }
+  private var choice: Choice?
+  var isUnnamed: Bool { choice == .unnamed }
+  static var unnamed: Chair {
+    var value = Chair()
+    value.choice = .unnamed
+    return value
+  }
   var name = ""
   var photo: Data?
   private(set) var words: [UnsentWords] = []
@@ -18,13 +31,14 @@ public struct Chair: Codable, Equatable, Sendable {
   var details: Chair { Chair(name: name, photo: photo) }
   func withDetails(_ details: Chair) -> Chair {
     var copy = self
+    copy.choice = details.choice
     copy.name = details.name
     copy.photo = details.photo
     return copy
   }
   private enum Failure: Error { case invalid }
-  mutating func leave(_ text: String, id: UUID, at date: Date) throws {
-    let entry = UnsentWords(id: id, date: date, text: text)
+  mutating func leave(_ text: String, id: UUID, at date: Date, voice: Data? = nil) throws {
+    let entry = UnsentWords(id: id, date: date, text: text, voice: voice)
     guard entry.valid, !words.contains(where: { $0.id == id }) else { throw Failure.invalid }
     words.insert(entry, at: 0)
   }
@@ -41,7 +55,7 @@ public struct Chair: Codable, Equatable, Sendable {
   }
 }
 protocol ChairStore {
-  func read() throws -> Chair?
-  func save(_ chair: Chair) throws
+  func room() throws -> RoomRecord
+  func write(_ value: RoomRecord) throws
   func erase() throws
 }

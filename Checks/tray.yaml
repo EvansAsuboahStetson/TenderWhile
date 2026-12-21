@@ -1,0 +1,51 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- takeScreenshot: midnightTray
+- tapOn: "Slide across"
+- tapOn: "Write"
+- tapOn: "Unsent words"
+- inputText: "Example"
+- hideKeyboard
+- tapOn: "Let it rest"
+- assertVisible: "Open draft"
+- tapOn: "Open draft"
+- tapOn: "Keep it"
+- assertVisible: "Speak"
+- tapOn: "Speak"
+- assertVisible: "Record"
+- tapOn: "Back"
+- tapOn: "Throw away"
+- assertVisible: ".*permanently delete 1 note.*"
+- takeScreenshot: throwWarning
+- tapOn: "Cancel"
+- tapOn: "With this stone"
+- tapOn:
+    id: savedEntry
+    index: 0
+- assertVisible: "Example"
+- swipe:
+    start: "1%,50%"
+    end: "92%,50%"
+    duration: 450
+- tapOn: "Back"
+- tapOn: "Throw away"
+- tapOn: "Throw it away"
+- assertVisible: "Bring a stone"
+- takeScreenshot: quietTray
+- tapOn: "Back"
+- takeScreenshot: emptyRoom
+- tapOn: "Just sit"
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: "Walnut tray"
+    timeout: 15000
+- takeScreenshot: emptySeat
+- tapOn: "Walnut tray"
+- tapOn: "Bring a stone"
+- tapOn: "Yes, bring one"
+- assertVisible: "Write"
+- assertNotVisible: "With this stone"
+- tapOn: "Set it down"
+- assertVisible: "Second chair"

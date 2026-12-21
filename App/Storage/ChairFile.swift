@@ -22,38 +22,66 @@ struct ChairFile {
   private enum Failure: Error { case invalid, unavailable }
 
   func read() throws -> Chair? {
+    let chair = try room().chair
+    return chair == Chair() ? nil : chair
+  }
+  func room() throws -> RoomRecord {
     let data: Data
-    do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile { return nil }
+    do { data = try Data(contentsOf: file) } catch CocoaError.fileReadNoSuchFile {
+      return RoomRecord()
+    }
     let decoder = JSONDecoder()
     let chair: Chair
     switch try decoder.decode(Header.self, from: data).version {
     case 1:
       let details = try decoder.decode(Original.self, from: data).chair
       chair = Chair(name: details.name, photo: details.photo)
+    case let version where version == 3 || version == 4:
+      let room =
+        try version == 3 ? RoomRecord.previous(data) : decoder.decode(RoomRecord.self, from: data)
+      guard room.valid else { throw Failure.invalid }
+      return room
     case 2: chair = try decoder.decode(Record.self, from: data).chair
     default: throw Failure.invalid
     }
     guard chair.valid else { throw Failure.invalid }
-    return chair
+    return RoomRecord(chair: chair)
   }
 
   func save(_ chair: Chair) throws {
     guard chair.valid else { throw Failure.invalid }
-    _ = try read()
+    var value = try room()
+    value.chair = chair.normalized
+    try write(value)
+  }
+  func write(_ value: RoomRecord) throws {
+    guard value.valid else { throw Failure.invalid }
+    _ = try room()
+    if value == RoomRecord() {
+      try erase()
+      return
+    }
+    _ = try protectedDirectory()
+    let data = try JSONEncoder().encode(value)
+    #if os(iOS)
+      try data.write(to: file, options: [.atomic, .completeFileProtection])
+    #else
+      try data.write(to: file, options: .atomic)
+    #endif
+  }
+  func protectedDirectory() throws -> URL {
     var folder = directory
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     var flags = URLResourceValues()
     flags.isExcludedFromBackup = true
     try folder.setResourceValues(flags)
-    let data = try JSONEncoder().encode(Record(version: 2, chair: chair.normalized))
+
     #if os(iOS)
       guard
         try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
       else { throw Failure.unavailable }
-      try data.write(to: file, options: [.atomic, .completeFileProtection])
-    #else
-      try data.write(to: file, options: .atomic)
     #endif
+    return folder
   }
 
   func erase() throws {
@@ -74,6 +102,30 @@ struct ChairFile {
       return ChairFile(
         directory: URL.applicationSupportDirectory.appendingPathComponent(
           "Chair", isDirectory: true))
+    }
+  }
+#endif
+
+#if os(iOS)
+  extension ChairFile {
+    // One recording at a time. Purge any interrupted recording on next launch.
+    private var capture: URL { directory.appendingPathComponent("capture.m4a") }
+    func clearCapture() throws {
+      do { try FileManager.default.removeItem(at: capture) } catch CocoaError.fileNoSuchFile {}
+    }
+    func beginCapture() throws -> URL {
+      _ = try protectedDirectory()
+      try clearCapture()
+      return capture
+    }
+    func protectCapture() throws {
+      try FileManager.default.setAttributes(
+        [.protectionKey: FileProtectionType.complete], ofItemAtPath: capture.path)
+    }
+    func finishCapture() throws -> Data {
+      let bytes = try Data(contentsOf: capture)
+      try clearCapture()
+      return bytes
     }
   }
 #endif

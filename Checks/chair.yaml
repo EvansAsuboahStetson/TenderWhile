@@ -6,6 +6,8 @@ appId: com.evansasuboah.tenderwhile.dev
 - takeScreenshot: firstTap
 - tapOn: "Leave it unnamed"
 - tapOn: "Second chair"
+- assertVisible: "Write your own"
+- tapOn: "About this chair"
 - tapOn: "Give it a name"
 - tapOn: "Name"
 - inputText: "Mum"

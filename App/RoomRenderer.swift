@@ -14,10 +14,10 @@ final class RoomRenderer {
   private init?() async throws {
     guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(),
       let url = Bundle.main.url(forResource: "Relight", withExtension: "txt"),
-      let image = UIImage(named: "Rooms")?.cgImage,
+      let image = Light.roomAtlas?.cgImage,
       let oliveImage = UIImage(named: "Olive")?.cgImage,
       let sideImage = UIImage(named: "Side")?.cgImage,
-      let outlookImage = UIImage(named: "Outlook")?.cgImage
+      let outlookImage = Light.lakeAtlas?.cgImage
     else { return nil }
     self.gpu = gpu
     self.queue = queue

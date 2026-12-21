@@ -89,7 +89,7 @@ fragment float4 scatter(Speck s [[stage_in]]) {
     return float4(1,.94,.77,s.opacity*exp(-dot(s.local,s.local)*3.5));
 }
 
-float4 entrance(float2 screen, texture2d<float> atlas,
+float4 entrance(float2 screen, texture2d<float> atlas, texture2d<float> companion,
                          constant float4 *params) {
     float4 w = params[0], frame = params[1];
     float lamp = params[2].x, sun = params[2].y;
@@ -118,6 +118,14 @@ float4 entrance(float2 screen, texture2d<float> atlas,
     }
     float3 wall = w.x*float3(.97,.83,.68) + w.y*float3(.94,.47,.19)
                 + w.z*float3(.34,.17,.14) + w.w*float3(.075,.078,.09);
+    // Reuse the tray region of the live furniture layer during the approach.
+    float2 tray = (p-float2(.234,.635))/float2(.142,.038);
+    if(all(abs(tray)<.56)) {
+        constexpr sampler s(coord::normalized,address::clamp_to_zero,filter::linear);
+        float4 item = companion.sample(s,float2(.891,.625)+tray*float2(.162,.0554));
+        float3 wood = saturate(item.rgb/max(.001,item.a));
+        base = mix(base,wood*wood*dot(w,float4(1,.8,.63,.45)),item.a);
+    }
     float2 bulb = float2(.288,.300);
     float2 q = p-bulb;
     float shade = 1.0-smoothstep(.030,.035,length(max(abs(q)-.039,0.0)));
@@ -250,7 +258,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                          constant float4 *params [[buffer(0)]]) {
     float yaw=params[4].x+params[4].y;
     float pitch=params[4].z;
-    if(yaw==0) return entrance(in.uv,atlas,params);
+    if(yaw==0) return entrance(in.uv,atlas,companion,params);
     // Rotate a ray from the phone through the three overlapping views.
     const float focal=.94;
     float phi=atan((in.uv.x-.5)/focal);
@@ -259,7 +267,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
     float3 front=0;
     if(angle<.71) {
         float2 uv=.5+float2(focal*tan(angle),y/cos(angle));
-        front=entrance(uv,atlas,params).rgb;
+        front=entrance(uv,atlas,companion,params).rgb;
         if(angle<.50) return float4(front,1);
     }
     float4 w=params[0];

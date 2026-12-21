@@ -1,0 +1,27 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Hold the stone"
+- tapOn:
+    id: "closeUpStone"
+- waitForAnimationToEnd
+- assertVisible: "Release the stone"
+- takeScreenshot: held
+- swipe:
+    start: "36%,51%"
+    end: "68%,44%"
+    duration: 950
+- assertVisible: "Release the stone"
+- tapOn:
+    id: "closeUpStone"
+- waitForAnimationToEnd
+- assertNotVisible: "Release the stone"
+- takeScreenshot: resting
+- tapOn:
+    id: "closeUpStone"
+- assertVisible: "Release the stone"
+- tapOn: "Set it down"
+- assertVisible: "Just sit"
+- tapOn: "Hold the stone"
+- assertNotVisible: "Release the stone"
+- tapOn: "Leave"
+- assertVisible: "Enter Tenderwhile"

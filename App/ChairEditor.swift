@@ -4,7 +4,9 @@ import SwiftUI
 
 @Observable @MainActor final class Companion {
   private let store: any ChairStore
-  private(set) var chair = Chair()
+  private(set) var room = RoomRecord()
+  var chair: Chair { room.chair }
+  var tray: Tray { room.tray }
   private(set) var unavailable = false
   private(set) var art = ChairArt.make(Chair())
   private let makeID: () -> UUID
@@ -29,8 +31,8 @@ import SwiftUI
   }
   func load() {
     do {
-      let value = try store.read() ?? Chair()
-      if let bytes = value.photo, UIImage(data: bytes) == nil {
+      let value = try store.room()
+      if let bytes = value.chair.photo, UIImage(data: bytes) == nil {
         unavailable = true
         return
       }
@@ -38,15 +40,31 @@ import SwiftUI
     } catch { unavailable = true }
   }
   func save(_ value: Chair) throws {
-    if value == Chair() { try store.erase() } else { try store.save(value) }
-    update(value)
+    var next = room
+    next.chair = value.normalized
+    try commit(next)
   }
-  private func update(_ value: Chair) {
+  func keep(_ note: StoneNote) throws {
+    var next = room
+    try next.keep(note, id: makeID(), at: now())
+    try commit(next)
+  }
+  func changeTray(_ change: (inout Tray) -> Void) throws {
+    var next = room
+    change(&next.tray)
+    try commit(next)
+  }
+  private func commit(_ next: RoomRecord) throws {
+    guard !unavailable else { throw CocoaError(.fileReadUnknown) }
+    try store.write(next)
+    update(next)
+  }
+  private func update(_ value: RoomRecord) {
     unavailable = false
-    if value != chair {
-      if value.details != chair.details { art = ChairArt.make(value.details) }
-      chair = value
+    if value.chair.details != chair.details || value.tray.empty != tray.empty {
+      art = ChairArt.make(value.chair.details, empty: value.tray.empty)
     }
+    room = value
   }
 }
 
@@ -116,8 +134,10 @@ struct ChairEditor: View {
             if draft.photo != nil {
               Button("Remove photograph", role: .destructive) { draft.photo = nil }
             }
-            if model.chair.details == Chair() && draft == Chair() {
-              Button("Leave it unnamed") { dismiss() }
+            if model.chair.details == Chair() && !model.chair.isUnnamed
+              && draft.normalized == Chair() && pick == nil
+            {
+              Button("Leave it unnamed") { save(.unnamed) }
             }
           } footer: {
             Text(
@@ -125,10 +145,12 @@ struct ChairEditor: View {
             ).foregroundStyle(.primary)
           }
         }
-        if model.chair.details != Chair() && !model.unavailable {
+        if model.chair.isUnnamed && !model.unavailable {
+          Button("Reset unnamed choice") { removing = true }
+        } else if model.chair.details != Chair() && !model.unavailable {
           Button("Remove saved details", role: .destructive) { removing = true }
         }
-        if !model.chair.words.isEmpty || model.unavailable {
+        if !model.chair.words.isEmpty && !model.unavailable {
           Button("Delete everything from this chair", role: .destructive) { eraseAll = true }
         }
         if failed {
@@ -137,7 +159,7 @@ struct ChairEditor: View {
       }.scrollContentBackground(.hidden)
         .background(.ultraThinMaterial)
         .navigationTitle(
-          model.chair.details == Chair() && !model.unavailable
+          model.chair == Chair() && !model.unavailable
             ? "Who is this chair for?" : "About this chair"
         )
         .navigationBarTitleDisplayMode(.inline)
@@ -151,19 +173,19 @@ struct ChairEditor: View {
           }
         }
         .confirmationDialog(
-          model.chair.words.isEmpty
-            ? "Remove the name and photograph from this device?"
-            : "Remove the name and photograph? Your unsent words will stay here.",
+          removalQuestion,
           isPresented: $removing,
           titleVisibility: .visible
         ) {
-          Button("Remove saved details", role: .destructive) { save(Chair()) }
+          Button(
+            model.chair.isUnnamed ? "Reset choice" : "Remove saved details", role: .destructive
+          ) { save(Chair()) }
           Button("Cancel", role: .cancel) {}
         }
     }
-    .confirmationDialog(
-      "Permanently delete the name, photograph and all unsent words?", isPresented: $eraseAll,
-      titleVisibility: .visible
+    .alert(
+      "Permanently delete the name, photograph, words and voice notes on this chair? Everything with the stone will stay.",
+      isPresented: $eraseAll
     ) {
       Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
       Button("Cancel", role: .cancel) {}
@@ -185,6 +207,16 @@ struct ChairEditor: View {
       if !Task.isCancelled { pick = nil }
     }
   }
+  private var removalQuestion: String {
+    if model.chair.isUnnamed {
+      return model.chair.words.isEmpty
+        ? "Ask who this chair is for next time?"
+        : "Reset the unnamed choice? Your words and the quiet menu will stay until you delete the last entry."
+    }
+    return model.chair.words.isEmpty
+      ? "Remove the name and photograph from this device?"
+      : "Remove the name and photograph? Your unsent words will stay here."
+  }
   private func save(_ value: Chair, erase: Bool = false) {
     do {
       try model.save(erase ? Chair() : model.chair.withDetails(value))
@@ -195,10 +227,22 @@ struct ChairEditor: View {
 
 struct ChairTarget: View {
   let motion: SeatMotion?
+  let tray: () -> Void
   let edit: () -> Void
   var body: some View {
     GeometryReader { proxy in
       let gaze = motion?.gaze ?? Gaze()
+      let table = atan((0.884 - 0.5) / (0.84 * 0.94))
+      let direction = table - gaze.yaw
+      if abs(direction) < 0.54 {
+        Button(action: tray) { Color.clear.contentShape(Rectangle()) }
+          .buttonStyle(.plain).accessibilityLabel("Walnut tray")
+          .frame(width: proxy.size.width * 0.2, height: 88)
+          .position(
+            x: proxy.size.width * (0.5 + 0.94 * tan(direction)),
+            y: proxy.size.height
+              * (0.5 + ((0.63 - 0.395) / 1.12 + gaze.pitch) * cos(table) / cos(direction)))
+      }
       let angle = atan((0.337 - 0.5) / (0.84 * 0.94))
       let ray = angle - gaze.yaw
       if abs(ray) < 0.63 {

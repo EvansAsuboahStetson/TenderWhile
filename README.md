@@ -2,11 +2,19 @@
 
 You’re free to miss them here.
 
-A first offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
+An offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
 
-Choose Hold the stone and drag across its surface. Touch lifts it, changes its light and rolls it toward your finger. Release lets it settle. Reduce Motion keeps the response to a change of light and haptics. VoiceOver activation toggles the hold.
+Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open the Tenderwhile menu in the close-up to enable Stone sound. This optional contact sound starts off and respects silent mode. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+
+## Within reach
+
+Open Hold the stone or tap the tray on the right while seated. A quick flick or Slide across sends the onyx up the walnut slope. It settles within reach. Throw away requires confirmation and leaves the tray empty across launches. Tap the empty tray to bring another stone. The confirmation lists saved notes, recordings and any draft. Cancel keeps them all. Confirm permanently removes those items with the stone. Sliding, setting down and leaving preserve them. A new stone starts empty.
+
+Write or Speak is optional. Record requests microphone access and captures up to two minutes. Playback is manual. Keep it saves the note with this stone. Tap With this stone to read, play or individually delete saved entries. Let it rest saves one local draft, available through Open draft until kept or discarded. Let it go asks before deleting the stone, its draft and all its entries. Deleting the chair archive leaves the stone intact. If the combined file cannot be opened, retry is available and destructive changes are blocked.
+
+Audio is recorded into a protected, backup-excluded working file. Stopping loads the recording into memory and removes the working file. Launch attempts to clean up interrupted recordings. Notes stay local and are accessible to anyone using the unlocked app. The archive is rewritten as a unit, so a large collection of voice notes can increase save time and memory use.
 
 ## Just sit
 
@@ -18,15 +26,15 @@ The path is a fixed perspective projection of the room photographs with separate
 
 ## The second chair
 
-While seated, tap the empty chair across the rug or choose About this chair from the Tenderwhile menu. Leave it unnamed or save a name (up to 40 characters), a photograph, or both. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
+While seated, tap the empty chair across the rug or choose About this chair from the Tenderwhile menu. Choose **Leave it unnamed** to save an empty chair, or save a name (up to 40 characters), a photograph, or both. Your next tap opens the quiet menu, even after relaunch. Cancel leaves a new chair unset. About this chair lets you add details later or reset the unnamed choice. Reset keeps existing words accessible until the last entry is removed. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
 
 The system photo picker supplies only the selected image. A cloud-only original may need downloading by Photos. The app re-encodes a thumbnail up to 640 pixels and saves it with the name in a single protected Application Support file excluded from backup. Removing the thumbnail leaves the original intact. There is no sync or recovery after deleting the app.
 
 ## Unsent words
 
-Tap a personalized chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes the entire record after confirmation.
+Tap any saved chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes only the chair details and its entries after confirmation.
 
-The app sends no words or replies. Saved entries share the protected local chair file. Existing version 1 records are read without changes until the next save upgrades them to version 2. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
+The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 through 3 load without rewriting. The next save upgrades the record to version 4. Previously kept entries stay on the chair because the old archive did not track which stone they came from. If an older build left a draft in an empty tray, the app offers to recover that previous stone explicitly. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
 
 ## Run
 
@@ -62,7 +70,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/look.yaml
 
 ## Evidence and design
 
-Debug build and launch, 22 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
+Debug build and launch, 31 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
 
 The Just sit, seated lighting and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.
 
@@ -85,3 +93,43 @@ for flow in words read; do
   MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens "Checks/$flow.yaml"
 done
 ```
+
+To test the unnamed choice and its reset across relaunch in the isolated simulator folder, run the following with an empty QA record.
+
+```sh
+for flow in unnamed unnamedReturn; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -previewReduceMotion -chairQA
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens "Checks/$flow.yaml"
+done
+```
+
+The stone flow checks pickup, rolling, release and return to a resting stone. Run against the installed Debug simulator build.
+
+```sh
+for mode in "" "-previewReduceMotion"; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA ${mode:+"$mode"}
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/stone.yaml
+done
+```
+
+Both stone flows passed in the iPhone 18 Pro simulator, including the Debug Reduce Motion flag. Verify VoiceOver and haptics on a physical device.
+
+For a simulator pass with sound enabled, run the following from the installed Debug build. The landing sound is a generated half-second sample. Simulator UI checks confirm the control and navigation. Actual audio and haptic timing require a physical phone.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/landing.yaml
+```
+
+### Tray checks
+
+With the Debug simulator app installed and the QA tray initially occupied without a draft or existing stone entries, run the sample note workflow. The QA store is separate from the standard store.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -previewStone
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/trayQA Checks/tray.yaml
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -previewTrayFilm
+xcodebuild -quiet -project TenderWhile.xcodeproj -scheme TenderWhile -configuration Release -destination 'generic/platform=iOS' -derivedDataPath .build/unsignedTray CODE_SIGNING_ALLOWED=NO build
+```
+
+Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for iOS. Checks/verify.sh passed with 37 tests. The simulator exercised holding, writing, resting, keeping, throwing, restoring, opening the voice sheet and finding the saved entry. Actual voice capture, microphone permissions, playback routing and physical haptic feel remain unverified.

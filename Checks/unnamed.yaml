@@ -1,0 +1,9 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn: "Second chair"
+- tapOn: "Leave it unnamed"
+- tapOn: "Second chair"
+- assertVisible: "This chair"
+- assertVisible: "Write your own"
+- takeScreenshot: unnamedMenu

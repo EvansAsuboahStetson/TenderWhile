@@ -2,7 +2,7 @@ import UIKit
 
 /// Transparent layer in the same coordinates as one 2:3 outlook tile.
 @MainActor enum ChairArt {
-  static func make(_ chair: Chair) -> UIImage {
+  static func make(_ chair: Chair, empty: Bool = false) -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.preferredRange = .standard
@@ -47,11 +47,23 @@ import UIKit
           ])
         c.restoreGState()
       }
+      // The entrance shader also samples this area of the furniture texture.
+      let tray = CGRect(x: 1296, y: 1488, width: 259, height: 76)
+      shadow(tray.offsetBy(dx: 4, dy: 10), 9)
+      c.saveGState()
+      c.addEllipse(in: tray)
+      c.clip()
+      UIImage(named: "Walnut")?.draw(in: tray.insetBy(dx: -5, dy: -18))
+      c.restoreGState()
+      if !empty {
+        shadow(CGRect(x: 1364, y: 1511, width: 123, height: 26), 7)
+        UIImage(named: "Stone")?.draw(in: CGRect(x: 1351, y: 1448, width: 148, height: 100))
+      }
       if let data = chair.photo, let photo = UIImage(data: data) {
         shadow(CGRect(x: 1178, y: 1541, width: 173, height: 24), 14)
         c.saveGState()
-        c.translateBy(x: 1183, y: 1549)
-        c.scaleBy(x: 0.85, y: 0.85)
+        c.translateBy(x: 1164, y: 1549)
+        c.scaleBy(x: 0.69, y: 0.69)
         c.rotate(by: 0.036)
         c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.08, d: 1, tx: 0, ty: 0))
         let frame = CGRect(x: 0, y: -254, width: 183, height: 254)

@@ -38,3 +38,33 @@ import Testing
   }
   try store.erase()
 }
+
+@Test func unnamedIsAnExplicitChoiceAcrossRelaunch() throws {
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let store = ChairFile(directory: folder)
+  #expect(!Chair().valid)
+  try store.save(.unnamed)
+  var saved = try #require(try ChairFile(directory: folder).read())
+  #expect(saved == .unnamed)
+  #expect(saved.details == Chair())
+  #expect(saved.withDetails(Chair(name: "Sample")) == Chair(name: "Sample"))
+  #expect(saved.withDetails(Chair(photo: Data([1]))) == Chair(photo: Data([1])))
+  let id = UUID()
+  try saved.leave("Example", id: id, at: .distantPast)
+  #expect(saved.withDetails(Chair()).words == saved.words)
+  saved.remove(id)
+  #expect(saved == .unnamed)
+  #expect(saved.withDetails(Chair()) == Chair())
+  try store.erase()
+  #expect(try store.read() == nil)
+}
+
+@Test func previousChairWithoutChoiceStillLoads() throws {
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  try Data(#"{"version":2,"chair":{"name":"Sample","words":[]}}"#.utf8).write(
+    to: folder.appendingPathComponent("chair.json"))
+  #expect(try ChairFile(directory: folder).read() == Chair(name: "Sample"))
+}

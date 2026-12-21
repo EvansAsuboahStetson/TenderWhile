@@ -4,8 +4,14 @@ enum Light: String, CaseIterable {
 
 struct Visit: Equatable {
   enum Place { case room, walking, chair, stone, outside }
+  enum Landing: Equatable {
+    case stay, returnToRoom
+    case glide(Double)
+  }
   enum Action {
-    case enter, sit, hold, help, back, leave, toggleMotion
+    case glide(Double)
+    case setDown, finishLanding, interruptLanding
+    case enter, sit, hold, toggleStone, rollStone, help, back, leave, toggleMotion
     case approach(reduced: Bool)
     case arrive
     case lighting(Light?)
@@ -13,6 +19,9 @@ struct Visit: Equatable {
   }
 
   private(set) var place = Place.room
+  private var fromChair = false
+  private(set) var landing: Landing?
+  private(set) var holdingStone = false
   private(set) var showingHelp = false
   private(set) var override: Light?
 
@@ -49,8 +58,16 @@ struct Visit: Equatable {
       self = Visit()
       place = .outside
     case .back:
-      if showingHelp { showingHelp = false } else { place = .room }
+      if showingHelp {
+        showingHelp = false
+      } else {
+        landing = nil
+        holdingStone = false
+        place = fromChair ? .chair : .room
+        fromChair = false
+      }
     case .help:
+      landing = nil
       if place == .walking { place = .chair }
       showingHelp = true
     default:
@@ -60,7 +77,35 @@ struct Visit: Equatable {
       case .approach(let reduced): if place == .room { place = reduced ? .chair : .walking }
       case .arrive: if place == .walking { place = .chair }
       case .sit: place = .chair
-      case .hold: place = .stone
+      case .hold:
+        guard place == .room || place == .chair else { return }
+        fromChair = place == .chair
+        place = .stone
+      case .glide(let force):
+        guard place == .stone, landing == nil, force.isFinite else { return }
+        holdingStone = false
+        landing = .glide(max(-1, min(1, force)))
+      case .toggleStone:
+        guard place == .stone else { return }
+        holdingStone.toggle()
+        landing = holdingStone ? nil : .stay
+      case .rollStone:
+        guard place == .stone else { return }
+        landing = nil
+        holdingStone = true
+      case .setDown:
+        guard place == .stone else { return }
+        if holdingStone {
+          holdingStone = false
+          landing = .returnToRoom
+        } else {
+          send(.back)
+        }
+      case .finishLanding:
+        guard place == .stone, let destination = landing else { return }
+        landing = nil
+        if destination == .returnToRoom { send(.back) }
+      case .interruptLanding: landing = nil
       case .lighting(let value):
         override = value
         dimmer = nil

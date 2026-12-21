@@ -10,3 +10,11 @@ struct StonePose: Equatable {
     warmth = held ? 1 : 0
   }
 }
+
+extension StonePose {
+  static let descent = 0.58
+  static let afterglow = 0.78
+  static func texture(x: Double, y: Double) -> SIMD2<Double> {
+    SIMD2(0.5 + 0.32 * x - 0.09 * y, 0.50 - 0.29 * x - 0.21 * y)
+  }
+}

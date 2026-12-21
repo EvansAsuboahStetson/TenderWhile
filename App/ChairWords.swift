@@ -122,7 +122,9 @@ private struct WordPage: View {
   private var blank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
-private struct WordsArchive: View {
+struct WordsArchive: View {
+  var stone = false
+  private var entries: [UnsentWords] { stone ? model.tray.entries : model.chair.words }
   let model: Companion
   let finish: () -> Void
   @Environment(\.dismiss) private var dismiss
@@ -132,12 +134,14 @@ private struct WordsArchive: View {
   @State private var failed = false
   var body: some View {
     NavigationStack {
-      List(model.chair.words) { entry in
+      List(entries) { entry in
         Button {
           selected = entry.id
         } label: {
           HStack(spacing: 16) {
-            Image(systemName: "envelope").font(.title2).foregroundStyle(.secondary)
+            Image(systemName: entry.voice == nil ? "envelope" : "waveform").accessibilityLabel(
+              entry.voice == nil ? "Writing" : "Voice note"
+            ).font(.title2).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
               Text(entry.date, style: .date).font(.system(.headline, design: .serif))
               Text(entry.date, style: .time).font(.subheadline).foregroundStyle(.secondary)
@@ -149,13 +153,19 @@ private struct WordsArchive: View {
       }
       .scrollContentBackground(.hidden).background(Color.orange.opacity(0.055))
       .tint(.primary)
-      .navigationTitle("Words I’ve left").navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(stone ? "With this stone" : "Words I’ve left").navigationBarTitleDisplayMode(
+        .inline
+      )
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
       .navigationDestination(item: $selected) { id in
-        if let entry = model.chair.words.first(where: { $0.id == id }) {
+        if let entry = entries.first(where: { $0.id == id }) {
           ScrollView {
-            Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
-              .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
+            if let bytes = entry.voice {
+              VoicePlayback(data: bytes).padding(28)
+            } else {
+              Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
+            }
           }
           .background(Color.orange.opacity(0.055))
           .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
@@ -169,15 +179,17 @@ private struct WordsArchive: View {
             }
           }
           .confirmationDialog(
-            "Permanently delete these words?", isPresented: $deleting, titleVisibility: .visible
+            entry.voice == nil
+              ? "Permanently delete these words?" : "Permanently delete this voice note?",
+            isPresented: $deleting, titleVisibility: .visible
           ) {
             Button("Delete", role: .destructive) {
               do {
-                try model.remove(id)
+                if stone { try model.changeTray { $0.remove(id) } } else { try model.remove(id) }
                 selected = nil
-                if model.chair == Chair() {
+                if !stone && model.chair == Chair() {
                   finish()
-                } else if model.chair.words.isEmpty {
+                } else if entries.isEmpty {
                   dismiss()
                 }
               } catch { failed = true }
