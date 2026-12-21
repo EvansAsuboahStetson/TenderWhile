@@ -1,0 +1,14 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn: "Skip"
+- assertVisible: "Recenter view"
+- tapOn: "Pause room motion"
+- assertNotVisible: "Recenter view"
+- tapOn: "Resume room motion"
+- tapOn: "Recenter view"
+- tapOn: "Room light.*"
+- tapOn: "Look around"
+- assertNotVisible: "Recenter view"
+- tapOn: "Back"
+- assertVisible: "Just sit"

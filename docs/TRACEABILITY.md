@@ -6,4 +6,12 @@
 | TW-02 | Sit or hold and set down | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-03 | Help preserves place, Leave clears visit | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-04 | Four local lights and a temporary override | Tests/VisitTests.swift, Checks/visit.yaml |
-| TW-05 | Reduce Motion and accessible stone activation | App/RoomArt.swift, device review pending |
+| TW-05 | Reduce Motion and accessible stone activation | App/Stone.swift, device review pending |
+| TW-06 | Drag rolls the stone, release resets it, reduced motion retains warmth | Tests/StonePoseTests.swift, Checks/visit.yaml, simulator recording |
+| TW-07 | Pendant brightness, directional daylight, floor shadows and visit reset | Tests/LightingTests.swift, Checks/lighting.yaml, visual inspection |
+| TW-08 | Just sit, optional stereo footfalls, Skip and quiet arrival | Tests/ApproachTests.swift, Checks/sit.yaml, Checks/still.yaml |
+| TW-09 | Pause and resume ambient motion without counting interruptions | Tests/SittingTests.swift, Checks/sit.yaml |
+| TW-10 | Turn to face the room before sitting and keep the pendant adjustable | Tests/ApproachTests.swift, Checks/turn.yaml |
+| TW-11 | Seated phone orientation, recentering and animated lake and sky | Tests/GazeTests.swift, Checks/look.yaml, Checks/watch.yaml, Checks/still.yaml |
+| TW-12 | Optional companion chair, nameplate, framed photo, local storage and removal | Tests/ChairTests.swift, Checks/chair.yaml, simulator inspection |
+| TW-13 | Personalized chair menu, explicit local writing, dated archive, migration and deletion | Tests/WordsTests.swift, Checks/words.yaml, Checks/read.yaml |

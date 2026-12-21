@@ -1,0 +1,303 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Raster { float4 position [[position]]; float2 uv; };
+vertex Raster fullscreen(uint id [[vertex_id]]) {
+    float2 p = float2((id << 1) & 2, id & 2);
+    return {float4(p * float2(2,-2) + float2(-1,1),0,1), p};
+}
+
+// Plan view in units of the room's width. The lateral footprint of a finite
+// emitter expands with distance behind the blocker (similar triangles).
+float occlusion(float2 p, float2 source, float2 foot, float radius, float height, float emitter) {
+    float2 ray = foot - source;
+    float t = dot(p - foot,ray) / max(dot(ray,ray),0.0001);
+    float softness = 0.004 + emitter * max(0.0,t);
+    float d = length(p - foot - ray * max(0.0,t));
+    float end = height / (1.0 - height);
+    return (1.0 - smoothstep(radius-softness,radius+softness,d)) *
+           (1.0 - smoothstep(end, end + 0.18,t));
+}
+
+float shadows(float2 p, float2 source, float emitter) {
+    float table = occlusion(p,source,float2(0.235,0.81),0.085,0.38,emitter);
+    float front = occlusion(p,source,float2(0.354,0.884),0.015,0.31,emitter);
+    float right = occlusion(p,source,float2(0.686,0.904),0.016,0.32,emitter);
+    float seat = occlusion(p,source,float2(0.58,0.795),0.215,0.52,emitter+0.06);
+    return max(max(front,right),max(table,seat*0.75));
+}
+
+float3 tile(texture2d<float> atlas, float2 uv, float2 offset) {
+    constexpr sampler s(coord::normalized, address::clamp_to_edge, filter::linear);
+    float3 rgb = atlas.sample(s,(offset+uv)*0.5).rgb;
+    return rgb * rgb;
+}
+
+// Camera moves in units of the chair distance. Intersect the viewing ray with
+// the floor and the upright layers and project back into the original camera.
+float2 roomPoint(float2 pixel, float4 eye) {
+    if(eye.z<=0) return pixel;
+    const float2 principal=float2(.5,.25);
+    float2 r=pixel-principal;
+    r=float2(r.x-r.y*eye.w,r.y+r.x*eye.w);
+    r.y-=eye.y*.25;
+    float2 front=eye.xy+r*(1-eye.z)+principal;
+    float2 wall=principal+(eye.xy+r*(1.16-eye.z))/1.16;
+    // Far wall meets the floor behind the seat. Occluders remain in front.
+    float back=smoothstep(.36,.53,front.x)*(1-smoothstep(.27,.435,front.y));
+    float2 hit=mix(front,wall,back);
+    if(r.y>0) {
+        float depth=eye.z+(.65-eye.y)/r.y;
+        if(depth<1.0) hit=principal+(eye.xy+r*(depth-eye.z))/depth;
+    }
+    return hit;
+}
+
+float hash21(float2 p) {
+    float3 a = fract(float3(p.xyx)*float3(.1031,.1030,.0973));
+    a+=dot(a,a.yzx+33.33);
+    return fract((a.x+a.y)*a.z);
+}
+float canopy(float2 p) {
+    float2 a=floor(p), f=fract(p);
+    f=f*f*(3-2*f);
+    return mix(mix(hash21(a),hash21(a+float2(1,0)),f.x),
+               mix(hash21(a+float2(0,1)),hash21(a+1),f.x),f.y);
+}
+
+// Airborne specks are small soft billboards with independent drift and depth.
+// The warm pendant and the window determine which ones catch the light.
+struct Speck { float4 position [[position]]; float2 local; float opacity; };
+vertex Speck mote(uint id [[vertex_id]],uint i [[instance_id]],constant float4 *params [[buffer(0)]]) {
+    float t=params[2].z;
+    float a=hash21(float2(i,12)), b=hash21(float2(i,71)), z=hash21(float2(i,103));
+    float speed=.008+.013*z;
+    float2 p=float2(fract(a+t*speed*.41),fract(b+t*speed));
+    p.x+=.017*sin(t*.55+i)+.03*sin(t*.24+z*20);
+    p.y+=.016*sin(t*.34+i);
+    float fade=smoothstep(0.0,.08,min(p.x,p.y))*(1-smoothstep(.88,1.,max(p.x,p.y)));
+    float2 toLamp=(p-float2(.89,.35))*float2(1,1.45);
+    float warm=params[2].x*exp(-dot(toLamp,toLamp)*3);
+    float ray=p.y-.38*p.x-.18;
+    float daylight=exp(-ray*ray*12)*dot(params[0],float4(1,.33,.46,.05));
+    float alpha=(.15+.45*z)*saturate(warm+daylight)*fade*smoothstep(.0,1.8,t);
+    float2 local=float2(id&1,id>>1)*2-1;
+    float2 uv=p*float2(1,.65)+float2(0,.10)+local*(.65+1.65*z)/params[1].xy;
+    return {float4(uv*float2(2,-2)+float2(-1,1),0,1),local,alpha};
+}
+fragment float4 scatter(Speck s [[stage_in]]) {
+    return float4(1,.94,.77,s.opacity*exp(-dot(s.local,s.local)*3.5));
+}
+
+float4 entrance(float2 screen, texture2d<float> atlas,
+                         constant float4 *params) {
+    float4 w = params[0], frame = params[1];
+    float lamp = params[2].x, sun = params[2].y;
+    float2 p = (screen*frame.xy - float2(frame.x*0.5, frame.w))/frame.z + float2(0.5,0);
+    p=roomPoint(p,params[3]);
+    float2 uv = 0.004 + saturate(p)*0.992;
+    // Continue the plaster and floor into the control areas, preserving the cord.
+    float2 outside = float2(.008,0);
+    float stretch = smoothstep(0.0,0.10,abs(p.y-saturate(p.y)));
+    if (p.y < 0 && abs(p.x-0.288)<0.005) stretch=0;
+    float3 base = float3(0);
+    for(int i=0;i<4;i++) {
+        if(w[i] <= 0.0) continue;
+        float2 origin = float2(i%2,i/2);
+        float3 sample = tile(atlas,uv,origin);
+        if(stretch>0) {
+            float3 avg = float3(0);
+            for(int j=-4;j<=4;j++) {
+                float2 tap=uv+outside*float(j);
+                if(p.y<0 && abs(tap.x-.29)<.008) tap.x+=.014;
+                avg += tile(atlas,clamp(tap,0.004,0.996),origin);
+            }
+            sample = mix(sample,avg/9.0,stretch);
+        }
+        base += w[i]*sample;
+    }
+    float3 wall = w.x*float3(.97,.83,.68) + w.y*float3(.94,.47,.19)
+                + w.z*float3(.34,.17,.14) + w.w*float3(.075,.078,.09);
+    float2 bulb = float2(.288,.300);
+    float2 q = p-bulb;
+    float shade = 1.0-smoothstep(.030,.035,length(max(abs(q)-.039,0.0)));
+    // Perspective anchors, measured on the common atlas tile.
+    float table = smoothstep(.138,.155,p.x)*(1-smoothstep(.312,.33,p.x))*
+                  smoothstep(.62,.657,p.y)*(1-smoothstep(.839,.854,p.y));
+    float chair = smoothstep(.31,.36,p.x)*(1-smoothstep(.86,.91,p.x))*
+                  smoothstep(.40,.58,p.y)*(1-smoothstep(.78,.89,p.y));
+    float floorMask = smoothstep(.752,.806,p.y)*(1-table)*(1-chair);
+
+    // Only floor pixels can receive projected shadows. Mask the table, upholstery and throw.
+    float receiver = floorMask;
+    float leftLeg = 1.0-smoothstep(.012,.019,abs(p.x-.354));
+    float rightLeg = 1.0-smoothstep(.012,.019,abs(p.x-.69));
+    receiver *= 1.0 - max(leftLeg*(1-smoothstep(.875,.89,p.y)),rightLeg*(1-smoothstep(.89,.905,p.y)));
+    float2 ground = p;
+    float lampShadow = shadows(ground,float2(.288,.74),.095)*receiver;
+    float sunShadow = shadows(ground,float2(-.65,.46+.51*sun),.045)*receiver;
+    // A soft window mullion projected across the back wall.
+    float stripe = p.y - p.x*(.43-.17*sun) - (.055+.25*sun);
+    float window = exp(-stripe*stripe*720.0)*(1.0-smoothstep(.34,.42,p.y));
+    float daylight = dot(w,float4(1,.32,.22,0));
+    base *= 1.0-daylight*(.16*window*(1-shade)+.46*sunShadow);
+    // Sum independent irradiance estimates. Smooth out the change of plane
+    // where the floor meets the plaster and keep the table face continuous.
+    float2 floorDelta = (ground-float2(.288,.74))*float2(1.0,1.55);
+    float horizontal = 0.81/(1.0+6.5*dot(floorDelta,floorDelta));
+    float vertical = 1.0/(1.0+6.0*dot(q,q));
+    float reach = mix(vertical,horizontal,floorMask);
+    float visibility = reach*(1.0-.88*lampShadow);
+    float baked = dot(w,float4(0,.88,.68,.46));
+    float difference = lamp-baked;
+    float3 amber = float3(1,.47,.115);
+    float3 light = base * (1.0 - lampShadow*lamp*.39);
+    float dim = max(0.0,-difference)/max(.01,baked);
+    // Warmer texels carry more direct tungsten. Preserve blue skylight in shadow.
+    float tungsten = smoothstep(.0,.55,(base.r-base.b)/(base.r+.025));
+    float direct = mix(.26,1.0,tungsten) * (1.0-exp(-3.0*reach));
+    float3 residual = mix(float3(.16,.15,.14),float3(.045,.066,.11),w.w);
+    light *= mix(float3(1.0), residual, dim*direct);
+    float3 spill = amber * max(0.0,difference) * visibility *
+                   (base+0.28*sqrt(base)+.009)*2.9;
+    light += spill/(1.0+spill)*saturate(1.0-light);
+    // Relight the frosted material using the actual unlit globe as its diffuse map.
+    float3 unlit = tile(atlas,uv,float2(0.0));
+    float3 glass = unlit * dot(w,float4(1,.35,.21,.077));
+    float edge = saturate(1.0-dot(q,q)*99.0);
+    float3 litGlass = float3(1.0,.56,.18) + float3(0,.32,.29)*edge;
+    float3 globe = mix(glass,litGlass,smoothstep(0.0,.53,lamp));
+    float rim = 1.0-smoothstep(.031,.038,length(max(abs(q)-float2(.039,.041),0.0)));
+    light = mix(light,globe,rim*smoothstep(.0,.35,abs(difference)));
+    light += amber * lamp * (.085*exp(-dot(q,q)*70.0)+.012*visibility);
+    if(params[2].w>0) {
+        float t=params[2].z;
+        float breeze=.056*sin(t*.48)+.021*sin(t*1.13);
+        float2 projected=p+float2(breeze,.021*cos(t*.61)+.014*sin(t*.97));
+        projected.y-=.36*projected.x;
+        float branches=canopy(projected*float2(6,10))*.7+
+            canopy(projected*float2(14,18)+float2(.21*sin(.73*t),0))*.3;
+        float shadePattern=smoothstep(.28,.71,branches)-.43;
+        float aperture=1-smoothstep(.18,.54,abs(projected.y-.034));
+        float ambient=smoothstep(.0,1.7,t)*(1-rim);
+        light*=1-ambient*aperture*shadePattern*(.46*daylight+.12);
+        light+=ambient*w.w*float3(.009,.022,.048)*aperture*smoothstep(.48,1.,p.x)*(.52-shadePattern);
+    }
+    float controls = .52*(1-smoothstep(0.0,.26,screen.y)) + .94*smoothstep(.62,.83,screen.y);
+    controls=mix(controls,.38*(1-smoothstep(0.,.22,screen.y))+.91*smoothstep(.77,.94,screen.y),saturate(params[3].z/.405));
+    return float4(mix(sqrt(saturate(light)),wall,controls),1);
+}
+
+// Sample one view in linear light. Keep the sampling footprint inside each tile.
+float3 panel(texture2d<float> atlas, float2 uv, float4 weights) {
+    float3 rgb=0;
+    for (int i=0;i<4;i++) {
+        if(weights[i]>0) rgb+=weights[i]*tile(atlas,clamp(uv,.004,.996),float2(i%2,i/2));
+    }
+    return rgb;
+}
+
+// Confine water displacement to the reflection, away from the shore and curtain.
+float3 windowView(texture2d<float> outlook, float2 uv, float4 w, float t) {
+    float depth=saturate((uv.y-.46)/.125);
+    float lake=(1-smoothstep(.141,.182,abs(uv.x-.472)))*
+        smoothstep(.46,.48,uv.y)*(1-smoothstep(.543,.564,uv.y));
+    float shoreline=.46+.031*(1-smoothstep(.28,.47,uv.x));
+    lake*=smoothstep(shoreline,shoreline+.012,uv.y);
+    float2 sampleUV=uv;
+    float wave=0;
+    if(lake>0) {
+        float phase=log(1+depth*3)*60;
+        wave=sin(phase-2.1*t+3*sin(uv.x*37+t*.72))*.55+
+             sin(phase*1.73+1.32*t+uv.x*84)*.28+sin(phase*3.2-2.8*t-uv.x*39)*.17;
+        sampleUV+=lake*float2(.0028*sin(phase+t*1.3),wave*(.002+.005*depth));
+    }
+    float3 color=panel(outlook,sampleUV,w);
+    if(lake>0) {
+        float reflection=exp(-pow(abs(uv.x-.519)*16,2.0));
+        float glint=smoothstep(.54,.95,wave)*lake;
+        color*=1+.22*wave*lake;
+        color+=glint*(.035+.22*reflection)*mix(float3(1,.76,.46),float3(.42,.66,1),w.w);
+    }
+    // Wind carries two strata of translucent cloud across the arch.
+    float2 skyPoint=(uv-float2(.46,.252))*float2(4.18,6.95);
+    float sky=(1-smoothstep(.83,.98,length(skyPoint)))*(1-smoothstep(.27,.315,uv.y))*
+        (1-smoothstep(.55,.62,uv.x));
+    if(sky>0) {
+        float2 p=uv*float2(10,34);
+        float cloud=canopy(p-float2(t*.103,0))*.72+canopy(p*2.4-float2(t*.19,0))*.28;
+        float haze=sky*smoothstep(.31,.83,cloud);
+        color=mix(color,float3(.89,.93,1),haze*(.25*w.x+.095*w.y+.065*w.z));
+        color*=1-.38*haze*w.w;
+        // Occasional distant birds glide together above the ridge.
+        float time=fmod(t+2.,31.);
+        if(time<10. && w.w<1.) {
+            for(int i=0;i<3;i++) {
+                float2 r=uv-float2(.235+.047*time-.028*i,.234+.014*sin(time*.65)+.012*i);
+                float wing=abs(r.x)*(.43+.28*sin(t*5.1+i));
+                float silhouette=(1-smoothstep(.0005,.0016,abs(r.y+wing)))*
+                    (1-smoothstep(.005,.010,abs(r.x)));
+                color*=1-.73*sky*silhouette*(1-w.w);
+            }
+        }
+    }
+    return color;
+}
+
+fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
+                         texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
+                         texture2d<float> companion [[texture(4)]],
+                         constant float4 *params [[buffer(0)]]) {
+    float yaw=params[4].x+params[4].y;
+    float pitch=params[4].z;
+    if(yaw==0) return entrance(in.uv,atlas,params);
+    // Rotate a ray from the phone through the three overlapping views.
+    const float focal=.94;
+    float phi=atan((in.uv.x-.5)/focal);
+    float angle=yaw+phi;
+    float y=(in.uv.y-.5)*cos(phi);
+    float3 front=0;
+    if(angle<.71) {
+        float2 uv=.5+float2(focal*tan(angle),y/cos(angle));
+        front=entrance(uv,atlas,params).rgb;
+        if(angle<.50) return float4(front,1);
+    }
+    float4 w=params[0];
+    float3 wall = w.x*float3(.97,.83,.68) + w.y*float3(.94,.47,.19)
+                + w.z*float3(.34,.17,.14) + w.w*float3(.075,.078,.09);
+    float delta=params[2].x-dot(w,float4(0,.88,.68,.46));
+    float3 rgb=0;
+    float separation=abs(angle-M_PI_F);
+    if(separation>.46) {
+        // Curve the side walls toward the approach, with the alcove and tree
+        // centered at the comfortable seated turning angle.
+        float offset=separation-1.15;
+        float arc=.43*min(offset,.4)+.29*max(0.,offset-.4);
+        float2 uv=float2(.5+sign(angle-M_PI_F)*arc,.46+.92*(y/max(.86,cos(offset))-pitch));
+        rgb=(angle<M_PI_F ? panel(side,uv,w) : panel(olive,uv,w))*(1+.35*delta);
+    }
+    if(separation<.56) {
+        float a=angle-M_PI_F;
+        float2 uv=float2(.5+.84*focal*tan(a),.395+1.12*(y/cos(a)-pitch));
+        // Nearby armrests rise into view faster than the distant horizon.
+        uv.y+=(params[3].y-.153)*(.52+1.07*smoothstep(.49,.95,uv.y));
+        float t=params[2].z;
+        float3 seat=windowView(outlook,uv,w,t);
+        constexpr sampler chairSampler(coord::normalized,address::clamp_to_zero,filter::linear);
+        float4 furniture=companion.sample(chairSampler,uv);
+        float3 tint=w.x*float3(1)+w.y*float3(1,.69,.39)+w.z*float3(.75,.55,.56)+w.w*float3(.36,.37,.49);
+        float3 material=saturate(furniture.rgb/max(.001,furniture.a))*tint;
+        seat=mix(seat,material*material,furniture.a);
+        float2 d=(uv-float2(.839,.23))*float2(1,1.5);
+        float glow=exp(-dot(d,d)*14);
+        float glass=1-smoothstep(.07,.101,length(d));
+        seat*=1+min(delta,0.)*(.27+.72*glow);
+        seat+=max(delta,0.)*float3(1,.52,.17)*(.035+.34*glow+.58*glass);
+        float breeze=canopy(uv*float2(7,12)+float2(.31*sin(t*.55),t*.05));
+        seat*=1+.15*(breeze-.5)*smoothstep(.6,.76,uv.y)*smoothstep(0.,2.,t);
+        rgb=mix(seat,rgb,smoothstep(.46,.56,separation));
+    }
+    float veil=.55*(1-smoothstep(.02,.22,in.uv.y))+.92*smoothstep(.78,.965,in.uv.y);
+    float3 color=mix(sqrt(saturate(rgb)),wall,veil);
+    return float4(mix(front,color,smoothstep(.50,.71,angle)),1);
+}

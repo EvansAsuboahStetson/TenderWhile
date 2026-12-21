@@ -1,0 +1,13 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- launchApp
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Pause room motion"
+    timeout: 15000
+- takeScreenshot: outlook
+- tapOn: "Pendant brightness.*"
+- tapOn: "Room light.*"
+- tapOn: "Midnight"
+- waitForAnimationToEnd
+- takeScreenshot: midnight

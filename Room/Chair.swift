@@ -1,0 +1,47 @@
+import Foundation
+
+struct UnsentWords: Codable, Equatable, Identifiable, Sendable {
+  let id: UUID
+  let date: Date
+  let text: String
+  var valid: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
+public struct Chair: Codable, Equatable, Sendable {
+  var name = ""
+  var photo: Data?
+  private(set) var words: [UnsentWords] = []
+  public init(name: String = "", photo: Data? = nil) {
+    self.name = name
+    self.photo = photo
+  }
+  var details: Chair { Chair(name: name, photo: photo) }
+  func withDetails(_ details: Chair) -> Chair {
+    var copy = self
+    copy.name = details.name
+    copy.photo = details.photo
+    return copy
+  }
+  private enum Failure: Error { case invalid }
+  mutating func leave(_ text: String, id: UUID, at date: Date) throws {
+    let entry = UnsentWords(id: id, date: date, text: text)
+    guard entry.valid, !words.contains(where: { $0.id == id }) else { throw Failure.invalid }
+    words.insert(entry, at: 0)
+  }
+  mutating func remove(_ id: UUID) { words.removeAll { $0.id == id } }
+  public var normalized: Chair {
+    var copy = self
+    copy.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    return copy
+  }
+  public var valid: Bool {
+    normalized != Chair() && words.allSatisfy(\.valid) && Set(words.map(\.id)).count == words.count
+      && name.count <= 40 && name.utf8.count <= 1024
+      && (photo.map { (1...1_250_000).contains($0.count) } ?? true)
+  }
+}
+protocol ChairStore {
+  func read() throws -> Chair?
+  func save(_ chair: Chair) throws
+  func erase() throws
+}

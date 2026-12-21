@@ -12,8 +12,39 @@ import SwiftUI
 }
 
 struct VisitView: View {
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.accessibilityReduceMotion) private var systemReduced
+  private var reduced: Bool {
+    #if DEBUG
+      return systemReduced || CommandLine.arguments.contains("-previewReduceMotion")
+    #else
+      return systemReduced
+    #endif
+  }
+  @Environment(\.scenePhase) private var phase
   @State private var visit = Visit()
+  @State private var companion = Companion(store: ChairFile.live)
+  @State private var editing = false
+  @State private var showWords = false
+  @State private var footsteps = Footsteps()
+  @State private var audible = true
+  @State private var tracker = SeatMotion()
+  @State private var followPhone = true
+  private var motion: SeatMotion? {
+    visit.place == .chair && followPhone && !reduced && tracker.available ? tracker : nil
+  }
+  @State private var started = 0.0
+  private var walking: Bool { visit.place == .walking }
+
+  private func startVisit() {
+    if !reduced && audible { footsteps.start() }
+    started = CACurrentMediaTime()
+    visit.send(.approach(reduced: reduced))
+  }
+
+  private func arrive() {
+    footsteps.stop()
+    visit.send(.arrive)
+  }
   var body: some View {
     TimelineView(.everyMinute) { tick in
       let light = visit.light(at: Calendar.current.component(.hour, from: tick.date))
@@ -23,14 +54,34 @@ struct VisitView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(.white).background(.black)
         } else {
-          room(light)
+          room(light, time: tick.date)
         }
       }
       .preferredColorScheme(light.dark || visit.place == .outside ? .dark : .light)
     }
+    .task { companion.load() }
+    .task(id: walking) {
+      guard walking else {
+        footsteps.stop()
+        return
+      }
+      do {
+        try await Task.sleep(for: .seconds(Approach.duration))
+        try Task.checkCancellation()
+        arrive()
+      } catch { return }
+    }
+    .onChange(of: phase) { _, value in if value != .active && walking { arrive() } }
+    .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
+    .onChange(of: reduced) { _, value in if value && walking { arrive() } }
+    .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
+    .onDisappear {
+      footsteps.stop()
+      tracker.configure(.off)
+    }
   }
 
-  private func room(_ light: Light) -> some View {
+  private func room(_ light: Light, time: Date) -> some View {
     VStack(spacing: 0) {
       HStack {
         Button {
@@ -40,6 +91,16 @@ struct VisitView: View {
         }.accessibilityLabel("Help")
         Spacer()
         Menu {
+          if !reduced {
+            Toggle("Footsteps", isOn: $audible)
+            if tracker.available { Toggle("Look around", isOn: $followPhone) }
+          }
+          if visit.place == .chair {
+            Button("About this chair") {
+              showWords = false
+              editing = true
+            }
+          }
           Button("Follow local time") { visit.send(.lighting(nil)) }
           ForEach(Light.allCases, id: \.self) { choice in
             Button {
@@ -67,12 +128,15 @@ struct VisitView: View {
           VStack(spacing: 20) {
             Spacer(minLength: 0)
             if visit.place == .stone {
-              Text("Hold the stone").font(.largeTitle.weight(.light))
+              Text("Hold the stone").font(.largeTitle.weight(.light)).frame(
+                maxWidth: .infinity, alignment: .leading
+              ).padding(.horizontal, 30)
               Spacer(minLength: 0)
-              Stone().frame(width: bounds.size.width, height: bounds.size.width * 2 / 3)
+              Stone().frame(width: bounds.size.width, height: bounds.size.width / 1.2)
               Spacer(minLength: 0)
             } else {
-              light.scene.id(light)
+              Color.clear.frame(height: max(0, bounds.size.height * 0.62 - 40)).allowsHitTesting(
+                false)
               if visit.place == .room {
                 Text("You’re free to\nmiss them here.")
                   .font(.largeTitle.weight(.light))
@@ -86,23 +150,102 @@ struct VisitView: View {
                 VStack { choices(light) }
               }
             } else {
-              pill(visit.place == .chair ? "Back" : "Set it down", .back, light)
+              if walking {
+                // Keep the final step's hit target clear of Back as the controls change.
+                Button("Skip", action: arrive).frame(minWidth: 100, minHeight: 50)
+                  .background(light.wall.opacity(0.88), in: Capsule())
+                  .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
+                  .padding(.bottom, 66)
+              } else if visit.place == .chair {
+                HStack(spacing: 16) {
+                  if !reduced {
+                    Button {
+                      visit.send(.toggleMotion)
+                    } label: {
+                      Image(systemName: visit.motionPaused ? "play.fill" : "pause.fill")
+                        .font(.body).frame(width: 50, height: 50)
+                        .overlay(Circle().stroke(light.ink, lineWidth: 1))
+                    }.accessibilityLabel(
+                      visit.motionPaused ? "Resume room motion" : "Pause room motion")
+                  }
+                  if let motion, !visit.motionPaused {
+                    Button {
+                      motion.center()
+                    } label: {
+                      Image(systemName: "scope").font(.body).frame(width: 50, height: 50)
+                        .overlay(Circle().stroke(light.ink, lineWidth: 1))
+                    }.accessibilityLabel("Recenter view")
+                  }
+                  pill("Back", .back, light)
+                }
+              } else {
+                Button {
+                  visit.send(.back)
+                } label: {
+                  Label("Set it down", systemImage: "hand.tap").font(.title3)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .overlay(Capsule().stroke(light.ink, lineWidth: 1))
+                }.padding(.horizontal, 40)
+              }
             }
           }.padding(.bottom, 24).frame(minHeight: bounds.size.height)
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
     .foregroundStyle(light.ink).tint(light.ink)
-    .background(light.wall.ignoresSafeArea())
+    .background {
+      let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
+      let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
+      Atmosphere(
+        furniture: companion.art,
+        motion: motion,
+        light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
+        seated: visit.place == .chair,
+        ambience: visit.ambience(active: phase == .active && !editing, reduced: reduced),
+        brightness: visit.brightness(for: light),
+        sun: min(1, max(0, (hour - 6) / 15)))
+    }
+    .overlay {
+      if visit.place == .chair {
+        ChairTarget(motion: motion) {
+          showWords = companion.chair != Chair() && !companion.unavailable
+          editing = true
+        }.ignoresSafeArea()
+      }
+      if visit.place != .stone && !walking {
+        PendantControl(
+          motion: motion, seated: visit.place == .chair, brightness: visit.brightness(for: light)
+        ) {
+          visit.send(.dim($0))
+        }
+        .ignoresSafeArea()
+      }
+    }
+    .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
+    .sheet(isPresented: $editing) {
+      if showWords {
+        ChairMenu(model: companion) { showWords = false }
+      } else {
+        ChairEditor(model: companion)
+      }
+    }
     .sheet(
       isPresented: Binding(
         get: { visit.showingHelp }, set: { if !$0 && visit.showingHelp { visit.send(.back) } })
     ) {
       NavigationStack {
         List {
+          Text(
+            "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in the Tenderwhile menu."
+          )
+          Text(
+            "Tap the second chair to add a name or photograph. Tap it again to leave unsent words or read what you’ve left."
+          )
           Text("Touch and hold the stone, or choose Just sit. You can leave at any time.")
-          Text("Tap Tenderwhile to change the room light.")
+          Text(
+            "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
+          )
           Text(
             "This room has no live support. If you are in immediate danger, contact local emergency services."
           )
@@ -117,7 +260,16 @@ struct VisitView: View {
 
   @ViewBuilder private func choices(_ light: Light) -> some View {
     pill("Hold the stone", .hold, light, filled: true)
-    pill("Just sit", .sit, light)
+    Button(action: startVisit) {
+      HStack(spacing: 6) {
+        Text("Just sit")
+        if !reduced {
+          Image(systemName: audible ? "speaker.wave.1" : "speaker.slash").font(.caption)
+            .accessibilityHidden(true)
+        }
+      }.padding(.horizontal, 23).padding(.vertical, 15).overlay(Capsule().stroke(light.ink))
+    }.accessibilityHint(
+      !reduced && audible ? "Walk to the chair with footsteps. Change sound in Room light." : "")
   }
   private func pill(_ label: String, _ action: Visit.Action, _ light: Light, filled: Bool = false)
     -> some View
@@ -125,7 +277,7 @@ struct VisitView: View {
     Button {
       visit.send(action)
     } label: {
-      Text(label).padding(.horizontal, 28).padding(.vertical, 15)
+      Text(label).font(.body).padding(.horizontal, 32).padding(.vertical, 15)
         .foregroundStyle(filled ? light.wall : light.ink)
         .background(filled ? light.ink : .clear, in: Capsule())
         .overlay(Capsule().stroke(light.ink, lineWidth: 1))

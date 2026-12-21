@@ -1,0 +1,222 @@
+import MetalKit
+import SwiftUI
+
+/// Draw on demand except during an active Just Sit visit.
+@MainActor
+final class RoomRenderer {
+  static let load = Task { try? await RoomRenderer() }
+  let gpu: MTLDevice
+  private let queue: MTLCommandQueue
+  private let pipeline: MTLRenderPipelineState
+  private let dust: MTLRenderPipelineState
+  private let atlas, side, outlook, olive: MTLTexture
+
+  private init?() async throws {
+    guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(),
+      let url = Bundle.main.url(forResource: "Relight", withExtension: "txt"),
+      let image = UIImage(named: "Rooms")?.cgImage,
+      let oliveImage = UIImage(named: "Olive")?.cgImage,
+      let sideImage = UIImage(named: "Side")?.cgImage,
+      let outlookImage = UIImage(named: "Outlook")?.cgImage
+    else { return nil }
+    self.gpu = gpu
+    self.queue = queue
+    let source = try String(contentsOf: url, encoding: .utf8)
+    let library = try await gpu.makeLibrary(source: source, options: nil)
+    let desc = MTLRenderPipelineDescriptor()
+    desc.vertexFunction = library.makeFunction(name: "fullscreen")
+    desc.fragmentFunction = library.makeFunction(name: "relight")
+    desc.colorAttachments[0].pixelFormat = .bgra8Unorm
+    pipeline = try await gpu.makeRenderPipelineState(descriptor: desc)
+    desc.vertexFunction = library.makeFunction(name: "mote")
+    desc.fragmentFunction = library.makeFunction(name: "scatter")
+    let target = desc.colorAttachments[0]!
+    target.isBlendingEnabled = true
+    target.sourceRGBBlendFactor = .sourceAlpha
+    target.destinationRGBBlendFactor = .oneMinusSourceAlpha
+    target.sourceAlphaBlendFactor = .zero
+    target.destinationAlphaBlendFactor = .one
+    dust = try await gpu.makeRenderPipelineState(descriptor: desc)
+    let loader = MTKTextureLoader(device: gpu)
+    olive = try await loader.newTexture(cgImage: oliveImage, options: [.SRGB: false])
+    side = try await loader.newTexture(cgImage: sideImage, options: [.SRGB: false])
+    outlook = try await loader.newTexture(cgImage: outlookImage, options: [.SRGB: false])
+    atlas = try await loader.newTexture(
+      cgImage: image, options: [.SRGB: false])
+  }
+
+  func draw(_ view: RoomSurface) {
+    guard let companion = view.companion, let pass = view.currentRenderPassDescriptor,
+      let drawable = view.currentDrawable,
+      let command = queue.makeCommandBuffer(),
+      let encoder = command.makeRenderCommandEncoder(descriptor: pass)
+    else { return }
+    let size = view.bounds.size
+    let layout = RoomLayout(width: size.width, height: size.height)
+    let pose = view.pose
+    let lighting = view.lighting
+    let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
+    let values = [
+      view.weights,
+      SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
+      lighting,
+      SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll)),
+      SIMD4(Float(pose.yaw), Float(gaze.yaw), Float(gaze.pitch), 0),
+    ]
+    encoder.setRenderPipelineState(pipeline)
+    encoder.setFragmentTexture(atlas, index: 0)
+    encoder.setFragmentTexture(side, index: 1)
+    encoder.setFragmentTexture(outlook, index: 2)
+    encoder.setFragmentTexture(olive, index: 3)
+    encoder.setFragmentTexture(companion, index: 4)
+    values.withUnsafeBytes { buffer in
+      encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
+    }
+    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    if view.mode != .off {
+      encoder.setRenderPipelineState(dust)
+      values.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
+      encoder.drawPrimitives(
+        type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 72)
+    }
+    encoder.endEncoding()
+    command.present(drawable)
+    command.commit()
+  }
+}
+
+final class RoomSurface: MTKView {
+  var motion: SeatMotion?
+  var companion: MTLTexture?
+  var furniture: UIImage? {
+    didSet {
+      guard oldValue !== furniture, let cg = furniture?.cgImage, let device else { return }
+      // A selected photo can change the renderer's color space. Normalize the
+      // composited layer to premultiplied RGBA before submitting it to Metal.
+      let width = cg.width
+      let height = cg.height
+      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+      descriptor.usage = .shaderRead
+      descriptor.storageMode = .shared
+      guard
+        let context = CGContext(
+          data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let bytes = context.data,
+        let texture = device.makeTexture(descriptor: descriptor)
+      else {
+        companion = nil
+        return
+      }
+      context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+      texture.replace(
+        region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes,
+        bytesPerRow: width * 4)
+      companion = texture
+    }
+  }
+  var renderer: RoomRenderer?
+  var weights = SIMD4<Float>.zero
+  var sources = SIMD2<Float>.zero
+  private var clock = SittingClock()
+  private(set) var mode = Ambience.off
+
+  var lighting: SIMD4<Float> {
+    clock.update(mode, at: CACurrentMediaTime())
+    return SIMD4(sources.x, sources.y, Float(clock.elapsed), mode == .off ? 0 : 1)
+  }
+
+  private var start: Double?
+  private var seated = false
+  private var continuous = false
+  var pose: Approach {
+    Approach(
+      seconds: start.map { CACurrentMediaTime() - $0 } ?? (seated ? Approach.duration : 0))
+  }
+
+  func configure(_ next: Ambience, walkStart: Double?, atChair: Bool) {
+    start = walkStart
+    seated = atChair
+    let moving = next == .playing || start != nil
+    if moving != continuous {
+      continuous = moving
+      isPaused = !moving
+      enableSetNeedsDisplay = !moving
+    }
+    preferredFramesPerSecond = start == nil && motion == nil ? 24 : 60
+    if next != mode {
+      clock.update(next, at: CACurrentMediaTime())
+      mode = next
+    }
+    if isPaused { setNeedsDisplay() }
+  }
+  override func draw(_ rect: CGRect) {
+    renderer?.draw(self)
+  }
+}
+
+nonisolated struct LitRoom: UIViewRepresentable, Animatable {
+  typealias Pair = AnimatablePair<Double, Double>
+  let motion: SeatMotion?
+  let renderer: RoomRenderer
+  let furniture: UIImage
+  let walkStart: Double?
+  let seated: Bool
+  let ambience: Ambience
+  var morning, amber, dusk, midnight, lamp, sun: Double
+
+  init(
+    furniture: UIImage, motion: SeatMotion?, renderer: RoomRenderer, walkStart: Double?,
+    seated: Bool,
+    ambience: Ambience, light: Light,
+    brightness: Double, sun: Double
+  ) {
+    self.motion = motion
+    self.furniture = furniture
+    self.renderer = renderer
+    self.ambience = ambience
+    self.walkStart = walkStart
+    self.seated = seated
+    morning = light == .morning ? 1 : 0
+    amber = light == .amber ? 1 : 0
+    dusk = light == .dusk ? 1 : 0
+    midnight = light == .midnight ? 1 : 0
+    lamp = brightness
+    self.sun = sun
+  }
+
+  var animatableData: AnimatablePair<AnimatablePair<Pair, Pair>, Pair> {
+    get { .init(.init(.init(morning, amber), .init(dusk, midnight)), .init(lamp, sun)) }
+    set {
+      morning = newValue.first.first.first
+      amber = newValue.first.first.second
+      dusk = newValue.first.second.first
+      midnight = newValue.first.second.second
+      lamp = newValue.second.first
+      sun = newValue.second.second
+    }
+  }
+
+  @MainActor func makeUIView(context: Context) -> RoomSurface {
+    let view = RoomSurface(frame: .zero, device: renderer.gpu)
+    view.renderer = renderer
+    view.preferredFramesPerSecond = 24
+    view.isPaused = true
+    view.enableSetNeedsDisplay = true
+    view.isUserInteractionEnabled = false
+    return view
+  }
+
+  @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
+    view.furniture = furniture
+    view.motion = motion
+    view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
+    view.sources = SIMD2(Float(lamp), Float(sun))
+    view.configure(ambience, walkStart: walkStart, atChair: seated)
+  }
+
+  @MainActor static func dismantleUIView(_ view: RoomSurface, coordinator: ()) {
+    view.configure(.off, walkStart: nil, atChair: false)
+  }
+}
