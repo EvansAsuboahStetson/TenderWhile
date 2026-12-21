@@ -14,3 +14,5 @@ The approach is a short, interruptible visit state. Approach.swift computes the 
 SeatMotion.swift owns Core Motion and polls on render frames. Gaze.swift filters relative angles and locates the pendant. Relight.txt uses the same angles to project the side walls and lake and animates the outdoor view on the seated clock.
 
 ChairWords.swift presents the personalized menu, draft and archive. Companion supplies time and IDs and updates observable state only after storage succeeds. Chair details and entries share one atomic record. Writing changes leave the rendered texture untouched.
+
+StoneGrain limits tactile taps by travel and elapsed time. StoneFeedback samples a small grayscale map using the resting projection and the mesh UV mapping, so the correspondence is approximate during rotation. The moving light is a SceneKit surface modifier. Visit distinguishes returning to the room from resting in place. The landing task stops on interruption, and the synthetic sound plays only on an enabled set-down.

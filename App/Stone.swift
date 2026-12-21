@@ -4,6 +4,11 @@ import SwiftUI
 struct Stone: View {
   let reduced: Bool
   let holding: Bool
+  let landing: Visit.Landing?
+  let active: Bool
+  let sound: Bool
+  @State private var feedback = StoneFeedback()
+  @State private var spread = false
   let send: (Visit.Action) -> Void
   private struct Contact {
     var point: CGPoint?
@@ -26,35 +31,72 @@ struct Stone: View {
       )
       ZStack {
         RadialGradient(
-          colors: [.orange.opacity(0.58), .clear], center: .center, startRadius: 0,
-          endRadius: w * 0.5)
+          colors: [
+            .yellow.opacity(held ? 0.32 : 0.06), .orange.opacity(held ? 0.40 : 0.18), .clear,
+          ], center: .center, startRadius: 0,
+          endRadius: h * 0.50)
         Ellipse().fill(.black.opacity(held && !reduced ? 0.21 : 0.39))
           .frame(width: w * 0.7, height: w * 0.068)
           .blur(radius: held && !reduced ? 16 : 9)
           .offset(y: h * 0.43)
-        ForEach(1...3, id: \.self) { index in
-          Ellipse().stroke(.white.opacity(0.32 / Double(index)), lineWidth: 0.85)
-            .frame(width: w * 0.22 * CGFloat(index), height: w * 0.045 * CGFloat(index))
-            .scaleEffect(1 + pose.lift * 3)
-            .offset(y: h * 0.49)
+        if !reduced {
+          Ellipse().fill(
+            RadialGradient(
+              colors: [.white.opacity(0.64), .yellow.opacity(0.34), .clear], center: .center,
+              startRadius: 0, endRadius: h * 0.49)
+          )
+          .frame(width: w, height: h).scaleEffect(x: spread ? 1.75 : 0.12, y: spread ? 0.44 : 0.06)
+          .opacity(spread ? 0 : (landing != nil ? 0.68 : 0))
+          .offset(y: h * 0.43)
         }
-        Onyx(tiltX: pose.tiltX, tiltY: pose.tiltY, warmth: pose.warmth)
-          .offset(y: -h * (pose.lift + 0.018))
+        Onyx(
+          tiltX: pose.tiltX, tiltY: pose.tiltY, warmth: pose.warmth,
+          live: active && held && !reduced
+        )
+        .offset(y: -h * (pose.lift + 0.018))
       }
       .animation(
-        reduced ? nil : .spring(response: held ? 0.28 : 0.6, dampingFraction: 0.82), value: pose
+        reduced
+          ? nil
+          : (held
+            ? .spring(response: 0.32, dampingFraction: 0.86)
+            : .timingCurve(0.36, 0.0, 0.78, 0.64, duration: StonePose.descent)), value: pose
       )
       .contentShape(Rectangle())
       .gesture(
         DragGesture(minimumDistance: 0)
           .updating($touch) { value, state, _ in state.track(value) }
+          .onChanged { value in
+            if landing != nil { send(.interruptLanding) }
+            if active { feedback.rub(value.location, in: proxy.size) }
+          }
           .onEnded { value in
             var contact = touch
             contact.track(value)
             send(contact.rolled ? .rollStone : .toggleStone)
           })
     }
-    .sensoryFeedback(.impact(weight: .light), trigger: held)
+    .sensoryFeedback(.impact(weight: .light), trigger: held) { _, next in next && active }
+    .onChange(of: touch.point == nil) { _, ended in if ended { feedback.endTouch() } }
+    .onChange(of: sound) { _, enabled in if !enabled { feedback.stop() } }
+    .onChange(of: active) { _, visible in if !visible { feedback.stop() } }
+    .onDisappear { feedback.stop() }
+    .task(id: landing) {
+      spread = false
+      guard active, landing != nil else { return }
+      feedback.prepare(sound: sound)
+      do {
+        if !reduced { try await Task.sleep(for: .seconds(StonePose.descent)) }
+        try Task.checkCancellation()
+        feedback.land(sound: sound)
+        if !reduced {
+          withAnimation(.easeOut(duration: StonePose.afterglow)) { spread = true }
+          try await Task.sleep(for: .seconds(StonePose.afterglow))
+        }
+        try Task.checkCancellation()
+        send(.finishLanding)
+      } catch { feedback.stop() }
+    }
     .accessibilityElement()
     .accessibilityIdentifier("closeUpStone")
     .accessibilityLabel(holding ? "Release the stone" : "Hold the stone")
@@ -66,6 +108,7 @@ struct Stone: View {
 /// Orthographic camera and a fixed softbox. The stone rolls underneath the light.
 nonisolated private struct Onyx: UIViewRepresentable, Animatable {
   var tiltX, tiltY, warmth: Double
+  let live: Bool
   var animatableData: AnimatablePair<AnimatablePair<Double, Double>, Double> {
     get { .init(.init(tiltX, tiltY), warmth) }
     set {
@@ -77,6 +120,7 @@ nonisolated private struct Onyx: UIViewRepresentable, Animatable {
 
   @MainActor func makeUIView(context: Context) -> SCNView {
     let view = SCNView()
+    view.preferredFramesPerSecond = 24
     view.isOpaque = false
     view.backgroundColor = .clear
     view.isUserInteractionEnabled = false
@@ -114,7 +158,11 @@ nonisolated private struct Onyx: UIViewRepresentable, Animatable {
     SCNTransaction.begin()
     SCNTransaction.disableActions = true
     node.eulerAngles = SCNVector3(Float(tiltX), Float(tiltY), 0.54)
-    node.geometry?.firstMaterial?.emission.intensity = 0.68 + 0.26 * warmth
+    let material = node.geometry?.firstMaterial
+    material?.emission.intensity = 0.62 + 0.22 * warmth
+    material?.setValue(NSNumber(value: Float(live ? warmth : 0)), forKey: "currentStrength")
+    view.isPlaying = live
+    view.rendersContinuously = live
     SCNTransaction.commit()
     view.setNeedsDisplay()
   }
@@ -137,7 +185,8 @@ nonisolated private struct Onyx: UIViewRepresentable, Animatable {
         vertices.append(SCNVector3(1.62 * x, 0.96 * y, 0.60 * z))
         let normal = simd_normalize(SIMD3<Float>(Float(x / 1.62), Float(y / 0.96), Float(z / 0.60)))
         normals.append(SCNVector3(normal))
-        uv.append(CGPoint(x: 0.5 + 0.32 * x - 0.09 * y, y: 0.50 - 0.29 * x - 0.21 * y))
+        let sample = StonePose.texture(x: x, y: y)
+        uv.append(CGPoint(x: sample.x, y: sample.y))
         if row < n && col < n {
           let i = Int32(row * (n + 1) + col)
           let j = i + Int32(n + 1)
@@ -156,6 +205,20 @@ nonisolated private struct Onyx: UIViewRepresentable, Animatable {
     m.emission.contents = texture
     m.specular.contents = UIColor(white: 0.72, alpha: 1)
     m.shininess = 0.54
+    m.shaderModifiers = [
+      .surface: """
+      #pragma arguments
+      float currentStrength;
+      #pragma body
+      float2 mineralUV = _surface.diffuseTexcoord;
+      float phase = scn_frame.time * 0.63;
+      float vein = smoothstep(0.03, 0.32, _surface.diffuse.g);
+      float band = 0.5 + 0.5 * sin(phase + 11.0 * mineralUV.x + 4.0 * mineralUV.y
+          + 0.8 * sin(14.0 * mineralUV.y - phase * 0.37));
+      float glow = currentStrength * band * band * (0.16 + 0.84 * vein);
+      _surface.emission.rgb += float3(0.25,0.205,0.085) * glow;
+      """
+    ]
     mesh.materials = [m]
     return mesh
   }

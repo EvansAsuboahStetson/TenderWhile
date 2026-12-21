@@ -94,3 +94,20 @@ import Testing
   v.send(.finishLanding)
   #expect(v.place == .outside)
 }
+
+@Test func mineralSamplesStayWithinTheImage() {
+  for x in -10...10 {
+    for y in -10...10 where x * x + y * y <= 100 {
+      let sample = StonePose.texture(x: Double(x) / 10, y: Double(y) / 10)
+      #expect((0..<1).contains(sample.x))
+      #expect((0..<1).contains(sample.y))
+    }
+  }
+}
+
+@Test func settingDownARestingStoneClosesWithoutLanding() {
+  var visit = Visit()
+  visit.send(.hold)
+  visit.send(.setDown)
+  #expect(visit == Visit())
+}

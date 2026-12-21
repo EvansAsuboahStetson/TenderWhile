@@ -5,3 +5,4 @@
 - Status changes and Still here are deferred. Check long writing sessions and large archives on device. Verify file protection, backup exclusion, keyboard privacy, photo handling and removal on a locked physical device before distribution.
 - Complete production icon, signing, bundle identity and release review. Distribution requires owner approval.
 - Verify seated orientation direction, drift, recentering and power use on physical iPhones. Simulator angles exercise rendering only.
+- Review stone texture strength, silent mode, landing audio timing and sustained GPU load on physical iPhones.

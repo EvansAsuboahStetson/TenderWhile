@@ -26,6 +26,7 @@ struct VisitView: View {
   @State private var editing = false
   @State private var showWords = false
   @State private var footsteps = Footsteps()
+  @State private var stoneSound = false
   @State private var audible = true
   @State private var tracker = SeatMotion()
   @State private var followPhone = true
@@ -71,9 +72,17 @@ struct VisitView: View {
         arrive()
       } catch { return }
     }
-    .onChange(of: phase) { _, value in if value != .active && walking { arrive() } }
+    .onChange(of: phase) { _, value in
+      if value != .active {
+        if walking { arrive() }
+        visit.send(.interruptLanding)
+      }
+    }
     .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
-    .onChange(of: reduced) { _, value in if value && walking { arrive() } }
+    .onChange(of: reduced) { _, value in
+      if value && walking { arrive() }
+      if value { visit.send(.finishLanding) }
+    }
     .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
     .onDisappear {
       footsteps.stop()
@@ -91,6 +100,7 @@ struct VisitView: View {
         }.accessibilityLabel("Help")
         Spacer()
         Menu {
+          if visit.place == .stone { Toggle("Stone sound", isOn: $stoneSound) }
           if !reduced {
             Toggle("Footsteps", isOn: $audible)
             if tracker.available { Toggle("Look around", isOn: $followPhone) }
@@ -128,11 +138,16 @@ struct VisitView: View {
           VStack(spacing: 20) {
             Spacer(minLength: 0)
             if visit.place == .stone {
-              Text("Hold the stone").font(.largeTitle.weight(.light)).frame(
-                maxWidth: .infinity, alignment: .leading
-              ).padding(.horizontal, 30)
+              Text("Whatever you’re carrying,\nyou can hold it here.").font(.title.weight(.light))
+                .frame(
+                  maxWidth: .infinity, alignment: .leading
+                ).padding(.horizontal, 30)
               Spacer(minLength: 0)
-              Stone(reduced: reduced, holding: visit.holdingStone, send: { visit.send($0) }).frame(
+              Stone(
+                reduced: reduced, holding: visit.holdingStone, landing: visit.landing,
+                active: phase == .active && !visit.showingHelp, sound: stoneSound,
+                send: { visit.send($0) }
+              ).frame(
                 width: bounds.size.width, height: bounds.size.width / 1.2)
               Spacer(minLength: 0)
             } else {
@@ -181,7 +196,7 @@ struct VisitView: View {
                 }
               } else {
                 Button {
-                  visit.send(.back)
+                  visit.send(.setDown)
                 } label: {
                   Label("Set it down", systemImage: "hand.tap").font(.title3)
                     .frame(maxWidth: .infinity, minHeight: 56)
