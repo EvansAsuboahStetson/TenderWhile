@@ -1,0 +1,41 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Room light.*"
+- tapOn: "Bring a memory"
+- takeScreenshot: bring
+- tapOn: "Sample prints"
+- assertVisible: "Leave face up"
+- takeScreenshot: preview
+- tapOn: "Leave face up"
+- assertVisible:
+    id: "tablePrint3"
+- takeScreenshot: prints
+- tapOn:
+    id: "tablePrint1"
+- assertVisible: "Return print 2 to the sheet"
+- takeScreenshot: openPrint
+- tapOn: "Return print 2 to the sheet"
+- tapOn: "Room light.*"
+- tapOn: "Bring a memory"
+- tapOn:
+    id: "savedCollage"
+    index: 0
+- tapOn: "Put away"
+- assertVisible: "Second chair"
+- assertNotVisible:
+    id: "tablePrint1"
+- tapOn: "Room light.*"
+- tapOn: "Bring a memory"
+- tapOn:
+    id: "savedCollage"
+    index: 0
+- tapOn: "Leave face up"
+- assertVisible:
+    id: "tablePrint0"
+- tapOn: "Room light.*"
+- tapOn: "Bring a memory"
+- tapOn: "Written card.*"
+- assertVisible: "Leave here"
+- tapOn: "Cancel"
+- assertVisible:
+    id: "tablePrint0"

@@ -26,6 +26,7 @@ struct VisitView: View {
   @State private var controls = SceneControls.visible
   private var inScene: Bool {
     visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing && paper == nil
+      && !bringing
       && phase == .active
   }
   private var keepVisible: Bool { reduced || voiceOver || visit.motionPaused }
@@ -54,6 +55,9 @@ struct VisitView: View {
     var id: String { rawValue }
   }
   @State private var paper: Paper?
+  @State private var bringing = false
+  @State private var afterMemory: Paper?
+  @State private var openedPrint: Int?
   @State private var editing = false
   private enum AfterNote { case glide, depart }
   @State private var afterNote: AfterNote?
@@ -148,6 +152,15 @@ struct VisitView: View {
       try? ChairFile.live.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-memoryQA")
+        {
+          if companion.chair == Chair() {
+            try? companion.save(
+              Chair(
+                name: "Sample", photo: Light.outlook[.morning]?.jpegData(compressionQuality: 0.24)))
+          }
+          visit.send(.together(.beside, reduced: true))
+        }
         if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-sunSeat")
         {
           visit.send(.sit)
@@ -216,7 +229,8 @@ struct VisitView: View {
       controls = .hidden
     }
     .onChange(
-      of: visit.soundscape(active: phase == .active && !editing && paper == nil), initial: true
+      of: visit.soundscape(active: phase == .active && !editing && paper == nil && !bringing),
+      initial: true
     ) {
       _, choice in
       weatherAudio.play(choice)
@@ -235,6 +249,7 @@ struct VisitView: View {
     }
     .onChange(of: phase) { _, value in
       if value != .active {
+        openedPrint = nil
         if walking { arrive() }
         visit.send(.interruptLanding)
       }
@@ -274,6 +289,7 @@ struct VisitView: View {
           if visit.place == .chair {
             TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
             if !companion.unavailable {
+              Button("Bring a memory") { bringing = true }
               Button("Leave some words") { paper = .write }
               if !companion.chair.words.isEmpty {
                 Button("Words I’ve left") { paper = .drawer }
@@ -444,7 +460,7 @@ struct VisitView: View {
       }
     }
     .accessibilityHidden(quiet)
-    .opacity(quiet || paper == .write ? 0 : 1)
+    .opacity(quiet || openedPrint != nil || paper == .write ? 0 : 1)
     .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
     .statusBarHidden(quiet)
     .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
@@ -500,7 +516,8 @@ struct VisitView: View {
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
         ambience: visit.ambience(
-          active: phase == .active && !editing && paper == nil, reduced: reduced),
+          active: phase == .active && !editing && paper == nil && !bringing && openedPrint == nil,
+          reduced: reduced),
         illumination: illumination)
     }
     .overlay {
@@ -526,7 +543,7 @@ struct VisitView: View {
     .accessibilityHidden(quiet)
     .allowsHitTesting(!quiet)
     .overlay(alignment: .bottom) {
-      if choosing {
+      if choosing && openedPrint == nil {
         QuietChoice(
           writingAvailable: !companion.unavailable,
           stay: { controls = .hidden }, write: { paper = .write }, go: walkBack
@@ -544,6 +561,15 @@ struct VisitView: View {
         .accessibilityIdentifier("restingScene")
       }
     }
+    .accessibilityHidden(openedPrint != nil)
+    .allowsHitTesting(openedPrint == nil)
+    .overlay {
+      if visit.place == .chair, !visit.showingHelp, let sheet = companion.chair.tableSheet {
+        TablePrints(
+          sheet: sheet, together: visit.scene != nil, motion: motion, reduced: reduced,
+          opened: $openedPrint)
+      }
+    }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
     .fullScreenCover(item: $paper) { action in
@@ -554,6 +580,24 @@ struct VisitView: View {
           paper = nil
         }
       }
+    }
+    .sheet(
+      isPresented: $bringing,
+      onDismiss: {
+        paper = afterMemory
+        afterMemory = nil
+      }
+    ) {
+      Memories(
+        model: companion,
+        write: {
+          afterMemory = .write
+          bringing = false
+        },
+        words: {
+          afterMemory = .drawer
+          bringing = false
+        })
     }
     .sheet(isPresented: $editing) {
       if showWords {

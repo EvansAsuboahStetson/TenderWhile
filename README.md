@@ -43,6 +43,21 @@ While seated, tap the empty chair across the rug or choose About this chair from
 
 The system photo picker supplies only the selected image. A cloud-only original may need downloading by Photos. The app re-encodes a thumbnail up to 640 pixels and saves it with the name in a single protected Application Support file excluded from backup. Removing the thumbnail leaves the original intact. There is no sync or recovery after deleting the app.
 
+## Bring a memory
+
+While seated, open Tenderwhile → Bring a memory. Choose Written card for a folded letter or Photo collage to select two to four still prints in order. The picker may need to download an original from iCloud. Tenderwhile keeps only re-encoded copies up to 640 pixels on the long edge in the protected room file, with no upload or automatic playback.
+
+Leave face up places the sheet near the portrait. Anyone with access to the unlocked room can see those pictures. A card and a collage share one place on the table. Replacing one keeps the earlier item in the drawer. The portrait and stone are independent. Tap a print to bring it forward and tap again to return it. Reduce Motion skips the movement.
+
+Keep in drawer leaves the table unchanged. Reopen Bring a memory to find collages by date, put one away, return it to the table or delete it after confirmation. Words I’ve left opens the letters. Removing chair details keeps the collection. Deleting everything from the chair includes its collages. Only app copies are deleted.
+
+For the Debug simulator with Maestro and the simulator UUID in id, the isolated memory study uses bundled landscapes instead of the photo library.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -memoryQA -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/memory Checks/memory.yaml
+```
+
 ## Unsent words
 
 Choose Leave some words while sitting together or in the seated Tenderwhile menu. Tap a saved chair for an editable opening line or Write your own. Leave here folds a sheet onto the table. Only one folded paper appears, with no text on its surface. Tap it to read it and use Put away to clear the table without deleting the letter. A new sheet replaces it on the table and keeps the previous one in Words I’ve left.
@@ -50,7 +65,7 @@ Choose Leave some words while sitting together or in the seated Tenderwhile menu
 In the writing menu, Keep privately slips the sheet into a drawer and saves to Words I’ve left without changing the tabletop. This drawer has the same access as the rest of the room. Let go discards only the unsaved draft after confirmation. Paper sound is off by default for each letter. Reduce Motion skips the folding animation and its sound. Regenerate the synthesized rustle with `python3 Tools/paper.py`.
 Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes only the chair details and its entries after confirmation.
 
-The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 through 3 load without rewriting. The next save upgrades the record to version 4. Previously kept entries stay on the chair because the old archive did not track which stone they came from. If an older build left a draft in an empty tray, the app offers to recover that previous stone explicitly. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
+The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 through 4 load without rewriting. The next save upgrades the record to version 5. Older builds cannot open a version 5 room. Previously kept entries stay on the chair because the old archive did not track which stone they came from. If an older build left a draft in an empty tray, the app offers to recover that previous stone explicitly. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
 
 With a clean PaperQA simulator folder, an installed Debug build and Maestro, check both destinations using sample text. This flag is simulator-only.
 

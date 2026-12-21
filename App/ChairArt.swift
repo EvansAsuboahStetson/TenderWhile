@@ -5,7 +5,10 @@ import UIKit
   static func paperCenter(_ together: Bool) -> CGPoint {
     together ? CGPoint(x: 964, y: 1715) : CGPoint(x: 1235, y: 1582)
   }
-  static func make(_ chair: Chair, empty: Bool = false, scene: Together? = nil, paper: Bool = false)
+  static func make(
+    _ chair: Chair, empty: Bool = false, scene: Together? = nil, paper: Bool = false,
+    sheet memory: MemorySheet? = nil
+  )
     -> UIImage
   {
     let format = UIGraphicsImageRendererFormat()
@@ -73,7 +76,7 @@ import UIKit
       if scene != nil {
         prop(
           CGRect(x: 670, y: 93, width: 534, height: 490),
-          CGRect(x: 610, y: 1450, width: 1240, height: 1138))
+          CGRect(x: 610, y: 1450, width: 1240, height: memory == nil ? 1138 : 1340))
         if scene == .morning {
           let framed = chair.photo != nil
           if framed {
@@ -93,7 +96,7 @@ import UIKit
       }
       c.saveGState()
       if scene != nil {
-        c.translateBy(x: 1300, y: 1670)
+        c.translateBy(x: memory == nil ? 1300 : 1340, y: memory == nil ? 1670 : 1610)
         c.scaleBy(x: 1.42, y: 1.42)
         c.translateBy(x: -1426, y: -1526)
       }
@@ -167,6 +170,7 @@ import UIKit
         c.fillPath()
         c.restoreGState()
       }
+      if let memory { drawSheet(memory, together: scene != nil, in: c) }
       if scene == .storm {
         prop(
           CGRect(x: 516, y: 638, width: 725, height: 604),
@@ -174,6 +178,46 @@ import UIKit
       }
     }
   }
+  // Artwork and hit targets share this projection on the tabletop.
+  static func sheetRect(together: Bool, count: Int) -> CGRect {
+    let width: CGFloat = together ? (count == 2 ? 392 : 572) : 314
+    let center: CGFloat = together ? 1070 : 1300
+    return CGRect(
+      x: center - width / 2, y: together ? 1668 : 1566, width: width, height: together ? 114 : 62)
+  }
+
+  private static func drawSheet(_ sheet: MemorySheet, together: Bool, in c: CGContext) {
+    let rect = sheetRect(together: together, count: sheet.prints.count)
+    let edge: CGFloat = together ? 10 : 5
+    c.saveGState()
+    c.translateBy(x: rect.midX, y: rect.midY)
+    c.rotate(by: -0.042)
+    c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.27, d: 1, tx: 0, ty: 0))
+    c.translateBy(x: -rect.midX, y: -rect.midY)
+    c.setShadow(offset: CGSize(width: 3, height: 6), blur: 9, color: UIColor.black.cgColor)
+    UIColor.brown.setFill()
+    c.fill(rect.offsetBy(dx: 0, dy: 3))
+    c.setShadow(offset: .zero, blur: 0, color: nil)
+    gradient(c, rect, [0xd8b481, 0xfff3db, 0xe8d4b5])
+    let stride = (rect.width - edge) / CGFloat(sheet.prints.count)
+    for (i, data) in sheet.prints.enumerated() {
+      guard let photo = UIImage(data: data) else { continue }
+      let frame = CGRect(
+        x: rect.minX + edge + stride * CGFloat(i), y: rect.minY + edge,
+        width: stride - edge, height: rect.height - 2 * edge)
+      c.saveGState()
+      c.clip(to: frame)
+      // Crop in print space before foreshortening the sheet.
+      let ratio = photo.size.width / photo.size.height
+      let aspect: CGFloat = 1.10
+      let w = frame.width * max(1, ratio / aspect)
+      let h = frame.height * max(1, aspect / ratio)
+      photo.draw(in: CGRect(x: frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h))
+      c.restoreGState()
+    }
+    c.restoreGState()
+  }
+
   private static func gradient(_ c: CGContext, _ rect: CGRect, _ values: [Int]) {
     let colors = values.map { v in
       UIColor(

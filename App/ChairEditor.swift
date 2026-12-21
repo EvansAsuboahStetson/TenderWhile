@@ -24,7 +24,8 @@ import SwiftUI
     #endif
     framed = details.photo != nil
     closeArt = choice.map {
-      ChairArt.make(details, empty: tray.empty, scene: $0, paper: chair.paperID != nil)
+      ChairArt.make(
+        details, empty: tray.empty, scene: $0, paper: chair.paperID != nil, sheet: chair.tableSheet)
     }
   }
   private let makeID: () -> UUID
@@ -40,6 +41,21 @@ import SwiftUI
   func leave(_ text: String, onTable: Bool) throws {
     var next = chair
     try next.leave(text, id: makeID(), at: now(), onTable: onTable)
+    try save(next)
+  }
+  func bring(_ prints: [Data], onTable: Bool) throws {
+    var next = chair
+    try next.bring(prints, id: makeID(), at: now(), onTable: onTable)
+    try save(next)
+  }
+  func display(_ id: UUID) throws {
+    var next = chair
+    try next.display(id)
+    try save(next)
+  }
+  func removeSheet(_ id: UUID) throws {
+    var next = chair
+    next.removeSheet(id)
     try save(next)
   }
   func putAway() throws {
@@ -85,10 +101,12 @@ import SwiftUI
   private func update(_ value: RoomRecord) {
     unavailable = false
     if value.chair.details != chair.details || value.tray.empty != tray.empty
+      || value.chair.tableSheet?.id != chair.tableSheet?.id
       || (value.chair.paperID == nil) != (chair.paperID == nil)
     {
       art = ChairArt.make(
-        value.chair.details, empty: value.tray.empty, paper: value.chair.paperID != nil)
+        value.chair.details, empty: value.tray.empty, paper: value.chair.paperID != nil,
+        sheet: value.chair.tableSheet)
       room = value
       stage(scene)
       return
@@ -179,7 +197,7 @@ struct ChairEditor: View {
         } else if model.chair.details != Chair() && !model.unavailable {
           Button("Remove saved details", role: .destructive) { removing = true }
         }
-        if !model.chair.words.isEmpty && !model.unavailable {
+        if model.chair.hasKeepsakes && !model.unavailable {
           Button("Delete everything from this chair", role: .destructive) { eraseAll = true }
         }
         if failed {
@@ -213,7 +231,7 @@ struct ChairEditor: View {
         }
     }
     .alert(
-      "Permanently delete the name, photograph, words and voice notes on this chair? Everything with the stone will stay.",
+      "Permanently delete the name, photograph, collages, words and voice notes on this chair? Everything with the stone will stay.",
       isPresented: $eraseAll
     ) {
       Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
@@ -238,13 +256,13 @@ struct ChairEditor: View {
   }
   private var removalQuestion: String {
     if model.chair.isUnnamed {
-      return model.chair.words.isEmpty
+      return !model.chair.hasKeepsakes
         ? "Ask who this chair is for next time?"
-        : "Reset the unnamed choice? Your words and the quiet menu will stay until you delete the last entry."
+        : "Reset the unnamed choice? Your saved memories and words will stay."
     }
-    return model.chair.words.isEmpty
+    return !model.chair.hasKeepsakes
       ? "Remove the name and photograph from this device?"
-      : "Remove the name and photograph? Your unsent words will stay here."
+      : "Remove the name and photograph? Your saved memories and words will stay here."
   }
   private func save(_ value: Chair, erase: Bool = false) {
     do {
