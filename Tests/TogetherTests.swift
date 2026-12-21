@@ -80,3 +80,36 @@ import Testing
   visit.send(.back)
   #expect(!visit.fromSeat && visit.scene == nil)
 }
+
+@Test func walkBackKeepsSceneUntilRoomAndRestoresLighting() {
+  for scene in Together.allCases {
+    var v = Visit()
+    v.send(.weather(.snow))
+    v.send(.dim(0.24))
+    v.send(.together(scene, reduced: true))
+    v.send(.walkBack(reduced: false))
+    #expect(v.returning && v.place == .walking && v.scene == scene)
+    v.send(.arrive)
+    #expect(!v.returning && v.scene == nil && v.place == .room)
+    #expect(v.weather == .snow && v.brightness(for: .midnight) == 0.24)
+  }
+}
+
+@Test func returnHonoursPauseReducedMotionAndHelp() {
+  var v = Visit()
+  v.send(.sit)
+  v.send(.walkBack(reduced: false))
+  #expect(v.place == .chair)
+  v.send(.together(.beside, reduced: true))
+  var paused = v
+  paused.send(.toggleMotion)
+  paused.send(.walkBack(reduced: false))
+  #expect(paused.place == .room && !paused.returning)
+  var reduced = v
+  reduced.send(.walkBack(reduced: true))
+  #expect(reduced.place == .room && reduced.scene == nil)
+  v.send(.walkBack(reduced: false))
+  v.send(.help)
+  v.send(.back)
+  #expect(!v.returning && v.place == .room && v.scene == nil)
+}

@@ -13,6 +13,7 @@ struct Visit: Equatable {
     case setDown, finishLanding, interruptLanding
     case enter, sit, hold, toggleStone, rollStone, help, back, leave, toggleMotion
     case approach(reduced: Bool)
+    case walkBack(reduced: Bool)
     case arrive
     case lighting(Light?)
     case weather(Weather?)
@@ -28,6 +29,7 @@ struct Visit: Equatable {
   private(set) var showingHelp = false
   private(set) var override: Light?
 
+  private(set) var returning = false
   private(set) var fromSeat = false
   private(set) var scene: Together?
   private var roomWeather: Weather?
@@ -35,6 +37,7 @@ struct Visit: Equatable {
   var weather: Weather? { scene?.sky ?? roomWeather }
   private mutating func endScene() {
     guard scene != nil else { return }
+    returning = false
     scene = nil
     fromSeat = false
     dimmer = roomDimmer
@@ -89,14 +92,24 @@ struct Visit: Equatable {
       }
     case .help:
       landing = nil
-      if place == .walking { place = .chair }
+      if place == .walking { send(.arrive) }
       showingHelp = true
     default:
       guard !showingHelp else { return }
       switch action {
       case .toggleMotion: if place == .chair { motionPaused.toggle() }
       case .approach(let reduced): if place == .room { place = reduced ? .chair : .walking }
-      case .arrive: if place == .walking { place = .chair }
+      case .walkBack(let reduced):
+        guard place == .chair, scene != nil else { return }
+        if reduced || motionPaused {
+          send(.back)
+        } else {
+          returning = true
+          place = .walking
+        }
+      case .arrive:
+        guard place == .walking else { return }
+        if returning { send(.back) } else { place = .chair }
       case .sit: place = .chair
       case .hold:
         guard place == .room || place == .chair else { return }
