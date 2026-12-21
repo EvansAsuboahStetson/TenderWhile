@@ -22,13 +22,32 @@ struct VisitView: View {
   }
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-  @State private var resting = false
-  private var canRest: Bool {
+  private enum SceneControls { case visible, hidden, choices }
+  @State private var controls = SceneControls.visible
+  private var inScene: Bool {
     visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing && paper == nil
-      && !reduced && !voiceOver && !visit.motionPaused && phase == .active
+      && phase == .active
   }
-  private var quiet: Bool { resting && canRest }
+  private var keepVisible: Bool { reduced || voiceOver || visit.motionPaused }
+  private var quiet: Bool { inScene && controls == .hidden }
+  private var choosing: Bool {
+    inScene && (controls == .choices || (controls == .visible && keepVisible))
+  }
+  private func walkBack() {
+    visit.send(.walkBack(reduced: reduced))
+    guard visit.returning else { return }
+    started = CACurrentMediaTime()
+    if audible { footsteps.start(returning: true) }
+  }
   @State private var visit = Visit()
+  @State private var localSun = LocalSun()
+  @State private var clockStart = Date()
+  private var useSite: Bool {
+    #if DEBUG && targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-sunStudy") { return false }
+    #endif
+    return phase == .active && visit.place != .outside && visit.followsTime
+  }
   @State private var companion = Companion(store: ChairFile.live)
   private enum Paper: String, Identifiable {
     case write, read, drawer
@@ -92,16 +111,34 @@ struct VisitView: View {
     footsteps.stop()
     visit.send(.arrive)
   }
+  private func lighting(_ date: Date) -> Illumination {
+    #if DEBUG && targetEnvironment(simulator)
+      let args = CommandLine.arguments
+      if args.contains("-chairQA"), let i = args.firstIndex(of: "-sunStudy"),
+        let value = args.dropFirst(i + 1).first, let minute = Double(value),
+        (0...1440).contains(minute)
+      {
+        let day = Date(timeIntervalSince1970: 1_797_811_200)
+        return visit.illumination(
+          at: day.addingTimeInterval(minute * 60),
+          site: SolarSite(latitude: 40.71, longitude: -74.01))
+      }
+    #endif
+    return visit.illumination(at: date, site: localSun.site)
+  }
+
   var body: some View {
-    TimelineView(.everyMinute) { tick in
-      let light = visit.light(at: Calendar.current.component(.hour, from: tick.date))
+    TimelineView(.periodic(from: clockStart, by: useSite && localSun.site != nil ? 15 : 60)) {
+      tick in
+      let illumination = lighting(tick.date)
+      let light = illumination.light
       Group {
         if visit.place == .outside {
           Button("Enter Tenderwhile") { visit.send(.enter) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(.white).background(.black)
         } else {
-          room(light, time: tick.date)
+          room(light, illumination: illumination)
         }
       }
       .preferredColorScheme(
@@ -111,6 +148,10 @@ struct VisitView: View {
       try? ChairFile.live.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-sunSeat")
+        {
+          visit.send(.sit)
+        }
         if CommandLine.arguments.contains("-chairQA"),
           CommandLine.arguments.contains("-weatherFilm")
         {
@@ -159,19 +200,20 @@ struct VisitView: View {
         }
       #endif
     }
+    .onChange(of: useSite, initial: true) { _, active in
+      localSun.update(active: active)
+    }
     .onChange(of: visit.scene) { _, scene in
-      resting = false
+      controls = .visible
       companion.stage(scene)
     }
-    .onChange(of: canRest) { _, active in if !active { resting = false } }
-    .task(id: canRest && !resting) {
-      guard canRest else {
-        resting = false
-        return
-      }
-      guard !resting else { return }
+    .onChange(of: inScene) { _, active in if !active { controls = .visible } }
+    .onChange(of: keepVisible) { _, value in if value { controls = .visible } }
+    .task(id: inScene && !keepVisible && controls == .visible ? visit.scene : nil) {
+      guard inScene, !keepVisible, controls == .visible else { return }
       do { try await Task.sleep(for: .seconds(4)) } catch { return }
-      resting = true
+      guard !Task.isCancelled, controls == .visible else { return }
+      controls = .hidden
     }
     .onChange(
       of: visit.soundscape(active: phase == .active && !editing && paper == nil), initial: true
@@ -185,7 +227,7 @@ struct VisitView: View {
         return
       }
       do {
-        let duration = visit.scene == nil ? Approach.duration : Arrival.duration
+        let duration = visit.scene == nil || visit.returning ? Approach.duration : Arrival.duration
         try await Task.sleep(for: .seconds(max(0, started + duration - CACurrentMediaTime())))
         try Task.checkCancellation()
         arrive()
@@ -211,7 +253,7 @@ struct VisitView: View {
     }
   }
 
-  private func room(_ light: Light, time: Date) -> some View {
+  private func room(_ light: Light, illumination: Illumination) -> some View {
     VStack(spacing: 0) {
       HStack {
         Button {
@@ -237,6 +279,14 @@ struct VisitView: View {
                 Button("Words I’ve left") { paper = .drawer }
               }
             }
+            if visit.scene != nil {
+              if !reduced {
+                Button(visit.motionPaused ? "Resume room motion" : "Pause room motion") {
+                  visit.send(.toggleMotion)
+                }
+              }
+              if let motion, !visit.motionPaused { Button("Recenter view") { motion.center() } }
+            }
             Button("About this chair") {
               showWords = false
               editing = true
@@ -247,12 +297,29 @@ struct VisitView: View {
           } label: {
             Label("Weather", systemImage: "cloud")
           }
-          Button("Follow local time") { visit.send(.lighting(nil)) }
+          Button {
+            visit.send(.lighting(nil))
+            #if DEBUG && targetEnvironment(simulator)
+              if CommandLine.arguments.contains("-sunStudy") { return }
+            #endif
+            localSun.update(active: true, ask: true)
+          } label: {
+            if visit.followsTime {
+              Label("Follow local time", systemImage: "checkmark")
+            } else {
+              Text("Follow local time")
+            }
+            if visit.followsTime, localSun.site != nil {
+              Text(illumination.phaseName)
+            } else {
+              Text(localSun.status)
+            }
+          }
           ForEach(Light.allCases, id: \.self) { choice in
             Button {
               visit.send(.lighting(choice))
             } label: {
-              if choice == light && visit.weather == nil {
+              if choice == visit.override && visit.weather == nil {
                 Label(choice.rawValue.capitalized, systemImage: "checkmark")
               } else {
                 Text(choice.rawValue.capitalized)
@@ -265,7 +332,8 @@ struct VisitView: View {
             Image(systemName: "chevron.down").font(.caption)
           }
           .frame(minHeight: 48)
-        }.disabled(walking).accessibilityLabel("Room light").accessibilityValue(light.rawValue)
+        }.disabled(walking).accessibilityLabel("Room light").accessibilityValue(
+          visit.followsTime && localSun.site != nil ? illumination.phaseName : light.rawValue)
         Spacer()
         Button("Leave") { visit.send(.leave) }.frame(minWidth: 48, minHeight: 48)
       }.padding(.horizontal, 18)
@@ -320,44 +388,46 @@ struct VisitView: View {
                   .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
                   .padding(.bottom, 66)
               } else if visit.place == .chair {
-                if visit.scene != nil && !companion.unavailable {
-                  Button {
-                    paper = .write
-                  } label: {
-                    Label("Leave some words", systemImage: "square.and.pencil")
-                      .padding(.horizontal, 18).frame(minHeight: 44)
-                      .background(light.wall.opacity(0.92), in: Capsule())
-                  }
-                }
-                HStack(spacing: 10) {
-                  Menu {
-                    TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
-                    Divider()
-                    weatherOptions
-                  } label: {
-                    Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)
-                      .overlay(Circle().stroke(light.ink))
-                  }.accessibilityLabel("Weather").accessibilityValue(
-                    visit.weather?.title ?? "Clear")
-                  if !reduced {
-                    Button {
-                      visit.send(.toggleMotion)
+                if !choosing {
+                  HStack(spacing: 10) {
+                    Menu {
+                      TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
+                      Divider()
+                      weatherOptions
                     } label: {
-                      Image(systemName: visit.motionPaused ? "play.fill" : "pause.fill")
-                        .font(.body).frame(width: 50, height: 50)
-                        .overlay(Circle().stroke(light.ink, lineWidth: 1))
-                    }.accessibilityLabel(
-                      visit.motionPaused ? "Resume room motion" : "Pause room motion")
+                      Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)
+                        .overlay(Circle().stroke(light.ink))
+                    }.accessibilityLabel("Weather").accessibilityValue(
+                      visit.weather?.title ?? "Clear")
+                    if !reduced {
+                      Button {
+                        visit.send(.toggleMotion)
+                      } label: {
+                        Image(systemName: visit.motionPaused ? "play.fill" : "pause.fill")
+                          .font(.body).frame(width: 50, height: 50)
+                          .overlay(Circle().stroke(light.ink, lineWidth: 1))
+                      }.accessibilityLabel(
+                        visit.motionPaused ? "Resume room motion" : "Pause room motion")
+                    }
+                    if let motion, !visit.motionPaused {
+                      Button {
+                        motion.center()
+                      } label: {
+                        Image(systemName: "scope").font(.body).frame(width: 50, height: 50)
+                          .overlay(Circle().stroke(light.ink, lineWidth: 1))
+                      }.accessibilityLabel("Recenter view")
+                    }
+                    if visit.scene == nil {
+                      pill("Back", .back, light)
+                    } else {
+                      Button {
+                        controls = .choices
+                      } label: {
+                        Image(systemName: "ellipsis").frame(width: 48, height: 48)
+                          .overlay(Circle().stroke(light.ink))
+                      }.accessibilityLabel("Show choices")
+                    }
                   }
-                  if let motion, !visit.motionPaused {
-                    Button {
-                      motion.center()
-                    } label: {
-                      Image(systemName: "scope").font(.body).frame(width: 50, height: 50)
-                        .overlay(Circle().stroke(light.ink, lineWidth: 1))
-                    }.accessibilityLabel("Recenter view")
-                  }
-                  pill("Back", .back, light)
                 }
               } else {
                 Button {
@@ -373,6 +443,7 @@ struct VisitView: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
+    .accessibilityHidden(quiet)
     .opacity(quiet || paper == .write ? 0 : 1)
     .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
     .statusBarHidden(quiet)
@@ -420,10 +491,9 @@ struct VisitView: View {
     }
     .alert("Couldn’t change the tray.", isPresented: $failed) { Button("Back", role: .cancel) {} }
     .background {
-      let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
-      let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
-        scene: visit.scene, fromSeat: visit.fromSeat, framed: companion.framed,
+        scene: visit.scene, returning: visit.returning, fromSeat: visit.fromSeat,
+        framed: companion.framed,
         weather: visit.weather, weatherAudio: weatherAudio,
         furniture: companion.art, closeArt: companion.closeArt,
         motion: motion,
@@ -431,8 +501,7 @@ struct VisitView: View {
         seated: visit.place == .chair,
         ambience: visit.ambience(
           active: phase == .active && !editing && paper == nil, reduced: reduced),
-        brightness: visit.brightness(for: light),
-        sun: min(1, max(0, (hour - 6) / 15)))
+        illumination: illumination)
     }
     .overlay {
       if visit.place == .chair {
@@ -447,21 +516,32 @@ struct VisitView: View {
       }
       if visit.place != .stone && !walking {
         PendantControl(
-          motion: motion, seated: visit.place == .chair, brightness: visit.brightness(for: light)
+          motion: motion, seated: visit.place == .chair, brightness: illumination.lamp
         ) {
           visit.send(.dim($0))
         }
         .ignoresSafeArea()
       }
     }
+    .accessibilityHidden(quiet)
+    .allowsHitTesting(!quiet)
+    .overlay(alignment: .bottom) {
+      if choosing {
+        QuietChoice(
+          writingAvailable: !companion.unavailable,
+          stay: { controls = .hidden }, write: { paper = .write }, go: walkBack
+        )
+      }
+    }
     .overlay {
       if quiet {
         Button {
-          resting = false
+          controls = .choices
         } label: {
           Color.clear.contentShape(Rectangle())
         }
-        .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel("Show controls")
+        .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel("Show choices")
+        .accessibilityIdentifier("restingScene")
       }
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
@@ -489,7 +569,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Choose Sit with me to sit beside the second chair. Tap anywhere to bring the controls back. Change scenes from the weather icon. Choose Weather in the Tenderwhile menu or tap the cloud while seated. Turn on Weather sound to listen while seated. Pause stills the view and sound. Clear returns to your room light."
+            "Choose Sit with me to sit beside the second chair. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes from the Tenderwhile menu. Choose Weather in the Tenderwhile menu or tap the cloud while seated. Turn on Weather sound to listen while seated. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in the Tenderwhile menu."

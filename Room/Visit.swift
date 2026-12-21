@@ -1,3 +1,5 @@
+import Foundation
+
 enum Light: String, CaseIterable {
   case morning, amber, dusk, midnight
 }
@@ -13,6 +15,7 @@ struct Visit: Equatable {
     case setDown, finishLanding, interruptLanding
     case enter, sit, hold, toggleStone, rollStone, help, back, leave, toggleMotion
     case approach(reduced: Bool)
+    case walkBack(reduced: Bool)
     case arrive
     case lighting(Light?)
     case weather(Weather?)
@@ -28,6 +31,7 @@ struct Visit: Equatable {
   private(set) var showingHelp = false
   private(set) var override: Light?
 
+  private(set) var returning = false
   private(set) var fromSeat = false
   private(set) var scene: Together?
   private var roomWeather: Weather?
@@ -35,6 +39,7 @@ struct Visit: Equatable {
   var weather: Weather? { scene?.sky ?? roomWeather }
   private mutating func endScene() {
     guard scene != nil else { return }
+    returning = false
     scene = nil
     fromSeat = false
     dimmer = roomDimmer
@@ -58,14 +63,7 @@ struct Visit: Equatable {
   }
 
   func light(at localHour: Int) -> Light {
-    if let weather { return weather.light }
-    if let override { return override }
-    switch localHour {
-    case 6..<12: return .morning
-    case 12..<17: return .amber
-    case 17..<21: return .dusk
-    default: return .midnight
-    }
+    Illumination.clock(Double(localHour), preset: weather?.light ?? override).light
   }
 
   mutating func send(_ action: Action) {
@@ -89,14 +87,24 @@ struct Visit: Equatable {
       }
     case .help:
       landing = nil
-      if place == .walking { place = .chair }
+      if place == .walking { send(.arrive) }
       showingHelp = true
     default:
       guard !showingHelp else { return }
       switch action {
       case .toggleMotion: if place == .chair { motionPaused.toggle() }
       case .approach(let reduced): if place == .room { place = reduced ? .chair : .walking }
-      case .arrive: if place == .walking { place = .chair }
+      case .walkBack(let reduced):
+        guard place == .chair, scene != nil else { return }
+        if reduced || motionPaused {
+          send(.back)
+        } else {
+          returning = true
+          place = .walking
+        }
+      case .arrive:
+        guard place == .walking else { return }
+        if returning { send(.back) } else { place = .chair }
       case .sit: place = .chair
       case .hold:
         guard place == .room || place == .chair else { return }
@@ -153,5 +161,25 @@ struct Visit: Equatable {
       default: break
       }
     }
+  }
+}
+
+extension Visit {
+  var followsTime: Bool { weather == nil && override == nil }
+
+  func illumination(at date: Date, site: SolarSite?, calendar: Calendar = .current) -> Illumination
+  {
+    var result: Illumination
+    if followsTime, let site {
+      let p = site.position(at: date)
+      result = .solar(p.altitude, direction: p.direction)
+    } else {
+      let time = calendar.dateComponents([.hour, .minute, .second], from: date)
+      let hour =
+        Double(time.hour ?? 0) + Double(time.minute ?? 0) / 60 + Double(time.second ?? 0) / 3600
+      result = .clock(hour, preset: weather?.light ?? override)
+    }
+    if let dimmer { result.lamp = dimmer }
+    return result
   }
 }

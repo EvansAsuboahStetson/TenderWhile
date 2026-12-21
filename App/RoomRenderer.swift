@@ -74,6 +74,7 @@ final class RoomRenderer {
       SIMD4<Float>(
         Float(path?.rise ?? 0), Float(path?.progress ?? 1),
         Float(path?.reveal ?? 1), path == nil ? 0 : 1),
+      view.twilight,
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -165,6 +166,7 @@ final class RoomSurface: MTKView {
     return texture
   }
   var renderer: RoomRenderer?
+  var twilight = SIMD4<Float>.zero
   var weights = SIMD4<Float>.zero
   private var stormStart = 0.0
   var sky = SIMD4<Float>.zero {
@@ -193,10 +195,11 @@ final class RoomSurface: MTKView {
     return SIMD4(sources.x, sources.y, Float(clock.elapsed), mode == .off ? 0 : 1)
   }
 
+  var returning = false
   var fromSeat = false
   var framed = false
   var arrival: Arrival? {
-    guard scene != nil, let start else { return nil }
+    guard !returning, scene != nil, let start else { return nil }
     return Arrival(seconds: CACurrentMediaTime() - start)
   }
   private var start: Double?
@@ -204,7 +207,10 @@ final class RoomSurface: MTKView {
   private var continuous = false
   var pose: Approach {
     Approach(
-      seconds: start.map { CACurrentMediaTime() - $0 } ?? (seated ? Approach.duration : 0))
+      seconds: start.map {
+        let elapsed = CACurrentMediaTime() - $0
+        return returning ? Approach.duration - elapsed : elapsed
+      } ?? (seated ? Approach.duration : 0))
   }
 
   func configure(_ next: Ambience, walkStart: Double?, atChair: Bool) {
@@ -233,6 +239,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let motion: SeatMotion?
   let renderer: RoomRenderer
   let scene: Together?
+  let returning: Bool
   let fromSeat: Bool
   let framed: Bool
   let closeArt: UIImage?
@@ -240,20 +247,21 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let walkStart: Double?
   let seated: Bool
   let ambience: Ambience
-  var morning, amber, dusk, midnight, lamp, sun: Double
+  var morning, amber, dusk, midnight, lamp, sun, gold, blue: Double
   var rain, thunder, mist, snow: Double
   let weatherAudio: WeatherAudio
 
   init(
-    scene: Together?, fromSeat: Bool, framed: Bool, closeArt: UIImage?, weather: Weather?,
+    scene: Together?, returning: Bool, fromSeat: Bool, framed: Bool, closeArt: UIImage?,
+    weather: Weather?,
     weatherAudio: WeatherAudio,
     furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?,
     seated: Bool,
-    ambience: Ambience, light: Light,
-    brightness: Double, sun: Double
+    ambience: Ambience, illumination: Illumination
   ) {
     self.scene = scene
+    self.returning = returning
     self.fromSeat = fromSeat
     self.framed = framed
     self.closeArt = closeArt
@@ -268,28 +276,34 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     self.ambience = ambience
     self.walkStart = walkStart
     self.seated = seated
-    morning = light == .morning ? 1 : 0
-    amber = light == .amber ? 1 : 0
-    dusk = light == .dusk ? 1 : 0
-    midnight = light == .midnight ? 1 : 0
-    lamp = brightness
-    self.sun = sun
+    morning = illumination.weights.x
+    amber = illumination.weights.y
+    dusk = illumination.weights.z
+    midnight = illumination.weights.w
+    lamp = illumination.lamp
+    sun = illumination.sun
+    gold = illumination.gold
+    blue = illumination.blue
   }
 
   typealias Four = AnimatablePair<Pair, Pair>
-  var animatableData: AnimatablePair<Four, AnimatablePair<Pair, Four>> {
+  var animatableData: AnimatablePair<Four, AnimatablePair<Four, Four>> {
     get {
       .init(
         .init(.init(morning, amber), .init(dusk, midnight)),
-        .init(.init(lamp, sun), .init(.init(rain, thunder), .init(mist, snow))))
+        .init(
+          .init(.init(lamp, sun), .init(gold, blue)), .init(.init(rain, thunder), .init(mist, snow))
+        ))
     }
     set {
       morning = newValue.first.first.first
       amber = newValue.first.first.second
       dusk = newValue.first.second.first
       midnight = newValue.first.second.second
-      lamp = newValue.second.first.first
-      sun = newValue.second.first.second
+      lamp = newValue.second.first.first.first
+      sun = newValue.second.first.first.second
+      gold = newValue.second.first.second.first
+      blue = newValue.second.first.second.second
       rain = newValue.second.second.first.first
       thunder = newValue.second.second.first.second
       mist = newValue.second.second.second.first
@@ -311,12 +325,14 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     view.weatherAudio = weatherAudio
     view.sky = SIMD4(Float(rain), Float(thunder), Float(mist), Float(snow))
     view.furniture = furniture
+    view.returning = returning
     view.fromSeat = fromSeat
     view.framed = framed
     view.stage(scene, image: closeArt)
     if walkStart != nil { view.previous = nil }
     view.motion = motion
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
+    view.twilight = SIMD4(Float(gold), Float(blue), 0, 0)
     view.sources = SIMD2(Float(lamp), Float(sun))
     view.configure(ambience, walkStart: walkStart, atChair: seated)
   }

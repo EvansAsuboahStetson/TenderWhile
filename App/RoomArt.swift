@@ -117,6 +117,7 @@ extension Light {
 
 struct Atmosphere: View {
   let scene: Together?
+  let returning: Bool
   let fromSeat: Bool
   let framed: Bool
   let weather: Weather?
@@ -129,8 +130,8 @@ struct Atmosphere: View {
   let walkStart: Double?
   let seated: Bool
   let ambience: Ambience
-  let brightness: Double
-  let sun: Double
+  let illumination: Illumination
+  private var brightness: Double { illumination.lamp }
   @State private var renderer: RoomRenderer?
   @Environment(\.accessibilityReduceMotion) private var reduced
   var body: some View {
@@ -138,15 +139,17 @@ struct Atmosphere: View {
       light.wall
       if let renderer {
         LitRoom(
-          scene: scene, fromSeat: fromSeat, framed: framed, closeArt: closeArt, weather: weather,
+          scene: scene, returning: returning, fromSeat: fromSeat, framed: framed,
+          closeArt: closeArt, weather: weather,
           weatherAudio: weatherAudio,
           furniture: furniture, motion: motion,
           renderer: renderer, walkStart: walkStart,
           seated: seated,
           ambience: ambience,
-          light: light, brightness: brightness, sun: sun
+          illumination: illumination
         )
-        .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
+        .animation(reduced ? nil : .easeInOut(duration: 4), value: illumination.sun)
+        .animation(reduced ? nil : .easeInOut(duration: 4), value: illumination.weights)
       } else {
         if seated, let picture = Light.outlook[light] {
           Image(uiImage: picture).resizable().overlay {
