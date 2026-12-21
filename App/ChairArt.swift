@@ -2,7 +2,12 @@ import UIKit
 
 /// Transparent layer in the same coordinates as one 2:3 outlook tile.
 @MainActor enum ChairArt {
-  static func make(_ chair: Chair, empty: Bool = false, scene: Together? = nil) -> UIImage {
+  static func paperCenter(_ together: Bool) -> CGPoint {
+    together ? CGPoint(x: 964, y: 1715) : CGPoint(x: 1235, y: 1582)
+  }
+  static func make(_ chair: Chair, empty: Bool = false, scene: Together? = nil, paper: Bool = false)
+    -> UIImage
+  {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
     format.preferredRange = .standard
@@ -136,6 +141,30 @@ import UIKit
         c.setAlpha(0.13)
         gradient(c, glass, [0xfff9de, 0xfff9de, 0x322010, 0x805533])
         c.restoreGState()
+        c.restoreGState()
+      }
+      if paper {
+        let center = paperCenter(scene != nil)
+        c.saveGState()
+        c.translateBy(x: center.x, y: center.y)
+        c.rotate(by: -0.064)
+        let scale: CGFloat = scene == nil ? 0.56 : 1
+        c.scaleBy(x: scale, y: scale)
+        c.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.4, d: 1, tx: 0, ty: 0))
+        let page = CGRect(x: -117, y: -30, width: 234, height: 60)
+        c.setShadow(offset: CGSize(width: 4, height: 8), blur: 13, color: UIColor.black.cgColor)
+        UIColor.brown.setFill()
+        c.fill(page.offsetBy(dx: 1, dy: 4))
+        c.setShadow(offset: .zero, blur: 0, color: nil)
+        gradient(c, page, [0xc59a64, 0xffedc7, 0xe3bd84])
+        c.beginPath()
+        c.move(to: page.origin)
+        c.addLine(to: CGPoint(x: 1, y: 14))
+        c.addLine(to: CGPoint(x: page.maxX, y: page.minY))
+        c.closePath()
+        c.setShadow(offset: CGSize(width: 0, height: 3), blur: 4, color: UIColor.brown.cgColor)
+        UIColor(red: 1, green: 0.92, blue: 0.76, alpha: 1).setFill()
+        c.fillPath()
         c.restoreGState()
       }
       if scene == .storm {

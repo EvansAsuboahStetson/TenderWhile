@@ -24,12 +24,17 @@ struct VisitView: View {
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @State private var resting = false
   private var canRest: Bool {
-    visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing
+    visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing && paper == nil
       && !reduced && !voiceOver && !visit.motionPaused && phase == .active
   }
   private var quiet: Bool { resting && canRest }
   @State private var visit = Visit()
   @State private var companion = Companion(store: ChairFile.live)
+  private enum Paper: String, Identifiable {
+    case write, read, drawer
+    var id: String { rawValue }
+  }
+  @State private var paper: Paper?
   @State private var editing = false
   private enum AfterNote { case glide, depart }
   @State private var afterNote: AfterNote?
@@ -168,7 +173,9 @@ struct VisitView: View {
       do { try await Task.sleep(for: .seconds(4)) } catch { return }
       resting = true
     }
-    .onChange(of: visit.soundscape(active: phase == .active && !editing), initial: true) {
+    .onChange(
+      of: visit.soundscape(active: phase == .active && !editing && paper == nil), initial: true
+    ) {
       _, choice in
       weatherAudio.play(choice)
     }
@@ -224,6 +231,12 @@ struct VisitView: View {
           }
           if visit.place == .chair {
             TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
+            if !companion.unavailable {
+              Button("Leave some words") { paper = .write }
+              if !companion.chair.words.isEmpty {
+                Button("Words I’ve left") { paper = .drawer }
+              }
+            }
             Button("About this chair") {
               showWords = false
               editing = true
@@ -280,7 +293,10 @@ struct VisitView: View {
               Spacer(minLength: 0)
             } else {
               Color.clear.frame(
-                height: max(0, bounds.size.height * (visit.place == .room ? 0.55 : 0.62) - 40)
+                height: max(
+                  0,
+                  bounds.size.height
+                    * (visit.place == .room ? 0.55 : (visit.scene == nil ? 0.62 : 0.48)) - 40)
               ).allowsHitTesting(
                 false)
               if visit.place == .room {
@@ -304,6 +320,15 @@ struct VisitView: View {
                   .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
                   .padding(.bottom, 66)
               } else if visit.place == .chair {
+                if visit.scene != nil && !companion.unavailable {
+                  Button {
+                    paper = .write
+                  } label: {
+                    Label("Leave some words", systemImage: "square.and.pencil")
+                      .padding(.horizontal, 18).frame(minHeight: 44)
+                      .background(light.wall.opacity(0.92), in: Capsule())
+                  }
+                }
                 HStack(spacing: 10) {
                   Menu {
                     TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
@@ -348,7 +373,7 @@ struct VisitView: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
-    .opacity(quiet ? 0 : 1)
+    .opacity(quiet || paper == .write ? 0 : 1)
     .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
     .statusBarHidden(quiet)
     .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
@@ -404,13 +429,18 @@ struct VisitView: View {
         motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
-        ambience: visit.ambience(active: phase == .active && !editing, reduced: reduced),
+        ambience: visit.ambience(
+          active: phase == .active && !editing && paper == nil, reduced: reduced),
         brightness: visit.brightness(for: light),
         sun: min(1, max(0, (hour - 6) / 15)))
     }
     .overlay {
       if visit.place == .chair {
-        ChairTarget(motion: motion, together: visit.scene != nil, tray: { visit.send(.hold) }) {
+        ChairTarget(
+          motion: motion, together: visit.scene != nil,
+          paper: companion.chair.paperID == nil ? nil : { paper = .read },
+          tray: { visit.send(.hold) }
+        ) {
           showWords = companion.chair != Chair() && !companion.unavailable
           editing = true
         }.ignoresSafeArea()
@@ -436,6 +466,15 @@ struct VisitView: View {
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
+    .fullScreenCover(item: $paper) { action in
+      if action == .write {
+        WordPage(model: companion, start: "") { paper = nil }
+      } else {
+        WordsArchive(model: companion, opened: action == .read ? companion.chair.paperID : nil) {
+          paper = nil
+        }
+      }
+    }
     .sheet(isPresented: $editing) {
       if showWords {
         ChairMenu(model: companion, selected: visit.scene, choose: together) { showWords = false }

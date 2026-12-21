@@ -96,7 +96,8 @@ struct ChairFile {
         if CommandLine.arguments.contains("-chairQA") {
           return ChairFile(
             directory: URL.applicationSupportDirectory.appendingPathComponent(
-              "ChairQA", isDirectory: true))
+              CommandLine.arguments.contains("-paperQA") ? "PaperQA" : "ChairQA", isDirectory: true)
+          )
         }
       #endif
       return ChairFile(

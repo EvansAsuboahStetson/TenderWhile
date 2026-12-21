@@ -23,7 +23,9 @@ import SwiftUI
       }
     #endif
     framed = details.photo != nil
-    closeArt = choice.map { ChairArt.make(details, empty: tray.empty, scene: $0) }
+    closeArt = choice.map {
+      ChairArt.make(details, empty: tray.empty, scene: $0, paper: chair.paperID != nil)
+    }
   }
   private let makeID: () -> UUID
   private let now: () -> Date
@@ -35,9 +37,14 @@ import SwiftUI
     self.makeID = makeID
     self.now = now
   }
-  func leave(_ text: String) throws {
+  func leave(_ text: String, onTable: Bool) throws {
     var next = chair
-    try next.leave(text, id: makeID(), at: now())
+    try next.leave(text, id: makeID(), at: now(), onTable: onTable)
+    try save(next)
+  }
+  func putAway() throws {
+    var next = chair
+    next.putAway()
     try save(next)
   }
   func remove(_ id: UUID) throws {
@@ -77,8 +84,11 @@ import SwiftUI
   }
   private func update(_ value: RoomRecord) {
     unavailable = false
-    if value.chair.details != chair.details || value.tray.empty != tray.empty {
-      art = ChairArt.make(value.chair.details, empty: value.tray.empty)
+    if value.chair.details != chair.details || value.tray.empty != tray.empty
+      || (value.chair.paperID == nil) != (chair.paperID == nil)
+    {
+      art = ChairArt.make(
+        value.chair.details, empty: value.tray.empty, paper: value.chair.paperID != nil)
       room = value
       stage(scene)
       return
@@ -247,6 +257,7 @@ struct ChairEditor: View {
 struct ChairTarget: View {
   let motion: SeatMotion?
   let together: Bool
+  let paper: (() -> Void)?
   let tray: () -> Void
   let edit: () -> Void
   var body: some View {
@@ -264,6 +275,20 @@ struct ChairTarget: View {
               * (0.5 + (((together ? 0.69 : 0.63) - 0.395) / 1.12 + gaze.pitch) * cos(table)
                 / cos(direction))
           )
+      }
+      if let paper {
+        let point = ChairArt.paperCenter(together)
+        let bearing = atan((point.x / 1600 - 0.5) / (0.84 * 0.94))
+        let ray = bearing - gaze.yaw
+        if abs(ray) < 0.5 {
+          Button(action: paper) { Color.clear.contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel("Open folded paper")
+            .frame(width: 54, height: 44)
+            .position(
+              x: proxy.size.width * (0.5 + 0.94 * tan(ray)),
+              y: proxy.size.height
+                * (0.5 + ((point.y / 2400 - 0.395) / 1.12 + gaze.pitch) * cos(bearing) / cos(ray)))
+        }
       }
       let angle = atan(((together ? 0.30 : 0.337) - 0.5) / (0.84 * 0.94))
       let ray = angle - gaze.yaw
