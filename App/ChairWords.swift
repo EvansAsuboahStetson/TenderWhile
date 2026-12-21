@@ -13,7 +13,7 @@ struct ChairMenu: View {
     let text: String
     var id: String { text }
   }
-  private let lines = ["I miss you", "Something happened today", "I wish I could tell you"]
+  static let lines = ["I miss you", "Something happened today", "I wish I could tell you"]
   var body: some View {
     NavigationStack {
       ScrollView {
@@ -21,7 +21,7 @@ struct ChairMenu: View {
           TogetherMenu(chair: model.chair, selected: selected, choose: choose)
           Text("What would you like to leave here?").font(.title2.weight(.light))
           VStack(spacing: 0) {
-            ForEach(lines, id: \.self) { line in
+            ForEach(Self.lines, id: \.self) { line in
               row(line) { opening = Opening(text: line + " ") }
               Divider()
             }
@@ -64,67 +64,6 @@ struct ChairMenu: View {
   }
 }
 
-private struct WordPage: View {
-  let model: Companion
-  let start: String
-  let finish: () -> Void
-  @Environment(\.dismiss) private var dismiss
-  @Environment(\.scenePhase) private var phase
-  @State private var text: String
-  @State private var discard = false
-  @State private var failed = false
-  @FocusState private var focused: Bool
-  init(model: Companion, start: String, finish: @escaping () -> Void) {
-    self.model = model
-    self.start = start
-    self.finish = finish
-    _text = State(initialValue: start)
-  }
-  var body: some View {
-    NavigationStack {
-      VStack(alignment: .leading, spacing: 12) {
-        Text("These words stay on this device. Nothing is sent.").font(.subheadline).fixedSize(
-          horizontal: false, vertical: true)
-        TextEditor(text: $text).font(.system(.title3, design: .serif)).lineSpacing(6)
-          .scrollContentBackground(.hidden).autocorrectionDisabled().textInputAutocapitalization(
-            .sentences
-          )
-          .accessibilityLabel("Unsent words").focused($focused).privacySensitive()
-          .scrollDismissesKeyboard(.interactively)
-      }.padding(.horizontal, 22).padding(.vertical, 14)
-        .background(Color.orange.opacity(0.055))
-        .navigationTitle(model.chair.name.isEmpty ? "Unsent words" : model.chair.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { if text == start || blank { dismiss() } else { discard = true } }
-          }
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Leave here") {
-              do {
-                try model.leave(text)
-                finish()
-              } catch { failed = true }
-            }.disabled(blank)
-          }
-        }
-        .confirmationDialog(
-          "Discard these unsaved words?", isPresented: $discard, titleVisibility: .visible
-        ) {
-          Button("Discard", role: .destructive) { dismiss() }
-          Button("Keep writing", role: .cancel) {}
-        }
-        .alert("Your words couldn’t be saved.", isPresented: $failed) {
-          Button("Keep writing", role: .cancel) {}
-        }
-    }
-    .interactiveDismissDisabled(text != start && !blank)
-    .onAppear { focused = true }
-    .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
-  }
-  private var blank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-}
-
 struct WordsArchive: View {
   var stone = false
   private var entries: [UnsentWords] { stone ? model.tray.entries : model.chair.words }
@@ -132,7 +71,16 @@ struct WordsArchive: View {
   let finish: () -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
+  private let direct: Bool
   @State private var selected: UUID?
+  init(stone: Bool = false, model: Companion, opened: UUID? = nil, finish: @escaping () -> Void) {
+    direct = opened != nil
+    self.stone = stone
+    self.model = model
+    self.finish = finish
+    _selected = State(initialValue: opened)
+  }
+  @State private var putAwayFailed = false
   @State private var deleting = false
   @State private var failed = false
   var body: some View {
@@ -168,9 +116,25 @@ struct WordsArchive: View {
             } else {
               Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
+                .foregroundStyle(
+                  stone ? Color.primary : Color(red: 0.19, green: 0.115, blue: 0.064)
+                )
+                .frame(minHeight: stone ? 0 : 350, alignment: .topLeading)
+                .background { if !stone { Stationery() } }.padding(stone ? 0 : 18)
+            }
+            if !stone && model.chair.paperID == id {
+              Button {
+                do {
+                  try model.putAway()
+                  dismiss()
+                } catch { putAwayFailed = true }
+              } label: {
+                Label("Put away", systemImage: "tray.and.arrow.down").frame(minHeight: 44)
+              }.accessibilityHint("Keep this letter in Words I’ve left and clear the table.")
             }
           }
           .background(Color.orange.opacity(0.055))
+          .navigationBarTitleDisplayMode(.inline)
           .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
           .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -190,7 +154,7 @@ struct WordsArchive: View {
               do {
                 if stone { try model.changeTray { $0.remove(id) } } else { try model.remove(id) }
                 selected = nil
-                if !stone && model.chair == Chair() {
+                if direct || (!stone && model.chair == Chair()) {
                   finish()
                 } else if entries.isEmpty {
                   dismiss()
@@ -198,6 +162,9 @@ struct WordsArchive: View {
               } catch { failed = true }
             }
             Button("Cancel", role: .cancel) {}
+          }
+          .alert("The paper couldn’t be put away.", isPresented: $putAwayFailed) {
+            Button("Back", role: .cancel) {}
           }
           .alert("Your words couldn’t be deleted.", isPresented: $failed) {
             Button("Back", role: .cancel) {}

@@ -1,0 +1,35 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Sit with me"
+- tapOn: "Leave some words"
+- inputText: "Example letter"
+- waitForAnimationToEnd
+- takeScreenshot: writing
+- tapOn: "Leave here"
+- assertVisible: "Open folded paper"
+- takeScreenshot: folded
+- assertNotVisible: "Example letter"
+- tapOn: "Open folded paper"
+- assertVisible: "Example letter"
+- waitForAnimationToEnd
+- takeScreenshot: opened
+- tapOn: "Delete these words"
+- tapOn: "Delete"
+- assertVisible: "Second chair"
+- assertNotVisible: "Open folded paper"
+- tapOn: "Leave some words"
+- inputText: "Private example"
+- waitForAnimationToEnd
+- tapOn: "More options"
+- tapOn: "Keep privately"
+- assertVisible: "Second chair"
+- assertNotVisible: "Open folded paper"
+- tapOn: "Room light.*"
+- tapOn: "Words I’ve left"
+- assertNotVisible: "Private example"
+- tapOn:
+    id: "savedEntry"
+- assertVisible: "Private example"
+- tapOn: "Delete these words"
+- tapOn: "Delete"
+- assertVisible: "Second chair"
