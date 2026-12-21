@@ -74,6 +74,7 @@ final class RoomRenderer {
       SIMD4<Float>(
         Float(path?.rise ?? 0), Float(path?.progress ?? 1),
         Float(path?.reveal ?? 1), path == nil ? 0 : 1),
+      view.twilight,
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -165,6 +166,7 @@ final class RoomSurface: MTKView {
     return texture
   }
   var renderer: RoomRenderer?
+  var twilight = SIMD4<Float>.zero
   var weights = SIMD4<Float>.zero
   private var stormStart = 0.0
   var sky = SIMD4<Float>.zero {
@@ -245,7 +247,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let walkStart: Double?
   let seated: Bool
   let ambience: Ambience
-  var morning, amber, dusk, midnight, lamp, sun: Double
+  var morning, amber, dusk, midnight, lamp, sun, gold, blue: Double
   var rain, thunder, mist, snow: Double
   let weatherAudio: WeatherAudio
 
@@ -256,8 +258,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?,
     seated: Bool,
-    ambience: Ambience, light: Light,
-    brightness: Double, sun: Double
+    ambience: Ambience, illumination: Illumination
   ) {
     self.scene = scene
     self.returning = returning
@@ -275,28 +276,34 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     self.ambience = ambience
     self.walkStart = walkStart
     self.seated = seated
-    morning = light == .morning ? 1 : 0
-    amber = light == .amber ? 1 : 0
-    dusk = light == .dusk ? 1 : 0
-    midnight = light == .midnight ? 1 : 0
-    lamp = brightness
-    self.sun = sun
+    morning = illumination.weights.x
+    amber = illumination.weights.y
+    dusk = illumination.weights.z
+    midnight = illumination.weights.w
+    lamp = illumination.lamp
+    sun = illumination.sun
+    gold = illumination.gold
+    blue = illumination.blue
   }
 
   typealias Four = AnimatablePair<Pair, Pair>
-  var animatableData: AnimatablePair<Four, AnimatablePair<Pair, Four>> {
+  var animatableData: AnimatablePair<Four, AnimatablePair<Four, Four>> {
     get {
       .init(
         .init(.init(morning, amber), .init(dusk, midnight)),
-        .init(.init(lamp, sun), .init(.init(rain, thunder), .init(mist, snow))))
+        .init(
+          .init(.init(lamp, sun), .init(gold, blue)), .init(.init(rain, thunder), .init(mist, snow))
+        ))
     }
     set {
       morning = newValue.first.first.first
       amber = newValue.first.first.second
       dusk = newValue.first.second.first
       midnight = newValue.first.second.second
-      lamp = newValue.second.first.first
-      sun = newValue.second.first.second
+      lamp = newValue.second.first.first.first
+      sun = newValue.second.first.first.second
+      gold = newValue.second.first.second.first
+      blue = newValue.second.first.second.second
       rain = newValue.second.second.first.first
       thunder = newValue.second.second.first.second
       mist = newValue.second.second.second.first
@@ -325,6 +332,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     if walkStart != nil { view.previous = nil }
     view.motion = motion
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
+    view.twilight = SIMD4(Float(gold), Float(blue), 0, 0)
     view.sources = SIMD2(Float(lamp), Float(sun))
     view.configure(ambience, walkStart: walkStart, atChair: seated)
   }

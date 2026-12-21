@@ -130,8 +130,8 @@ struct Atmosphere: View {
   let walkStart: Double?
   let seated: Bool
   let ambience: Ambience
-  let brightness: Double
-  let sun: Double
+  let illumination: Illumination
+  private var brightness: Double { illumination.lamp }
   @State private var renderer: RoomRenderer?
   @Environment(\.accessibilityReduceMotion) private var reduced
   var body: some View {
@@ -146,9 +146,10 @@ struct Atmosphere: View {
           renderer: renderer, walkStart: walkStart,
           seated: seated,
           ambience: ambience,
-          light: light, brightness: brightness, sun: sun
+          illumination: illumination
         )
-        .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
+        .animation(reduced ? nil : .easeInOut(duration: 4), value: illumination.sun)
+        .animation(reduced ? nil : .easeInOut(duration: 4), value: illumination.weights)
       } else {
         if seated, let picture = Light.outlook[light] {
           Image(uiImage: picture).resizable().overlay {

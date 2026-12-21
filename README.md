@@ -2,11 +2,24 @@
 
 You’re free to miss them here.
 
-An offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
+An offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
 
 Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open the Tenderwhile menu in the close-up to toggle Slide sound (on by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+
+## Follow local time
+
+Tap Tenderwhile → Follow local time to request optional approximate location. After permission, the app requests a single foreground fix when entering automatic lighting. It rounds the coordinates to tenths of a degree, uses them in memory only and clears them when leaving automatic lighting or the foreground. There is no background tracking or web lookup. Without a usable location the clock blends across the old 06:00, 12:00, 17:00 and 21:00 boundaries. Re-select Follow local time to retry. The checkmark identifies the active mode.
+
+Room/Solar.swift estimates solar elevation from the date and approximate position using [NOAA solar equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). This is an estimate for an unobstructed horizon. Actual visible sunlight varies with terrain and conditions. The sky crosses between amber and dusk at −0.833° and fades toward night below −4°. The renderer samples the solar mix every 15 seconds, eases the light across frames, cools shadows and adjusts the pendant. A manual dimmer setting still wins. Explicit lighting, weather and Sit with me scenes keep their own palettes. The non-Metal fallback uses the dominant tile.
+
+For a deterministic simulator check, set the simulator UUID in id and run these commands after installing the Debug build. The study uses minutes after midnight UTC in New York on 21 December 2026, with [published rise and set times](https://www.timeanddate.com/sun/usa/new-york?month=12&year=2026) for comparison. Use 1265 for golden hour or 1316 for blue hour and append `-sunSeat` for the view across the lake.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA -sunStudy 1316
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/sun Checks/sun.yaml
+```
 
 ## Within reach
 

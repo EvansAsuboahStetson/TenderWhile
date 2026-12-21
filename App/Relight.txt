@@ -93,6 +93,7 @@ float4 entrance(float2 screen, texture2d<float> atlas, texture2d<float> companio
                          constant float4 *params) {
     float4 w = params[0], frame = params[1];
     float lamp = params[2].x, sun = params[2].y;
+    float gold=params[8].x, blue=params[8].y;
     float2 p = (screen*frame.xy - float2(frame.x*0.5, frame.w))/frame.z + float2(0.5,0);
     p=roomPoint(p,params[3]);
     float2 uv = 0.004 + saturate(p)*0.992;
@@ -143,12 +144,18 @@ float4 entrance(float2 screen, texture2d<float> atlas, texture2d<float> companio
     receiver *= 1.0 - max(leftLeg*(1-smoothstep(.875,.89,p.y)),rightLeg*(1-smoothstep(.89,.905,p.y)));
     float2 ground = p;
     float lampShadow = shadows(ground,float2(.288,.74),.095)*receiver;
-    float sunShadow = shadows(ground,float2(-.65,.46+.51*sun),.045)*receiver;
+    float sunShadow = shadows(ground,float2(-.65-.65*gold,.46+.51*sun),.045-.019*gold)*receiver;
     // A soft window mullion projected across the back wall.
     float stripe = p.y - p.x*(.43-.17*sun) - (.055+.25*sun);
     float window = exp(-stripe*stripe*720.0)*(1.0-smoothstep(.34,.42,p.y));
     float daylight = dot(w,float4(1,.32,.22,0));
     base *= 1.0-daylight*(.16*window*(1-shade)+.46*sunShadow);
+    // The last light grazes the floor. Sky fill cools before the lamp spill is added.
+    float rake=exp(-pow(abs(p.y-.13*p.x-.79+.06*sun)*13.,2.));
+    base+=gold*float3(.16,.064,.012)*rake*receiver*(1.-sunShadow);
+    base*=1.-gold*.17*sunShadow;
+    base=mix(base,base*float3(.56,.89,1.38)+float3(.003,.012,.039),blue*(1.-shade));
+    wall=mix(wall,float3(.14,.18,.28),.82*blue);
     // Sum independent irradiance estimates. Smooth out the change of plane
     // where the floor meets the plaster and keep the table face continuous.
     float2 floorDelta = (ground-float2(.288,.74))*float2(1.0,1.55);
@@ -492,6 +499,15 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         float glass=1-smoothstep(.07,.101,length(d));
         seat*=1+min(delta,0.)*(.27+.72*glow);
         seat+=max(delta,0.)*float3(1,.52,.17)*(.035+.34*glow+.58*glass);
+        // Light on the water fades into cool skylight, with the pendant kept warm.
+        float gold=params[8].x, blue=params[8].y;
+        float opening=pane(uv)*(1.-furniture.a);
+        float horizon=exp(-pow(abs(uv.y-.45)*12.,2.));
+        float glint=exp(-pow(abs(uv.x-.52)*22.,2.))*smoothstep(.46,.52,uv.y);
+        seat+=gold*opening*float3(.125,.057,.011)*(horizon+.64*glint);
+        float sheltered=(1.-glass)*(1.-.86*glow);
+        seat=mix(seat,seat*float3(.59,.90,1.33)+float3(.003,.011,.039)*(1.+opening),
+                 blue*sheltered);
         if(amount>.001) {
             // Furniture in front of the opening still receives interior spill.
             float room=1.-pane(uv)*(1.-furniture.a);
@@ -512,6 +528,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
     }
     float veil=.55*(1-smoothstep(.02,.22,in.uv.y))+.92*smoothstep(.78,.965,in.uv.y);
     if(params[6].x>.5) veil*=.53+.47*smoothstep(.88,.998,in.uv.y);
+    wall=mix(wall,float3(.14,.18,.28),.82*params[8].y);
     wall=mix(wall,float3(.096,.106,.135),params[5].x*.91);
     float3 color=mix(sqrt(saturate(rgb)),wall,veil);
     if(path.z<1. && params[6].w<.5)

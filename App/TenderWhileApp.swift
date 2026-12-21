@@ -40,6 +40,14 @@ struct VisitView: View {
     if audible { footsteps.start(returning: true) }
   }
   @State private var visit = Visit()
+  @State private var localSun = LocalSun()
+  @State private var clockStart = Date()
+  private var useSite: Bool {
+    #if DEBUG && targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-sunStudy") { return false }
+    #endif
+    return phase == .active && visit.place != .outside && visit.followsTime
+  }
   @State private var companion = Companion(store: ChairFile.live)
   private enum Paper: String, Identifiable {
     case write, read, drawer
@@ -103,16 +111,34 @@ struct VisitView: View {
     footsteps.stop()
     visit.send(.arrive)
   }
+  private func lighting(_ date: Date) -> Illumination {
+    #if DEBUG && targetEnvironment(simulator)
+      let args = CommandLine.arguments
+      if args.contains("-chairQA"), let i = args.firstIndex(of: "-sunStudy"),
+        let value = args.dropFirst(i + 1).first, let minute = Double(value),
+        (0...1440).contains(minute)
+      {
+        let day = Date(timeIntervalSince1970: 1_797_811_200)
+        return visit.illumination(
+          at: day.addingTimeInterval(minute * 60),
+          site: SolarSite(latitude: 40.71, longitude: -74.01))
+      }
+    #endif
+    return visit.illumination(at: date, site: localSun.site)
+  }
+
   var body: some View {
-    TimelineView(.everyMinute) { tick in
-      let light = visit.light(at: Calendar.current.component(.hour, from: tick.date))
+    TimelineView(.periodic(from: clockStart, by: useSite && localSun.site != nil ? 15 : 60)) {
+      tick in
+      let illumination = lighting(tick.date)
+      let light = illumination.light
       Group {
         if visit.place == .outside {
           Button("Enter Tenderwhile") { visit.send(.enter) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(.white).background(.black)
         } else {
-          room(light, time: tick.date)
+          room(light, illumination: illumination)
         }
       }
       .preferredColorScheme(
@@ -122,6 +148,10 @@ struct VisitView: View {
       try? ChairFile.live.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-sunSeat")
+        {
+          visit.send(.sit)
+        }
         if CommandLine.arguments.contains("-chairQA"),
           CommandLine.arguments.contains("-weatherFilm")
         {
@@ -169,6 +199,9 @@ struct VisitView: View {
           visit.send(.hold)
         }
       #endif
+    }
+    .onChange(of: useSite, initial: true) { _, active in
+      localSun.update(active: active)
     }
     .onChange(of: visit.scene) { _, scene in
       controls = .visible
@@ -220,7 +253,7 @@ struct VisitView: View {
     }
   }
 
-  private func room(_ light: Light, time: Date) -> some View {
+  private func room(_ light: Light, illumination: Illumination) -> some View {
     VStack(spacing: 0) {
       HStack {
         Button {
@@ -264,12 +297,29 @@ struct VisitView: View {
           } label: {
             Label("Weather", systemImage: "cloud")
           }
-          Button("Follow local time") { visit.send(.lighting(nil)) }
+          Button {
+            visit.send(.lighting(nil))
+            #if DEBUG && targetEnvironment(simulator)
+              if CommandLine.arguments.contains("-sunStudy") { return }
+            #endif
+            localSun.update(active: true, ask: true)
+          } label: {
+            if visit.followsTime {
+              Label("Follow local time", systemImage: "checkmark")
+            } else {
+              Text("Follow local time")
+            }
+            if visit.followsTime, localSun.site != nil {
+              Text(illumination.phaseName)
+            } else {
+              Text(localSun.status)
+            }
+          }
           ForEach(Light.allCases, id: \.self) { choice in
             Button {
               visit.send(.lighting(choice))
             } label: {
-              if choice == light && visit.weather == nil {
+              if choice == visit.override && visit.weather == nil {
                 Label(choice.rawValue.capitalized, systemImage: "checkmark")
               } else {
                 Text(choice.rawValue.capitalized)
@@ -282,7 +332,8 @@ struct VisitView: View {
             Image(systemName: "chevron.down").font(.caption)
           }
           .frame(minHeight: 48)
-        }.disabled(walking).accessibilityLabel("Room light").accessibilityValue(light.rawValue)
+        }.disabled(walking).accessibilityLabel("Room light").accessibilityValue(
+          visit.followsTime && localSun.site != nil ? illumination.phaseName : light.rawValue)
         Spacer()
         Button("Leave") { visit.send(.leave) }.frame(minWidth: 48, minHeight: 48)
       }.padding(.horizontal, 18)
@@ -440,8 +491,6 @@ struct VisitView: View {
     }
     .alert("Couldn’t change the tray.", isPresented: $failed) { Button("Back", role: .cancel) {} }
     .background {
-      let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
-      let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
         scene: visit.scene, returning: visit.returning, fromSeat: visit.fromSeat,
         framed: companion.framed,
@@ -452,8 +501,7 @@ struct VisitView: View {
         seated: visit.place == .chair,
         ambience: visit.ambience(
           active: phase == .active && !editing && paper == nil, reduced: reduced),
-        brightness: visit.brightness(for: light),
-        sun: min(1, max(0, (hour - 6) / 15)))
+        illumination: illumination)
     }
     .overlay {
       if visit.place == .chair {
@@ -468,7 +516,7 @@ struct VisitView: View {
       }
       if visit.place != .stone && !walking {
         PendantControl(
-          motion: motion, seated: visit.place == .chair, brightness: visit.brightness(for: light)
+          motion: motion, seated: visit.place == .chair, brightness: illumination.lamp
         ) {
           visit.send(.dim($0))
         }
