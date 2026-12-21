@@ -22,6 +22,8 @@ struct VisitView: View {
   }
   @Environment(\.scenePhase) private var phase
   @State private var visit = Visit()
+  @State private var companion = Companion(store: ChairFile.live)
+  @State private var editing = false
   @State private var footsteps = Footsteps()
   @State private var audible = true
   @State private var tracker = SeatMotion()
@@ -56,6 +58,7 @@ struct VisitView: View {
       }
       .preferredColorScheme(light.dark || visit.place == .outside ? .dark : .light)
     }
+    .task { companion.load() }
     .task(id: walking) {
       guard walking else {
         footsteps.stop()
@@ -91,6 +94,7 @@ struct VisitView: View {
             Toggle("Footsteps", isOn: $audible)
             if tracker.available { Toggle("Look around", isOn: $followPhone) }
           }
+          if visit.place == .chair { Button("About this chair") { editing = true } }
           Button("Follow local time") { visit.send(.lighting(nil)) }
           ForEach(Light.allCases, id: \.self) { choice in
             Button {
@@ -187,14 +191,18 @@ struct VisitView: View {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
+        furniture: companion.art,
         motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
-        ambience: visit.ambience(active: phase == .active, reduced: reduced),
+        ambience: visit.ambience(active: phase == .active && !editing, reduced: reduced),
         brightness: visit.brightness(for: light),
         sun: min(1, max(0, (hour - 6) / 15)))
     }
     .overlay {
+      if visit.place == .chair {
+        ChairTarget(motion: motion) { editing = true }.ignoresSafeArea()
+      }
       if visit.place != .stone && !walking {
         PendantControl(
           motion: motion, seated: visit.place == .chair, brightness: visit.brightness(for: light)
@@ -206,6 +214,7 @@ struct VisitView: View {
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
+    .sheet(isPresented: $editing) { ChairEditor(model: companion) }
     .sheet(
       isPresented: Binding(
         get: { visit.showingHelp }, set: { if !$0 && visit.showingHelp { visit.send(.back) } })
@@ -215,6 +224,7 @@ struct VisitView: View {
           Text(
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in the Tenderwhile menu."
           )
+          Text("Tap the second chair to add or remove a name or photograph.")
           Text("Touch and hold the stone, or choose Just sit. You can leave at any time.")
           Text(
             "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."

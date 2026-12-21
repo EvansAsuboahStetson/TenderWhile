@@ -79,6 +79,7 @@ extension Light {
 }
 
 struct Atmosphere: View {
+  let furniture: UIImage
   let motion: SeatMotion?
   let light: Light
   let stone: Bool
@@ -94,14 +95,17 @@ struct Atmosphere: View {
       light.wall
       if let renderer {
         LitRoom(
-          motion: motion, renderer: renderer, walkStart: walkStart, seated: seated,
+          furniture: furniture, motion: motion, renderer: renderer, walkStart: walkStart,
+          seated: seated,
           ambience: ambience,
           light: light, brightness: brightness, sun: sun
         )
         .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
       } else {
         if seated, let picture = Light.outlook[light] {
-          Image(uiImage: picture).resizable().brightness((brightness - light.pendant) * 0.19)
+          Image(uiImage: picture).resizable().overlay {
+            Image(uiImage: furniture).resizable().brightness(light.dark ? -0.28 : 0)
+          }.brightness((brightness - light.pendant) * 0.19)
             .overlay(
               LinearGradient(
                 colors: [.clear, light.wall.opacity(0.88)], startPoint: UnitPoint(x: 0.5, y: 0.79),

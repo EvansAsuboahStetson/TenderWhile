@@ -1,0 +1,21 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn: "Second chair"
+- assertVisible: "Who is this chair for.*"
+- takeScreenshot: firstTap
+- tapOn: "Leave it unnamed"
+- tapOn: "Second chair"
+- tapOn: "Give it a name"
+- tapOn: "Name"
+- inputText: "Mum"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Second chair"
+- takeScreenshot: named
+- tapOn: "Second chair"
+- assertVisible: "Mum"
+- tapOn: "Remove name"
+- tapOn: "Save"
+- tapOn: "Remove saved details"
+- assertVisible: "Second chair"

@@ -47,7 +47,17 @@ struct ChairFile {
 
 #if !SWIFT_PACKAGE
   extension ChairFile: ChairStore {
-    static let live = ChairFile(
-      directory: URL.applicationSupportDirectory.appendingPathComponent("Chair", isDirectory: true))
+    static var live: ChairFile {
+      #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA") {
+          return ChairFile(
+            directory: URL.applicationSupportDirectory.appendingPathComponent(
+              "ChairQA", isDirectory: true))
+        }
+      #endif
+      return ChairFile(
+        directory: URL.applicationSupportDirectory.appendingPathComponent(
+          "Chair", isDirectory: true))
+    }
   }
 #endif

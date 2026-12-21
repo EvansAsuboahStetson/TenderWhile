@@ -246,6 +246,7 @@ float3 windowView(texture2d<float> outlook, float2 uv, float4 w, float t) {
 
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
                          texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
+                         texture2d<float> companion [[texture(4)]],
                          constant float4 *params [[buffer(0)]]) {
     float yaw=params[4].x+params[4].y;
     float pitch=params[4].z;
@@ -282,6 +283,11 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         uv.y+=(params[3].y-.153)*(.52+1.07*smoothstep(.49,.95,uv.y));
         float t=params[2].z;
         float3 seat=windowView(outlook,uv,w,t);
+        constexpr sampler chairSampler(coord::normalized,address::clamp_to_zero,filter::linear);
+        float4 furniture=companion.sample(chairSampler,uv);
+        float3 tint=w.x*float3(1)+w.y*float3(1,.69,.39)+w.z*float3(.75,.55,.56)+w.w*float3(.36,.37,.49);
+        float3 material=saturate(furniture.rgb/max(.001,furniture.a))*tint;
+        seat=mix(seat,material*material,furniture.a);
         float2 d=(uv-float2(.839,.23))*float2(1,1.5);
         float glow=exp(-dot(d,d)*14);
         float glass=1-smoothstep(.07,.101,length(d));

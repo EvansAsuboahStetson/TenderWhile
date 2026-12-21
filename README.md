@@ -2,7 +2,7 @@
 
 You’re free to miss them here.
 
-A first offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Nothing is saved.
+A first offline iPhone prototype. Tap Tenderwhile at the top to choose a room light or follow local time. Morning begins at 06:00, Amber at noon, Dusk at 17:00 and Midnight at 21:00. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
 
@@ -15,6 +15,12 @@ Tap Just sit to walk toward the chair in four steps, turn right and settle into 
 Once seated, turn your phone left or right or tilt up and down. Your initial angle faces the lake. Tap the target to recenter. Turn off Look around in the Tenderwhile menu to keep the window moving with a fixed camera. Pause freezes the view and the outdoor scene. Reduce Motion opens a steady view. The camera has limited travel, with an alcove on the left and an olive tree on the right. Motion samples stay in memory and are discarded when tracking stops.
 
 The path is a fixed perspective projection of the room photographs with separate floor and upright depths. The camera turns 180 degrees past an alcove and lowers to seated eye level. The two side views and lake view use generated artwork in four lighting presets. Their joins and depth are approximate. The static fallback has no camera animation. Regenerate the bundled sound with `python3 Tools/footsteps.py` using Python 3. The onset times are shared with Room/Approach.swift.
+
+## The second chair
+
+While seated, tap the empty chair across the rug or choose About this chair from the Tenderwhile menu. Leave it unnamed or save a name (up to 40 characters), a photograph, or both. The small brass plate fits the armrest, so long names are easier to read in the editor. The frame fits the entire photograph. Remove either item and save, or confirm Remove saved details to clear both. Cancel discards the draft.
+
+The system photo picker supplies only the selected image. A cloud-only original may need downloading by Photos. The app re-encodes a thumbnail up to 640 pixels and saves it with the name in a single protected Application Support file excluded from backup. Removing the thumbnail leaves the original intact. There is no sync or recovery after deleting the app.
 
 ## Run
 
@@ -50,8 +56,17 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/look.yaml
 
 ## Evidence and design
 
-Debug build and launch, 18 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
+Debug build and launch, 20 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
 
 The Just sit, seated lighting and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.
 
 The Debug simulator sweep and Look around controls passed on the iPhone 18 Pro simulator. An unsigned Release build compiled for iOS. Physical sensor response, drift and thermal behavior are unverified.
+
+On an iPhone simulator only, run the chair flow against an empty test folder in the Debug build. The launch flags select a separate record and skip the approach. Use only synthetic data and simulator stock images for QA.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -previewReduceMotion -chairQA
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/chair.yaml
+```
+
+Companion verification included a simulator stock flower photo selected through Photos, a sample name, relaunch, morning and dusk rendering, and independent removal. The unsigned Release build compiled. Physical-device privacy and performance checks remain open.

@@ -1,0 +1,181 @@
+import ImageIO
+import PhotosUI
+import SwiftUI
+
+@Observable @MainActor final class Companion {
+  private let store: any ChairStore
+  private(set) var chair = Chair()
+  private(set) var unavailable = false
+  private(set) var art = ChairArt.make(Chair())
+  init(store: any ChairStore) { self.store = store }
+  func load() {
+    do {
+      let value = try store.read() ?? Chair()
+      if let bytes = value.photo, UIImage(data: bytes) == nil {
+        unavailable = true
+        return
+      }
+      update(value)
+    } catch { unavailable = true }
+  }
+  func save(_ value: Chair) throws {
+    if value == Chair() { try store.erase() } else { try store.save(value) }
+    update(value)
+  }
+  private func update(_ value: Chair) {
+    unavailable = false
+    if value != chair {
+      chair = value
+      art = ChairArt.make(value)
+    }
+  }
+}
+
+enum ChairPhoto {
+  nonisolated static func thumbnail(_ bytes: Data) async throws -> Data {
+    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+      let image = CGImageSourceCreateThumbnailAtIndex(
+        source, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceThumbnailMaxPixelSize: 640,
+        ] as CFDictionary), let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.88)
+    else { throw CocoaError(.fileReadCorruptFile) }
+    return jpeg
+  }
+}
+
+struct ChairEditor: View {
+  let model: Companion
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var phase
+  @State private var draft: Chair
+  @State private var naming = false
+  @State private var pick: PhotosPickerItem?
+  @State private var failed = false
+  @State private var removing = false
+  @FocusState private var focus: Bool
+
+  init(model: Companion) {
+    self.model = model
+    _draft = State(initialValue: model.chair)
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        if model.unavailable {
+          Text("Your saved chair couldn’t be opened. Try again before making changes.")
+          Button("Try again") {
+            model.load()
+            draft = model.chair
+          }
+        } else {
+          Section {
+            if naming || !model.chair.name.isEmpty {
+              TextField("Name", text: $draft.name).focused($focus).autocorrectionDisabled()
+                .submitLabel(.done)
+                .onChange(of: draft.name) { _, value in draft.name = String(value.prefix(40)) }
+              if !draft.name.isEmpty {
+                Button("Remove name", role: .destructive) { draft.name = "" }
+              }
+            } else {
+              Button("Give it a name") {
+                naming = true
+                focus = true
+              }
+            }
+            if let data = draft.photo, let image = UIImage(data: data) {
+              Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 142)
+                .accessibilityLabel("Selected photograph")
+            }
+            let photoLabel = draft.photo == nil ? "Add a photograph" : "Change photograph"
+            PhotosPicker(selection: $pick, matching: .images) { Text(photoLabel) }
+            if pick != nil { ProgressView("Preparing photograph") }
+            if draft.photo != nil {
+              Button("Remove photograph", role: .destructive) { draft.photo = nil }
+            }
+            if model.chair == Chair() && draft == Chair() {
+              Button("Leave it unnamed") { dismiss() }
+            }
+          } footer: {
+            Text(
+              "The name and a small copy of the photograph stay on this device. Removing the copy leaves the original in Photos."
+            ).foregroundStyle(.primary)
+          }
+        }
+        if model.chair != Chair() || model.unavailable {
+          Button("Remove saved details", role: .destructive) { removing = true }
+        }
+        if failed {
+          Text("That didn’t work. Your saved details haven’t changed.").foregroundStyle(.secondary)
+        }
+      }.scrollContentBackground(.hidden)
+        .background(.ultraThinMaterial)
+        .navigationTitle(
+          model.chair == Chair() && !model.unavailable
+            ? "Who is this chair for?" : "About this chair"
+        )
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Save") {
+              if draft.normalized == Chair() { removing = true } else { save(draft.normalized) }
+            }
+            .disabled(model.unavailable || pick != nil || draft.normalized == model.chair)
+          }
+        }
+        .confirmationDialog(
+          "Remove the name and photograph from this device?", isPresented: $removing,
+          titleVisibility: .visible
+        ) {
+          Button("Remove saved details", role: .destructive) { save(Chair()) }
+          Button("Cancel", role: .cancel) {}
+        }
+    }
+    .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
+    .tint(.primary)
+    .presentationDetents([.medium, .large])
+    .task(id: pick) {
+      guard let item = pick else { return }
+      failed = false
+      do {
+        guard let data = try await item.loadTransferable(type: Data.self) else {
+          throw CocoaError(.fileReadCorruptFile)
+        }
+        let photo = try await ChairPhoto.thumbnail(data)
+        try Task.checkCancellation()
+        draft.photo = photo
+      } catch { if !Task.isCancelled { failed = true } }
+      if !Task.isCancelled { pick = nil }
+    }
+  }
+  private func save(_ value: Chair) {
+    do {
+      try model.save(value)
+      dismiss()
+    } catch { failed = true }
+  }
+}
+
+struct ChairTarget: View {
+  let motion: SeatMotion?
+  let edit: () -> Void
+  var body: some View {
+    GeometryReader { proxy in
+      let gaze = motion?.gaze ?? Gaze()
+      let angle = atan((0.337 - 0.5) / (0.84 * 0.94))
+      let ray = angle - gaze.yaw
+      if abs(ray) < 0.63 {
+        let x = 0.5 + 0.94 * tan(ray)
+        let y = 0.5 + ((0.61 - 0.395) / 1.12 + gaze.pitch) * cos(angle) / cos(ray)
+        Button(action: edit) { Color.clear.contentShape(Rectangle()) }
+          .buttonStyle(.plain).accessibilityLabel("Second chair")
+          .frame(width: proxy.size.width * 0.48, height: proxy.size.height * 0.23)
+          .position(x: proxy.size.width * x, y: proxy.size.height * y)
+      }
+    }
+  }
+}

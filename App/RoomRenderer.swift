@@ -46,7 +46,8 @@ final class RoomRenderer {
   }
 
   func draw(_ view: RoomSurface) {
-    guard let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+    guard let companion = view.companion, let pass = view.currentRenderPassDescriptor,
+      let drawable = view.currentDrawable,
       let command = queue.makeCommandBuffer(),
       let encoder = command.makeRenderCommandEncoder(descriptor: pass)
     else { return }
@@ -67,6 +68,7 @@ final class RoomRenderer {
     encoder.setFragmentTexture(side, index: 1)
     encoder.setFragmentTexture(outlook, index: 2)
     encoder.setFragmentTexture(olive, index: 3)
+    encoder.setFragmentTexture(companion, index: 4)
     values.withUnsafeBytes { buffer in
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
@@ -85,6 +87,35 @@ final class RoomRenderer {
 
 final class RoomSurface: MTKView {
   var motion: SeatMotion?
+  var companion: MTLTexture?
+  var furniture: UIImage? {
+    didSet {
+      guard oldValue !== furniture, let cg = furniture?.cgImage, let device else { return }
+      // A selected photo can change the renderer's color space. Normalize the
+      // composited layer to premultiplied RGBA before submitting it to Metal.
+      let width = cg.width
+      let height = cg.height
+      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+      descriptor.usage = .shaderRead
+      descriptor.storageMode = .shared
+      guard
+        let context = CGContext(
+          data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let bytes = context.data,
+        let texture = device.makeTexture(descriptor: descriptor)
+      else {
+        companion = nil
+        return
+      }
+      context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+      texture.replace(
+        region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes,
+        bytesPerRow: width * 4)
+      companion = texture
+    }
+  }
   var renderer: RoomRenderer?
   var weights = SIMD4<Float>.zero
   var sources = SIMD2<Float>.zero
@@ -129,17 +160,20 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   typealias Pair = AnimatablePair<Double, Double>
   let motion: SeatMotion?
   let renderer: RoomRenderer
+  let furniture: UIImage
   let walkStart: Double?
   let seated: Bool
   let ambience: Ambience
   var morning, amber, dusk, midnight, lamp, sun: Double
 
   init(
-    motion: SeatMotion?, renderer: RoomRenderer, walkStart: Double?, seated: Bool,
+    furniture: UIImage, motion: SeatMotion?, renderer: RoomRenderer, walkStart: Double?,
+    seated: Bool,
     ambience: Ambience, light: Light,
     brightness: Double, sun: Double
   ) {
     self.motion = motion
+    self.furniture = furniture
     self.renderer = renderer
     self.ambience = ambience
     self.walkStart = walkStart
@@ -175,6 +209,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   }
 
   @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
+    view.furniture = furniture
     view.motion = motion
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
     view.sources = SIMD2(Float(lamp), Float(sun))
