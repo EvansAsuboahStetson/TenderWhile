@@ -26,38 +26,79 @@ extension Light {
     return images
   }()
 
+  // Continue the plaster, cord and floor to the safe-area edges without
+  // stretching the furniture. A thin strip preserves the light across the wall.
   @ViewBuilder var scene: some View {
-    if let picture = Self.artwork[self] {
-      Image(uiImage: picture).resizable().aspectRatio(contentMode: .fit)
-        .mask(
+    if let picture = Self.artwork[self], let cg = picture.cgImage {
+      GeometryReader { proxy in
+        let size = proxy.size
+        let side = min(size.width * 1.11, size.height * 0.64)
+        let top = size.height * 0.694 - side
+        VStack(spacing: 0) {
+          ZStack(alignment: .leading) {
+            strip(cg, y: 0)
+              .overlay(alignment: .leading) {
+                // Fill behind the wire with adjacent plaster before diffusing the strip.
+                strip(cg, y: 0).offset(x: side * 0.03).mask(alignment: .leading) {
+                  Rectangle().frame(width: side * 0.024).offset(x: side * 0.276)
+                }
+              }
+              .blur(radius: 6, opaque: true)
+            // The pendant cord runs through the same column of every tile.
+            strip(cg, y: 0).mask(alignment: .leading) {
+              Rectangle().frame(width: side * 0.012).offset(x: side * 0.282)
+            }
+          }.frame(height: top).clipped()
+          Image(uiImage: picture).resizable().frame(height: side)
+          strip(cg, y: cg.height - 6).blur(radius: 9, opaque: true).frame(
+            height: size.height - top - side)
+        }
+        .frame(width: max(side, size.width))
+        .frame(width: size.width)
+        .clipped()
+        .overlay {
           LinearGradient(
             stops: [
-              .init(color: .clear, location: 0), .init(color: .black, location: 0.12),
-              .init(color: .black, location: 0.91), .init(color: .clear, location: 1),
+              .init(color: wall.opacity(0.65), location: 0),
+              .init(color: .clear, location: 0.27),
+              .init(color: .clear, location: 0.61),
+              .init(color: wall.opacity(0.82), location: 0.74),
+              .init(color: wall.opacity(0.96), location: 1),
             ], startPoint: .top, endPoint: .bottom)
-        )
-        .accessibilityHidden(true)
+        }
+      }.accessibilityHidden(true)
     }
+  }
+  private func strip(_ image: CGImage, y: Int) -> some View {
+    let section = image.cropping(to: CGRect(x: 0, y: y, width: image.width, height: 6)) ?? image
+    return Image(uiImage: UIImage(cgImage: section)).resizable()
   }
 }
 
-struct Stone: View {
+struct Atmosphere: View {
+  let light: Light
+  let stone: Bool
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @GestureState private var touching = false
-  @State private var latched = false
-  private var held: Bool { touching || latched }
   var body: some View {
-    Image(uiImage: UIImage(named: "Stone") ?? UIImage()).resizable().scaledToFit()
-      .shadow(color: .orange.opacity(held ? 0.65 : 0.15), radius: held ? 36 : 14)
-      .brightness(held ? 0.08 : -0.06)
-      .scaleEffect(held && !reduced ? 0.96 : 1)
-      .animation(reduced ? nil : .easeOut(duration: 0.32), value: held)
-      .sensoryFeedback(.impact(weight: .light), trigger: held)
-      .contentShape(Rectangle())
-      .gesture(DragGesture(minimumDistance: 0).updating($touching) { _, state, _ in state = true })
-      .accessibilityElement()
-      .accessibilityLabel(latched ? "Release the stone" : "Hold the stone")
-      .accessibilityAddTraits(.isButton)
-      .accessibilityAction { latched.toggle() }
+    ZStack {
+      light.wall
+      ZStack {
+        ForEach(Light.allCases, id: \.self) { tone in
+          if tone == light {
+            tone.scene.compositingGroup().blendMode(.plusLighter).transition(.opacity)
+          }
+        }
+      }.compositingGroup()
+      ZStack {
+        light.wall
+        RadialGradient(
+          colors: [.orange.opacity(0.48), light.wall, .black.opacity(0.09)],
+          center: .center, startRadius: 0, endRadius: 480
+        )
+      }.opacity(stone ? 1 : 0)
+    }
+    .animation(reduced ? nil : .easeInOut(duration: 1.35), value: light)
+    .animation(reduced ? nil : .easeInOut(duration: 0.48), value: stone)
+    .ignoresSafeArea().allowsHitTesting(false)
   }
 }

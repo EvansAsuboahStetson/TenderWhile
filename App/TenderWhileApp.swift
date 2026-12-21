@@ -67,12 +67,15 @@ struct VisitView: View {
           VStack(spacing: 20) {
             Spacer(minLength: 0)
             if visit.place == .stone {
-              Text("Hold the stone").font(.largeTitle.weight(.light))
+              Text("Hold the stone").font(.largeTitle.weight(.light)).frame(
+                maxWidth: .infinity, alignment: .leading
+              ).padding(.horizontal, 30)
               Spacer(minLength: 0)
-              Stone().frame(width: bounds.size.width, height: bounds.size.width * 2 / 3)
+              Stone().frame(width: bounds.size.width, height: bounds.size.width / 1.2)
               Spacer(minLength: 0)
             } else {
-              light.scene.id(light)
+              Color.clear.frame(height: max(0, bounds.size.height * 0.62 - 40)).allowsHitTesting(
+                false)
               if visit.place == .room {
                 Text("You’re free to\nmiss them here.")
                   .font(.largeTitle.weight(.light))
@@ -86,14 +89,25 @@ struct VisitView: View {
                 VStack { choices(light) }
               }
             } else {
-              pill(visit.place == .chair ? "Back" : "Set it down", .back, light)
+              if visit.place == .chair {
+                pill("Back", .back, light)
+              } else {
+                Button {
+                  visit.send(.back)
+                } label: {
+                  Label("Set it down", systemImage: "hand.tap").font(.title3)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .overlay(Capsule().stroke(light.ink, lineWidth: 1))
+                }.padding(.horizontal, 40)
+              }
             }
           }.padding(.bottom, 24).frame(minHeight: bounds.size.height)
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
     .foregroundStyle(light.ink).tint(light.ink)
-    .background(light.wall.ignoresSafeArea())
+    .background { Atmosphere(light: light, stone: visit.place == .stone) }
+    .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
     .sheet(
       isPresented: Binding(
@@ -125,7 +139,7 @@ struct VisitView: View {
     Button {
       visit.send(action)
     } label: {
-      Text(label).padding(.horizontal, 28).padding(.vertical, 15)
+      Text(label).font(.body).padding(.horizontal, 32).padding(.vertical, 15)
         .foregroundStyle(filled ? light.wall : light.ink)
         .background(filled ? light.ink : .clear, in: Capsule())
         .overlay(Capsule().stroke(light.ink, lineWidth: 1))

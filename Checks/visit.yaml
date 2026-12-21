@@ -13,6 +13,11 @@ appId: com.evansasuboah.tenderwhile.dev
 - longPressOn:
     point: "50%,50%"
 - takeScreenshot: stone
+- swipe:
+    start: "36%,51%"
+    end: "68%,44%"
+    duration: 1300
+- waitForAnimationToEnd
 - tapOn: "Set it down"
 - tapOn: "Room light.*"
 - tapOn: "Dusk"

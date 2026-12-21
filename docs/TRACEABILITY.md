@@ -6,4 +6,5 @@
 | TW-02 | Sit or hold and set down | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-03 | Help preserves place, Leave clears visit | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-04 | Four local lights and a temporary override | Tests/VisitTests.swift, Checks/visit.yaml |
-| TW-05 | Reduce Motion and accessible stone activation | App/RoomArt.swift, device review pending |
+| TW-05 | Reduce Motion and accessible stone activation | App/Stone.swift, device review pending |
+| TW-06 | Drag rolls the stone, release resets it, reduced motion retains warmth | Tests/StonePoseTests.swift, Checks/visit.yaml, simulator recording |
