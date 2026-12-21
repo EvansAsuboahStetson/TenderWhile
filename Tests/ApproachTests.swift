@@ -39,3 +39,15 @@ import Testing
   visit.send(.back)
   #expect(visit.place == .chair)
 }
+
+@Test func turnPrecedesSitting() {
+  #expect(Approach(seconds: 2.6).yaw == 0)
+  var last = 0.0
+  for frame in 0...420 {
+    let pose = Approach(seconds: Double(frame) / 60)
+    #expect(pose.yaw >= last)
+    if pose.down > 0.03 { #expect(pose.yaw == .pi) }
+    last = pose.yaw
+  }
+  #expect(last == .pi)
+}
