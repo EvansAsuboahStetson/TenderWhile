@@ -193,10 +193,11 @@ final class RoomSurface: MTKView {
     return SIMD4(sources.x, sources.y, Float(clock.elapsed), mode == .off ? 0 : 1)
   }
 
+  var returning = false
   var fromSeat = false
   var framed = false
   var arrival: Arrival? {
-    guard scene != nil, let start else { return nil }
+    guard !returning, scene != nil, let start else { return nil }
     return Arrival(seconds: CACurrentMediaTime() - start)
   }
   private var start: Double?
@@ -204,7 +205,10 @@ final class RoomSurface: MTKView {
   private var continuous = false
   var pose: Approach {
     Approach(
-      seconds: start.map { CACurrentMediaTime() - $0 } ?? (seated ? Approach.duration : 0))
+      seconds: start.map {
+        let elapsed = CACurrentMediaTime() - $0
+        return returning ? Approach.duration - elapsed : elapsed
+      } ?? (seated ? Approach.duration : 0))
   }
 
   func configure(_ next: Ambience, walkStart: Double?, atChair: Bool) {
@@ -233,6 +237,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let motion: SeatMotion?
   let renderer: RoomRenderer
   let scene: Together?
+  let returning: Bool
   let fromSeat: Bool
   let framed: Bool
   let closeArt: UIImage?
@@ -245,7 +250,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let weatherAudio: WeatherAudio
 
   init(
-    scene: Together?, fromSeat: Bool, framed: Bool, closeArt: UIImage?, weather: Weather?,
+    scene: Together?, returning: Bool, fromSeat: Bool, framed: Bool, closeArt: UIImage?,
+    weather: Weather?,
     weatherAudio: WeatherAudio,
     furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?,
@@ -254,6 +260,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     brightness: Double, sun: Double
   ) {
     self.scene = scene
+    self.returning = returning
     self.fromSeat = fromSeat
     self.framed = framed
     self.closeArt = closeArt
@@ -311,6 +318,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     view.weatherAudio = weatherAudio
     view.sky = SIMD4(Float(rain), Float(thunder), Float(mist), Float(snow))
     view.furniture = furniture
+    view.returning = returning
     view.fromSeat = fromSeat
     view.framed = framed
     view.stage(scene, image: closeArt)

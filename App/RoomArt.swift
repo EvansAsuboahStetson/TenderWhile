@@ -117,6 +117,7 @@ extension Light {
 
 struct Atmosphere: View {
   let scene: Together?
+  let returning: Bool
   let fromSeat: Bool
   let framed: Bool
   let weather: Weather?
@@ -138,7 +139,8 @@ struct Atmosphere: View {
       light.wall
       if let renderer {
         LitRoom(
-          scene: scene, fromSeat: fromSeat, framed: framed, closeArt: closeArt, weather: weather,
+          scene: scene, returning: returning, fromSeat: fromSeat, framed: framed,
+          closeArt: closeArt, weather: weather,
           weatherAudio: weatherAudio,
           furniture: furniture, motion: motion,
           renderer: renderer, walkStart: walkStart,

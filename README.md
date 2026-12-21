@@ -171,7 +171,18 @@ xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhi
 
 Choose Sit with me from the room, the seated Tenderwhile menu or a saved chair. A saved name changes the invitation to “Sit with Mum” or the equivalent. Beside You opens directly in evening rain. A brief dissolve introduces the lake view, then the camera glances toward the chair, rises, takes three steps and settles beside it. Skip, paused motion and Reduce Motion go straight to the seat. Switching scenes while seated skips the walk.
 
-A saved photograph stays on the table in all four scenes. One More Morning adds two steaming cups, The Quiet Between Us brings snow and Until the Storm Passes draws a blanket into the foreground. Tap once to reveal the controls after they fade. VoiceOver and Reduce Motion keep them visible. Switch scenes from Weather → the chair invitation. Back restores the previous room weather and lamp. Selecting a regular weather or lighting preset exits the arrangement.
+A saved photograph stays on the table in all four scenes. One More Morning adds two steaming cups, The Quiet Between Us brings snow and Until the Storm Passes draws a blanket into the foreground.
+
+Once the scene controls fade, tap anywhere to see three choices. The ellipsis opens them sooner. Stay a little longer hides the controls until another tap. Leave some words opens the same writing sheet. I’m ready to go retraces the room walk and restores the previous weather and lamp. Skip completes the walk immediately. VoiceOver, paused motion and Reduce Motion show the choices without an automatic fade. Paused motion and Reduce Motion return directly.
+
+The seated Tenderwhile menu keeps Leave some words and, when entries exist, Words I’ve left. Choose the chair invitation there to switch scenes. Selecting a regular weather or lighting preset exits the arrangement.
+
+Run the quiet-choice flow on a Debug simulator with an unnamed or unset test chair, motion enabled and VoiceOver off.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/quiet Checks/quiet.yaml
+```
 
 Beside.png is a generated transparent furniture sheet made for this project from the approved studies. ChairArt composites its cutouts with local chair and tray details. Metal adds light, steam and small depth offsets from the phone’s orientation. The room uses layers with limited perspective. Weather sound is off by default. AVAudioEnvironmentNode places the two channels of each local loop at opposite edges of the window and follows the same orientation as the camera. Headphones are recommended. Check spatial direction, motion comfort and performance on a physical iPhone.
 
