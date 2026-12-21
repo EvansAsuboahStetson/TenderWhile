@@ -5,7 +5,7 @@ enum Light: String, CaseIterable {
 struct Visit: Equatable {
   enum Place { case room, walking, chair, stone, outside }
   enum Action {
-    case enter, sit, hold, help, back, leave, toggleMotion
+    case enter, sit, hold, toggleStone, rollStone, help, back, leave, toggleMotion
     case approach(reduced: Bool)
     case arrive
     case lighting(Light?)
@@ -13,6 +13,7 @@ struct Visit: Equatable {
   }
 
   private(set) var place = Place.room
+  private(set) var holdingStone = false
   private(set) var showingHelp = false
   private(set) var override: Light?
 
@@ -49,7 +50,12 @@ struct Visit: Equatable {
       self = Visit()
       place = .outside
     case .back:
-      if showingHelp { showingHelp = false } else { place = .room }
+      if showingHelp {
+        showingHelp = false
+      } else {
+        holdingStone = false
+        place = .room
+      }
     case .help:
       if place == .walking { place = .chair }
       showingHelp = true
@@ -61,6 +67,8 @@ struct Visit: Equatable {
       case .arrive: if place == .walking { place = .chair }
       case .sit: place = .chair
       case .hold: place = .stone
+      case .toggleStone: if place == .stone { holdingStone.toggle() }
+      case .rollStone: if place == .stone { holdingStone = true }
       case .lighting(let value):
         override = value
         dimmer = nil

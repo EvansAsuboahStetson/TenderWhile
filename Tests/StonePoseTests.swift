@@ -17,3 +17,34 @@ import Testing
   #expect(quiet.lift == 0 && quiet.tiltX == 0 && quiet.tiltY == 0)
   #expect(quiet.warmth > rest.warmth)
 }
+
+@Test func tapAndVoiceOverToggleTheSameHold() {
+  var visit = Visit()
+  visit.send(.hold)
+  #expect(!visit.holdingStone)
+  visit.send(.toggleStone)
+  visit.send(.help)
+  visit.send(.toggleStone)
+  visit.send(.back)
+  #expect(visit.holdingStone)
+  visit.send(.toggleStone)
+  #expect(!visit.holdingStone)
+  #expect(visit.place == .stone)
+}
+
+@Test func rollingDoesNotSetDownAndExitsClearTheHold() {
+  for exit in [Visit.Action.back, .leave] {
+    var visit = Visit()
+    visit.send(.hold)
+    visit.send(.rollStone)
+    visit.send(.rollStone)
+    #expect(visit.holdingStone)
+    visit.send(exit)
+    visit.send(.rollStone)
+    visit.send(.toggleStone)
+    #expect(!visit.holdingStone)
+    if visit.place == .outside { visit.send(.enter) }
+    visit.send(.hold)
+    #expect(!visit.holdingStone)
+  }
+}
