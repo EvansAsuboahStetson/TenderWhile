@@ -14,3 +14,4 @@
 | TW-10 | Turn to face the room before sitting and keep the pendant adjustable | Tests/ApproachTests.swift, Checks/turn.yaml |
 | TW-11 | Seated phone orientation, recentering and animated lake and sky | Tests/GazeTests.swift, Checks/look.yaml, Checks/watch.yaml, Checks/still.yaml |
 | TW-12 | Optional companion chair, nameplate, framed photo, local storage and removal | Tests/ChairTests.swift, Checks/chair.yaml, simulator inspection |
+| TW-13 | Personalized chair menu, explicit local writing, dated archive, migration and deletion | Tests/WordsTests.swift, Checks/words.yaml, Checks/read.yaml |

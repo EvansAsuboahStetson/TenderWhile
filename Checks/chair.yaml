@@ -15,6 +15,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - takeScreenshot: named
 - tapOn: "Second chair"
 - assertVisible: "Mum"
+- tapOn: "About this chair"
 - tapOn: "Remove name"
 - tapOn: "Save"
 - tapOn: "Remove saved details"

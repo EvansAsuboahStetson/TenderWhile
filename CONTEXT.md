@@ -12,3 +12,5 @@ A **visit** lasts from entering to leaving. **Outside** is a neutral screen afte
 The approach is a short, interruptible visit state. Approach.swift computes the four steps, half turn and seated camera pose from elapsed seconds. Footsteps.swift owns the audio player and the sound ends with this state. SittingClock.swift advances only during active seated ambience. The renderer projects the room, computes dappled shadows and draws small particles in the light. Pause freezes their positions. A debug-only switch simulates the visit's reduced-motion policy for UI checks.
 
 SeatMotion.swift owns Core Motion and polls on render frames. Gaze.swift filters relative angles and locates the pendant. Relight.txt uses the same angles to project the side walls and lake and animates the outdoor view on the seated clock.
+
+ChairWords.swift presents the personalized menu, draft and archive. Companion supplies time and IDs and updates observable state only after storage succeeds. Chair details and entries share one atomic record. Writing changes leave the rendered texture untouched.

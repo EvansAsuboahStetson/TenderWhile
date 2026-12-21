@@ -7,7 +7,26 @@ import SwiftUI
   private(set) var chair = Chair()
   private(set) var unavailable = false
   private(set) var art = ChairArt.make(Chair())
-  init(store: any ChairStore) { self.store = store }
+  private let makeID: () -> UUID
+  private let now: () -> Date
+  init(
+    store: any ChairStore, makeID: @escaping () -> UUID = UUID.init,
+    now: @escaping () -> Date = Date.init
+  ) {
+    self.store = store
+    self.makeID = makeID
+    self.now = now
+  }
+  func leave(_ text: String) throws {
+    var next = chair
+    try next.leave(text, id: makeID(), at: now())
+    try save(next)
+  }
+  func remove(_ id: UUID) throws {
+    var next = chair
+    next.remove(id)
+    try save(next)
+  }
   func load() {
     do {
       let value = try store.read() ?? Chair()
@@ -25,8 +44,8 @@ import SwiftUI
   private func update(_ value: Chair) {
     unavailable = false
     if value != chair {
+      if value.details != chair.details { art = ChairArt.make(value.details) }
       chair = value
-      art = ChairArt.make(value)
     }
   }
 }
@@ -55,11 +74,12 @@ struct ChairEditor: View {
   @State private var pick: PhotosPickerItem?
   @State private var failed = false
   @State private var removing = false
+  @State private var eraseAll = false
   @FocusState private var focus: Bool
 
   init(model: Companion) {
     self.model = model
-    _draft = State(initialValue: model.chair)
+    _draft = State(initialValue: model.chair.details)
   }
 
   var body: some View {
@@ -69,11 +89,11 @@ struct ChairEditor: View {
           Text("Your saved chair couldn’t be opened. Try again before making changes.")
           Button("Try again") {
             model.load()
-            draft = model.chair
+            draft = model.chair.details
           }
         } else {
           Section {
-            if naming || !model.chair.name.isEmpty {
+            if naming || !model.chair.details.name.isEmpty {
               TextField("Name", text: $draft.name).focused($focus).autocorrectionDisabled()
                 .submitLabel(.done)
                 .onChange(of: draft.name) { _, value in draft.name = String(value.prefix(40)) }
@@ -96,7 +116,7 @@ struct ChairEditor: View {
             if draft.photo != nil {
               Button("Remove photograph", role: .destructive) { draft.photo = nil }
             }
-            if model.chair == Chair() && draft == Chair() {
+            if model.chair.details == Chair() && draft == Chair() {
               Button("Leave it unnamed") { dismiss() }
             }
           } footer: {
@@ -105,8 +125,11 @@ struct ChairEditor: View {
             ).foregroundStyle(.primary)
           }
         }
-        if model.chair != Chair() || model.unavailable {
+        if model.chair.details != Chair() && !model.unavailable {
           Button("Remove saved details", role: .destructive) { removing = true }
+        }
+        if !model.chair.words.isEmpty || model.unavailable {
+          Button("Delete everything from this chair", role: .destructive) { eraseAll = true }
         }
         if failed {
           Text("That didn’t work. Your saved details haven’t changed.").foregroundStyle(.secondary)
@@ -114,7 +137,7 @@ struct ChairEditor: View {
       }.scrollContentBackground(.hidden)
         .background(.ultraThinMaterial)
         .navigationTitle(
-          model.chair == Chair() && !model.unavailable
+          model.chair.details == Chair() && !model.unavailable
             ? "Who is this chair for?" : "About this chair"
         )
         .navigationBarTitleDisplayMode(.inline)
@@ -124,16 +147,26 @@ struct ChairEditor: View {
             Button("Save") {
               if draft.normalized == Chair() { removing = true } else { save(draft.normalized) }
             }
-            .disabled(model.unavailable || pick != nil || draft.normalized == model.chair)
+            .disabled(model.unavailable || pick != nil || draft.normalized == model.chair.details)
           }
         }
         .confirmationDialog(
-          "Remove the name and photograph from this device?", isPresented: $removing,
+          model.chair.words.isEmpty
+            ? "Remove the name and photograph from this device?"
+            : "Remove the name and photograph? Your unsent words will stay here.",
+          isPresented: $removing,
           titleVisibility: .visible
         ) {
           Button("Remove saved details", role: .destructive) { save(Chair()) }
           Button("Cancel", role: .cancel) {}
         }
+    }
+    .confirmationDialog(
+      "Permanently delete the name, photograph and all unsent words?", isPresented: $eraseAll,
+      titleVisibility: .visible
+    ) {
+      Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
+      Button("Cancel", role: .cancel) {}
     }
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
     .tint(.primary)
@@ -152,9 +185,9 @@ struct ChairEditor: View {
       if !Task.isCancelled { pick = nil }
     }
   }
-  private func save(_ value: Chair) {
+  private func save(_ value: Chair, erase: Bool = false) {
     do {
-      try model.save(value)
+      try model.save(erase ? Chair() : model.chair.withDetails(value))
       dismiss()
     } catch { failed = true }
   }

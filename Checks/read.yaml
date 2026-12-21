@@ -1,0 +1,19 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn: "Second chair"
+- assertNotVisible: "Example 123"
+- tapOn: "Words I’ve left"
+- takeScreenshot: savedList
+- tapOn:
+    id: "savedEntry"
+- assertVisible: "Example 123"
+- tapOn: "Delete these words"
+- tapOn: "Delete"
+- assertVisible: "About this chair"
+- assertNotVisible: "Words I’ve left"
+- tapOn: "About this chair"
+- tapOn: "Remove name"
+- tapOn: "Save"
+- tapOn: "Remove saved details"
+- assertVisible: "Second chair"

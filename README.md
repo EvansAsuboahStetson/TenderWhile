@@ -22,6 +22,12 @@ While seated, tap the empty chair across the rug or choose About this chair from
 
 The system photo picker supplies only the selected image. A cloud-only original may need downloading by Photos. The app re-encodes a thumbnail up to 640 pixels and saves it with the name in a single protected Application Support file excluded from backup. Removing the thumbnail leaves the original intact. There is no sync or recovery after deleting the app.
 
+## Unsent words
+
+Tap a personalized chair to choose an editable opening line or Write your own. Leave here saves one entry and returns to the room. Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes the entire record after confirmation.
+
+The app sends no words or replies. Saved entries share the protected local chair file. Existing version 1 records are read without changes until the next save upgrades them to version 2. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
+
 ## Run
 
 Open TenderWhile.xcodeproj in Xcode and run TenderWhile on an iPhone simulator. Requires iOS 17+. Tested with Xcode 27.2, Swift 6.4.2 and iOS 27.2 on an iPhone 18 Pro simulator. No third-party app dependencies. With that simulator booted, run from the repository root:
@@ -56,7 +62,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/look.yaml
 
 ## Evidence and design
 
-Debug build and launch, 20 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
+Debug build and launch, 22 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
 
 The Just sit, seated lighting and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.
 
@@ -70,3 +76,12 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 ```
 
 Companion verification included a simulator stock flower photo selected through Photos, a sample name, relaunch, morning and dusk rendering, and independent removal. The unsigned Release build compiled. Physical-device privacy and performance checks remain open.
+
+To exercise synthetic writing across relaunch, start with the same empty simulator QA folder. Both flows use only sample text.
+
+```sh
+for flow in words read; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -previewReduceMotion -chairQA
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens "Checks/$flow.yaml"
+done
+```
