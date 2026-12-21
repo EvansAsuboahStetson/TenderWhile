@@ -47,7 +47,7 @@ struct Stone: View {
   @State private var latched = false
   private var held: Bool { touching || latched }
   var body: some View {
-    Image("Stone").resizable().scaledToFit()
+    Image(uiImage: UIImage(named: "Stone") ?? UIImage()).resizable().scaledToFit()
       .shadow(color: .orange.opacity(held ? 0.65 : 0.15), radius: held ? 36 : 14)
       .brightness(held ? 0.08 : -0.06)
       .scaleEffect(held && !reduced ? 0.96 : 1)

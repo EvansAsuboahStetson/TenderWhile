@@ -1,0 +1,32 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- launchApp
+- assertVisible: "Just sit"
+- tapOn: "Room light.*"
+- tapOn: "Amber"
+- waitForAnimationToEnd
+- takeScreenshot: amber
+- tapOn: "Hold the stone"
+- assertVisible: "Set it down"
+- assertVisible: "Hold the stone"
+- takeScreenshot: before-hold
+- longPressOn:
+    point: "50%,50%"
+- takeScreenshot: stone
+- tapOn: "Set it down"
+- tapOn: "Room light.*"
+- tapOn: "Dusk"
+- waitForAnimationToEnd
+- takeScreenshot: dusk
+- tapOn: "Room light.*"
+- tapOn: "Midnight"
+- waitForAnimationToEnd
+- takeScreenshot: midnight
+- tapOn: "Just sit"
+- tapOn: "Help"
+- tapOn: "Back"
+- assertVisible: "Back"
+- tapOn: "Leave"
+- assertVisible: "Enter Tenderwhile"
+- tapOn: "Enter Tenderwhile"
+- assertVisible: "Just sit"

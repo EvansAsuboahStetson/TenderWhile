@@ -69,7 +69,7 @@ struct VisitView: View {
             if visit.place == .stone {
               Text("Hold the stone").font(.largeTitle.weight(.light))
               Spacer(minLength: 0)
-              Stone()
+              Stone().frame(width: bounds.size.width, height: bounds.size.width * 2 / 3)
               Spacer(minLength: 0)
             } else {
               light.scene.id(light)
