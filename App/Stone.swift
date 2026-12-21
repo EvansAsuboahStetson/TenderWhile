@@ -2,15 +2,25 @@ import SceneKit
 import SwiftUI
 
 struct Stone: View {
-  @Environment(\.accessibilityReduceMotion) private var reduced
-  @GestureState private var touch: CGPoint?
-  @State private var latched = false
-  private var held: Bool { touch != nil || latched }
+  let reduced: Bool
+  let holding: Bool
+  let send: (Visit.Action) -> Void
+  private struct Contact {
+    var point: CGPoint?
+    var rolled = false
+    mutating func track(_ value: DragGesture.Value) {
+      point = value.location
+      // Remember a roll even when the finger comes back to its starting point.
+      rolled = rolled || hypot(value.translation.width, value.translation.height) >= 10
+    }
+  }
+  @GestureState private var touch = Contact()
+  private var held: Bool { holding || touch.point != nil }
   var body: some View {
     GeometryReader { proxy in
       let w = proxy.size.width
       let h = proxy.size.height
-      let point = touch ?? CGPoint(x: w / 2, y: h / 2)
+      let point = touch.point ?? CGPoint(x: w / 2, y: h / 2)
       let pose = StonePose(
         held: held, x: 2 * point.x / max(w, 1) - 1, y: 2 * point.y / max(h, 1) - 1, reduced: reduced
       )
@@ -36,14 +46,20 @@ struct Stone: View {
       )
       .contentShape(Rectangle())
       .gesture(
-        DragGesture(minimumDistance: 0).updating($touch) { value, state, _ in state = value.location
-        })
+        DragGesture(minimumDistance: 0)
+          .updating($touch) { value, state, _ in state.track(value) }
+          .onEnded { value in
+            var contact = touch
+            contact.track(value)
+            send(contact.rolled ? .rollStone : .toggleStone)
+          })
     }
     .sensoryFeedback(.impact(weight: .light), trigger: held)
     .accessibilityElement()
-    .accessibilityLabel(latched ? "Release the stone" : "Hold the stone")
+    .accessibilityIdentifier("closeUpStone")
+    .accessibilityLabel(holding ? "Release the stone" : "Hold the stone")
     .accessibilityAddTraits(.isButton)
-    .accessibilityAction { latched.toggle() }
+    .accessibilityAction { send(.toggleStone) }
   }
 }
 

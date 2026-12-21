@@ -6,7 +6,7 @@ A first offline iPhone prototype. Tap Tenderwhile at the top to choose a room li
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
 
-Choose Hold the stone and drag across its surface. Touch lifts it, changes its light and rolls it toward your finger. Release lets it settle. Reduce Motion keeps the response to a change of light and haptics. VoiceOver activation toggles the hold.
+Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold.
 
 ## Just sit
 
@@ -62,7 +62,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/look.yaml
 
 ## Evidence and design
 
-Debug build and launch, 24 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
+Debug build and launch, 26 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
 
 The Just sit, seated lighting and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.
 
@@ -94,3 +94,14 @@ for flow in unnamed unnamedReturn; do
   MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens "Checks/$flow.yaml"
 done
 ```
+
+The stone flow checks pickup, rolling, release and return to a resting stone. Run against the installed Debug simulator build.
+
+```sh
+for mode in "" "-previewReduceMotion"; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA ${mode:+"$mode"}
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/stone.yaml
+done
+```
+
+Both stone flows passed in the iPhone 18 Pro simulator, including the Debug Reduce Motion flag. Verify VoiceOver and haptics on a physical device.

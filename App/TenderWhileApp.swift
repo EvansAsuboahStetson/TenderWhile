@@ -132,7 +132,8 @@ struct VisitView: View {
                 maxWidth: .infinity, alignment: .leading
               ).padding(.horizontal, 30)
               Spacer(minLength: 0)
-              Stone().frame(width: bounds.size.width, height: bounds.size.width / 1.2)
+              Stone(reduced: reduced, holding: visit.holdingStone, send: { visit.send($0) }).frame(
+                width: bounds.size.width, height: bounds.size.width / 1.2)
               Spacer(minLength: 0)
             } else {
               Color.clear.frame(height: max(0, bounds.size.height * 0.62 - 40)).allowsHitTesting(
@@ -242,7 +243,9 @@ struct VisitView: View {
           Text(
             "Tap the second chair to add a name or photograph. Tap it again to leave unsent words or read what you’ve left."
           )
-          Text("Touch and hold the stone, or choose Just sit. You can leave at any time.")
+          Text(
+            "Tap the stone to pick it up. You can lift your finger. Tap again to let it rest, or choose Set it down to return to the room."
+          )
           Text(
             "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
           )

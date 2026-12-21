@@ -7,7 +7,7 @@
 | TW-03 | Help preserves place, Leave clears visit | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-04 | Four local lights and a temporary override | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-05 | Reduce Motion and accessible stone activation | App/Stone.swift, device review pending |
-| TW-06 | Drag rolls the stone, release resets it, reduced motion retains warmth | Tests/StonePoseTests.swift, Checks/visit.yaml, simulator recording |
+| TW-06 | Tap toggles the hold, rolling keeps it held, exiting clears it, Reduce Motion retains warmth | Tests/StonePoseTests.swift, Checks/stone.yaml, Checks/visit.yaml |
 | TW-07 | Pendant brightness, directional daylight, floor shadows and visit reset | Tests/LightingTests.swift, Checks/lighting.yaml, visual inspection |
 | TW-08 | Just sit, optional stereo footfalls, Skip and quiet arrival | Tests/ApproachTests.swift, Checks/sit.yaml, Checks/still.yaml |
 | TW-09 | Pause and resume ambient motion without counting interruptions | Tests/SittingTests.swift, Checks/sit.yaml |
