@@ -21,6 +21,13 @@ struct VisitView: View {
     #endif
   }
   @Environment(\.scenePhase) private var phase
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @State private var resting = false
+  private var canRest: Bool {
+    visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing
+      && !reduced && !voiceOver && !visit.motionPaused && phase == .active
+  }
+  private var quiet: Bool { resting && canRest }
   @State private var visit = Visit()
   @State private var companion = Companion(store: ChairFile.live)
   @State private var editing = false
@@ -61,6 +68,15 @@ struct VisitView: View {
   @State private var started = 0.0
   private var walking: Bool { visit.place == .walking }
 
+  private func together(_ scene: Together) {
+    editing = false
+    if visit.place == .room {
+      if audible && !reduced { footsteps.start() }
+      started = CACurrentMediaTime()
+    }
+    visit.send(.together(scene, reduced: reduced))
+  }
+
   private func startVisit() {
     if !reduced && audible { footsteps.start() }
     started = CACurrentMediaTime()
@@ -99,6 +115,18 @@ struct VisitView: View {
             do { try await Task.sleep(for: .seconds(sky == .rain ? 11 : 9)) } catch { return }
           }
         }
+        if CommandLine.arguments.contains("-chairQA")
+          && CommandLine.arguments.contains("-togetherFilm")
+        {
+          if CommandLine.arguments.contains("-testSpatial") { visit.send(.toggleWeatherAudio) }
+          for choice in Together.allCases {
+            visit.send(.together(choice, reduced: true))
+            do { try await Task.sleep(for: .seconds(9)) } catch { return }
+            if CommandLine.arguments.contains("-testSpatial") {
+              precondition(weatherAudio.rendered, "Window audio clock failed to advance")
+            }
+          }
+        }
         if CommandLine.arguments.contains("-previewTrayFilm")
           && CommandLine.arguments.contains("-chairQA")
         {
@@ -119,6 +147,20 @@ struct VisitView: View {
           visit.send(.hold)
         }
       #endif
+    }
+    .onChange(of: visit.scene) { _, scene in
+      resting = false
+      companion.stage(scene)
+    }
+    .onChange(of: canRest) { _, active in if !active { resting = false } }
+    .task(id: canRest && !resting) {
+      guard canRest else {
+        resting = false
+        return
+      }
+      guard !resting else { return }
+      do { try await Task.sleep(for: .seconds(4)) } catch { return }
+      resting = true
     }
     .onChange(of: visit.soundscape(active: phase == .active && !editing), initial: true) {
       _, choice in
@@ -174,6 +216,7 @@ struct VisitView: View {
             if tracker.available { Toggle("Look around", isOn: $followPhone) }
           }
           if visit.place == .chair {
+            TogetherMenu(selected: visit.scene, choose: together)
             Button("About this chair") {
               showWords = false
               editing = true
@@ -229,7 +272,9 @@ struct VisitView: View {
                 .animation(reduced ? nil : .easeInOut(duration: 0.35), value: visit.landing)
               Spacer(minLength: 0)
             } else {
-              Color.clear.frame(height: max(0, bounds.size.height * 0.62 - 40)).allowsHitTesting(
+              Color.clear.frame(
+                height: max(0, bounds.size.height * (visit.place == .room ? 0.55 : 0.62) - 40)
+              ).allowsHitTesting(
                 false)
               if visit.place == .room {
                 Text("You’re free to\nmiss them here.")
@@ -243,6 +288,7 @@ struct VisitView: View {
                 HStack(spacing: 12) { choices(light) }.fixedSize()
                 VStack { choices(light) }
               }
+              TogetherMenu(selected: nil, choose: together)
             } else {
               if walking {
                 // Keep the final step's hit target clear of Back as the controls change.
@@ -253,6 +299,8 @@ struct VisitView: View {
               } else if visit.place == .chair {
                 HStack(spacing: 10) {
                   Menu {
+                    TogetherMenu(selected: visit.scene, choose: together)
+                    Divider()
                     weatherOptions
                   } label: {
                     Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)
@@ -293,6 +341,9 @@ struct VisitView: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
+    .opacity(quiet ? 0 : 1)
+    .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
+    .statusBarHidden(quiet)
     .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
       visit.place == .stone ? Light.midnight.ink : light.ink
     )
@@ -340,7 +391,8 @@ struct VisitView: View {
       let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
       let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60
       Atmosphere(
-        weather: visit.weather, weatherAudio: weatherAudio, furniture: companion.art,
+        scene: visit.scene, weather: visit.weather, weatherAudio: weatherAudio,
+        furniture: companion.art, closeArt: companion.closeArt,
         motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
@@ -350,7 +402,7 @@ struct VisitView: View {
     }
     .overlay {
       if visit.place == .chair {
-        ChairTarget(motion: motion, tray: { visit.send(.hold) }) {
+        ChairTarget(motion: motion, together: visit.scene != nil, tray: { visit.send(.hold) }) {
           showWords = companion.chair != Chair() && !companion.unavailable
           editing = true
         }.ignoresSafeArea()
@@ -364,11 +416,21 @@ struct VisitView: View {
         .ignoresSafeArea()
       }
     }
+    .overlay {
+      if quiet {
+        Button {
+          resting = false
+        } label: {
+          Color.clear.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel("Show controls")
+      }
+    }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
     .sheet(isPresented: $editing) {
       if showWords {
-        ChairMenu(model: companion) { showWords = false }
+        ChairMenu(model: companion, selected: visit.scene, choose: together) { showWords = false }
       } else {
         ChairEditor(model: companion)
       }
@@ -380,7 +442,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Choose Weather in the Tenderwhile menu or tap the cloud while seated. Turn on Weather sound to listen while seated. Pause stills the view and sound. Clear returns to your room light."
+            "Choose Sit with me to sit beside the second chair. Tap anywhere to bring the controls back. Change scenes from the weather icon. Choose Weather in the Tenderwhile menu or tap the cloud while seated. Turn on Weather sound to listen while seated. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in the Tenderwhile menu."

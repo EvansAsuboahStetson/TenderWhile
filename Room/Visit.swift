@@ -16,6 +16,7 @@ struct Visit: Equatable {
     case arrive
     case lighting(Light?)
     case weather(Weather?)
+    case together(Together, reduced: Bool)
     case toggleWeatherAudio
     case dim(Double)
   }
@@ -27,7 +28,15 @@ struct Visit: Equatable {
   private(set) var showingHelp = false
   private(set) var override: Light?
 
-  private(set) var weather: Weather?
+  private(set) var scene: Together?
+  private var roomWeather: Weather?
+  private var roomDimmer: Double?
+  var weather: Weather? { scene?.sky ?? roomWeather }
+  private mutating func endScene() {
+    guard scene != nil else { return }
+    scene = nil
+    dimmer = roomDimmer
+  }
   private(set) var weatherAudio = false
   func soundscape(active: Bool) -> Weather? {
     guard active, weatherAudio, place == .chair, !showingHelp, !motionPaused else { return nil }
@@ -73,6 +82,7 @@ struct Visit: Equatable {
         landing = nil
         holdingStone = false
         place = fromChair ? .chair : .room
+        if place == .room { endScene() }
         fromChair = false
       }
     case .help:
@@ -116,11 +126,19 @@ struct Visit: Equatable {
         if destination == .returnToRoom { send(.back) }
       case .interruptLanding: landing = nil
       case .toggleWeatherAudio: weatherAudio.toggle()
+      case .together(let choice, let reduced):
+        guard place == .room || place == .chair else { return }
+        if scene == nil { roomDimmer = dimmer }
+        scene = choice
+        dimmer = nil
+        if place == .room { send(.approach(reduced: reduced)) }
       case .weather(let sky):
-        weather = sky
+        endScene()
+        roomWeather = sky
         dimmer = nil
       case .lighting(let value):
-        weather = nil
+        endScene()
+        roomWeather = nil
         override = value
         dimmer = nil
       case .dim(let value): dimmer = min(1, max(0, value))

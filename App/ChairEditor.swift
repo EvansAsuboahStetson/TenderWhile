@@ -9,6 +9,20 @@ import SwiftUI
   var tray: Tray { room.tray }
   private(set) var unavailable = false
   private(set) var art = ChairArt.make(Chair())
+  private(set) var closeArt: UIImage?
+  private var scene: Together?
+  func stage(_ choice: Together?) {
+    scene = choice
+    var details = chair.details
+    #if DEBUG && targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-chairQA")
+        && CommandLine.arguments.contains("-togetherFilm")
+      {
+        details = Chair(name: "Mum", photo: Light.outlook[.dusk]?.pngData())
+      }
+    #endif
+    closeArt = choice.map { ChairArt.make(details, empty: tray.empty, scene: $0) }
+  }
   private let makeID: () -> UUID
   private let now: () -> Date
   init(
@@ -63,6 +77,9 @@ import SwiftUI
     unavailable = false
     if value.chair.details != chair.details || value.tray.empty != tray.empty {
       art = ChairArt.make(value.chair.details, empty: value.tray.empty)
+      room = value
+      stage(scene)
+      return
     }
     room = value
   }
@@ -227,12 +244,13 @@ struct ChairEditor: View {
 
 struct ChairTarget: View {
   let motion: SeatMotion?
+  let together: Bool
   let tray: () -> Void
   let edit: () -> Void
   var body: some View {
     GeometryReader { proxy in
       let gaze = motion?.gaze ?? Gaze()
-      let table = atan((0.884 - 0.5) / (0.84 * 0.94))
+      let table = atan(((together ? 0.8125 : 0.884) - 0.5) / (0.84 * 0.94))
       let direction = table - gaze.yaw
       if abs(direction) < 0.54 {
         Button(action: tray) { Color.clear.contentShape(Rectangle()) }
@@ -241,9 +259,11 @@ struct ChairTarget: View {
           .position(
             x: proxy.size.width * (0.5 + 0.94 * tan(direction)),
             y: proxy.size.height
-              * (0.5 + ((0.63 - 0.395) / 1.12 + gaze.pitch) * cos(table) / cos(direction)))
+              * (0.5 + (((together ? 0.69 : 0.63) - 0.395) / 1.12 + gaze.pitch) * cos(table)
+                / cos(direction))
+          )
       }
-      let angle = atan((0.337 - 0.5) / (0.84 * 0.94))
+      let angle = atan(((together ? 0.30 : 0.337) - 0.5) / (0.84 * 0.94))
       let ray = angle - gaze.yaw
       if abs(ray) < 0.63 {
         let x = 0.5 + 0.94 * tan(ray)

@@ -116,9 +116,11 @@ extension Light {
 }
 
 struct Atmosphere: View {
+  let scene: Together?
   let weather: Weather?
   let weatherAudio: WeatherAudio
   let furniture: UIImage
+  let closeArt: UIImage?
   let motion: SeatMotion?
   let light: Light
   let stone: Bool
@@ -134,7 +136,8 @@ struct Atmosphere: View {
       light.wall
       if let renderer {
         LitRoom(
-          weather: weather, weatherAudio: weatherAudio, furniture: furniture, motion: motion,
+          scene: scene, closeArt: closeArt, weather: weather, weatherAudio: weatherAudio,
+          furniture: furniture, motion: motion,
           renderer: renderer, walkStart: walkStart,
           seated: seated,
           ambience: ambience,
@@ -144,7 +147,7 @@ struct Atmosphere: View {
       } else {
         if seated, let picture = Light.outlook[light] {
           Image(uiImage: picture).resizable().overlay {
-            Image(uiImage: furniture).resizable().brightness(light.dark ? -0.28 : 0)
+            Image(uiImage: closeArt ?? furniture).resizable().brightness(light.dark ? -0.28 : 0)
           }.brightness((brightness - light.pendant) * 0.19)
             .overlay(
               LinearGradient(

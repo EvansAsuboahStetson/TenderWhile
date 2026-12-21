@@ -58,6 +58,7 @@ final class RoomRenderer {
     let pose = view.pose
     let lighting = view.lighting
     let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
+    view.weatherAudio?.orient(gaze)
     let values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
@@ -65,6 +66,7 @@ final class RoomRenderer {
       SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll)),
       SIMD4(Float(pose.yaw), Float(gaze.yaw), Float(gaze.pitch), view.stormPhase),
       view.sky,
+      SIMD4<Float>(view.closeTexture == nil ? 0 : 1, view.transition, 0, 0),
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -74,6 +76,8 @@ final class RoomRenderer {
     encoder.setFragmentTexture(olive, index: 3)
     encoder.setFragmentTexture(companion, index: 4)
     encoder.setFragmentTexture(weatherAtlas, index: 5)
+    encoder.setFragmentTexture(view.closeTexture ?? companion, index: 6)
+    encoder.setFragmentTexture(view.previous ?? companion, index: 7)
     values.withUnsafeBytes { buffer in
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
@@ -93,33 +97,65 @@ final class RoomRenderer {
 final class RoomSurface: MTKView {
   var motion: SeatMotion?
   var companion: MTLTexture?
+  var closeTexture: MTLTexture?
+  var previous: MTLTexture?
+  private var changed = 0.0
+  var transition: Float {
+    guard previous != nil else { return 1 }
+    let u = min(1, max(0, (clock.elapsed - changed) / 1.25))
+    if mode != .playing || u == 1 {
+      previous = nil
+      return 1
+    }
+    return Float(u * u * (3 - 2 * u))
+  }
+  var scene: Together?
+  var closeArt: UIImage? {
+    didSet {
+      guard oldValue !== closeArt else { return }
+      closeTexture = texture(closeArt)
+    }
+  }
+  func stage(_ choice: Together?, image: UIImage?) {
+    if scene != choice {
+      previous = mode == .playing && choice != nil ? closeTexture ?? companion : nil
+      changed = clock.elapsed
+      scene = choice
+    } else if image !== closeArt {
+      previous = nil
+    }
+    closeArt = image
+  }
   var furniture: UIImage? {
     didSet {
-      guard oldValue !== furniture, let cg = furniture?.cgImage, let device else { return }
-      // A selected photo can change the renderer's color space. Normalize the
-      // composited layer to premultiplied RGBA before submitting it to Metal.
-      let width = cg.width
-      let height = cg.height
-      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-        pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
-      descriptor.usage = .shaderRead
-      descriptor.storageMode = .shared
-      guard
-        let context = CGContext(
-          data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-          space: CGColorSpaceCreateDeviceRGB(),
-          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let bytes = context.data,
-        let texture = device.makeTexture(descriptor: descriptor)
-      else {
-        companion = nil
-        return
-      }
-      context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
-      texture.replace(
-        region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes,
-        bytesPerRow: width * 4)
-      companion = texture
+      guard oldValue !== furniture else { return }
+      companion = texture(furniture)
     }
+  }
+  private func texture(_ image: UIImage?) -> MTLTexture? {
+    guard let cg = image?.cgImage, let device else { return nil }
+    // A selected photo can change the renderer's color space. Normalize the
+    // composited layer to premultiplied RGBA before submitting it to Metal.
+    let width = cg.width
+    let height = cg.height
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+    descriptor.usage = .shaderRead
+    descriptor.storageMode = .shared
+    guard
+      let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let bytes = context.data,
+      let texture = device.makeTexture(descriptor: descriptor)
+    else {
+      return nil
+    }
+    context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+    texture.replace(
+      region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes,
+      bytesPerRow: width * 4)
+    return texture
   }
   var renderer: RoomRenderer?
   var weights = SIMD4<Float>.zero
@@ -183,6 +219,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   typealias Pair = AnimatablePair<Double, Double>
   let motion: SeatMotion?
   let renderer: RoomRenderer
+  let scene: Together?
+  let closeArt: UIImage?
   let furniture: UIImage
   let walkStart: Double?
   let seated: Bool
@@ -192,12 +230,15 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let weatherAudio: WeatherAudio
 
   init(
-    weather: Weather?, weatherAudio: WeatherAudio, furniture: UIImage, motion: SeatMotion?,
+    scene: Together?, closeArt: UIImage?, weather: Weather?, weatherAudio: WeatherAudio,
+    furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?,
     seated: Bool,
     ambience: Ambience, light: Light,
     brightness: Double, sun: Double
   ) {
+    self.scene = scene
+    self.closeArt = closeArt
     self.weatherAudio = weatherAudio
     rain = weather == .rain ? 1 : 0
     thunder = weather == .thunder ? 1 : 0
@@ -252,6 +293,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     view.weatherAudio = weatherAudio
     view.sky = SIMD4(Float(rain), Float(thunder), Float(mist), Float(snow))
     view.furniture = furniture
+    view.stage(scene, image: closeArt)
     view.motion = motion
     view.weights = SIMD4(Float(morning), Float(amber), Float(dusk), Float(midnight))
     view.sources = SIMD2(Float(lamp), Float(sun))

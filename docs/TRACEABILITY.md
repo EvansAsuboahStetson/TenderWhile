@@ -22,3 +22,4 @@
 | TW-18 | Separate stone archive, permanent confirmed throw, chair isolation and empty replacement | Tests/TrayTests.swift, Checks/tray.yaml |
 | TW-19 | Optional slide sound with a quiet turn, softer return and spatial movement | Checks/slide.py, Checks/landing.yaml, physical audio review pending |
 | TW-20 | Animated weather, paired light, audio opt-in and pause | Tests/WeatherTests.swift, Checks/weather.py, Checks/weather.yaml |
+| TW-21 | Sit with me scenes, opt-in directional weather and return to the previous room | Tests/TogetherTests.swift, simulator -togetherFilm -testSpatial, physical motion and headphone review pending |

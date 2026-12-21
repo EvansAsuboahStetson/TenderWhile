@@ -8,7 +8,7 @@ test -s App/Art/Steps.wav
 test -s App/Art/Contact.wav
 python3 Checks/slide.py
 python3 Checks/weather.py
-for file in App/Art/Weather.png App/Art/Companion.png App/Art/Rooms.png App/Art/Olive.png App/Art/Side.png App/Art/Outlook.png App/Art/Stone.png App/Art/Walnut.png; do
+for file in App/Art/Beside.png App/Art/Weather.png App/Art/Companion.png App/Art/Rooms.png App/Art/Olive.png App/Art/Side.png App/Art/Outlook.png App/Art/Stone.png App/Art/Walnut.png; do
   test -s "$file"
   sips -g pixelWidth -g pixelHeight "$file"
 done
