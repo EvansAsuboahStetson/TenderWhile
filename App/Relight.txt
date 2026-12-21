@@ -485,6 +485,11 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
             // A narrow pool from the pendant falls over the picture and its frame.
             float2 pool=(nearUV-float2(.58,.61))*float2(7.,9.);
             cast+=sky.w*params[2].x*float3(.65,.46,.29)*exp(-dot(pool,pool));
+            // Soft reflected window light crosses the walnut and any prints together.
+            float wash=smoothstep(.62,.7,nearUV.y)*(1.-smoothstep(.74,.82,nearUV.y));
+            float band=nearUV.x-.69+.045*sin(.33*t)+.035*sin(.19*t)-.47*(nearUV.y-.71);
+            cast+=wash*exp(-band*band*58.)*(.48+.52*flicker)*
+                (sky.x*float3(.082,.092,.13)+sky.w*float3(.105,.126,.17)+sky.z*float3(.18,.12,.055));
             material=base*cast;
         }
         seat=mix(seat,material*material,furniture.a);
