@@ -133,6 +133,7 @@ struct VisitView: View {
               if walking {
                 // Keep the final step's hit target clear of Back as the controls change.
                 Button("Skip", action: arrive).frame(minWidth: 100, minHeight: 50)
+                  .background(light.wall.opacity(0.88), in: Capsule())
                   .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
                   .padding(.bottom, 66)
               } else if visit.place == .chair {

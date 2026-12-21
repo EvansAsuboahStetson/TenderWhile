@@ -11,3 +11,4 @@
 | TW-07 | Pendant brightness, directional daylight, floor shadows and visit reset | Tests/LightingTests.swift, Checks/lighting.yaml, visual inspection |
 | TW-08 | Just sit, optional stereo footfalls, Skip and quiet arrival | Tests/ApproachTests.swift, Checks/sit.yaml, Checks/still.yaml |
 | TW-09 | Pause and resume ambient motion without counting interruptions | Tests/SittingTests.swift, Checks/sit.yaml |
+| TW-10 | Turn to face the room before sitting and keep the pendant adjustable | Tests/ApproachTests.swift, Checks/turn.yaml |

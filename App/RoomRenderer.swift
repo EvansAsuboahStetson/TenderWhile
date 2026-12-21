@@ -9,12 +9,14 @@ final class RoomRenderer {
   private let queue: MTLCommandQueue
   private let pipeline: MTLRenderPipelineState
   private let dust: MTLRenderPipelineState
-  private let atlas: MTLTexture
+  private let atlas, side, outlook: MTLTexture
 
   private init?() async throws {
     guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(),
       let url = Bundle.main.url(forResource: "Relight", withExtension: "txt"),
-      let image = UIImage(named: "Rooms")?.cgImage
+      let image = UIImage(named: "Rooms")?.cgImage,
+      let sideImage = UIImage(named: "Side")?.cgImage,
+      let outlookImage = UIImage(named: "Outlook")?.cgImage
     else { return nil }
     self.gpu = gpu
     self.queue = queue
@@ -34,7 +36,10 @@ final class RoomRenderer {
     target.sourceAlphaBlendFactor = .zero
     target.destinationAlphaBlendFactor = .one
     dust = try await gpu.makeRenderPipelineState(descriptor: desc)
-    atlas = try await MTKTextureLoader(device: gpu).newTexture(
+    let loader = MTKTextureLoader(device: gpu)
+    side = try await loader.newTexture(cgImage: sideImage, options: [.SRGB: false])
+    outlook = try await loader.newTexture(cgImage: outlookImage, options: [.SRGB: false])
+    atlas = try await loader.newTexture(
       cgImage: image, options: [.SRGB: false])
   }
 
@@ -45,13 +50,18 @@ final class RoomRenderer {
     else { return }
     let size = view.bounds.size
     let layout = RoomLayout(width: size.width, height: size.height)
+    let pose = view.pose
     let values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
-      view.lighting, view.camera,
+      view.lighting,
+      SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll)),
+      SIMD4(Float(pose.yaw), 0, 0, 0),
     ]
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentTexture(atlas, index: 0)
+    encoder.setFragmentTexture(side, index: 1)
+    encoder.setFragmentTexture(outlook, index: 2)
     values.withUnsafeBytes { buffer in
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
@@ -83,10 +93,9 @@ final class RoomSurface: MTKView {
   private var start: Double?
   private var seated = false
   private var continuous = false
-  var camera: SIMD4<Float> {
-    let pose = Approach(
+  var pose: Approach {
+    Approach(
       seconds: start.map { CACurrentMediaTime() - $0 } ?? (seated ? Approach.duration : 0))
-    return SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll))
   }
 
   func configure(_ next: Ambience, walkStart: Double?, atChair: Bool) {

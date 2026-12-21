@@ -13,18 +13,21 @@ extension Light {
   }
 
   // Crop only once. The atlas is row-major in daylight order.
-  private static let artwork: [Light: UIImage] = {
-    guard let atlas = UIImage(named: "Rooms")?.cgImage else { return [:] }
+  private static let artwork = tiles("Rooms")
+  static let outlook = tiles("Outlook")
+  private static func tiles(_ name: String) -> [Light: UIImage] {
+    guard let atlas = UIImage(named: name)?.cgImage else { return [:] }
     let side = atlas.width / 2
+    let height = atlas.height / 2
     var images: [Light: UIImage] = [:]
     for (index, light) in allCases.enumerated() {
-      let tile = CGRect(x: index % 2 * side, y: index / 2 * side, width: side, height: side)
+      let tile = CGRect(x: index % 2 * side, y: index / 2 * height, width: side, height: height)
       if let image = atlas.cropping(to: tile.insetBy(dx: 2, dy: 2)) {
         images[light] = UIImage(cgImage: image)
       }
     }
     return images
-  }()
+  }
 
   // Continue the plaster, cord and floor to the safe-area edges without
   // stretching the furniture. A thin strip preserves the light across the wall.
@@ -95,7 +98,15 @@ struct Atmosphere: View {
         )
         .animation(reduced ? nil : .easeInOut(duration: 4), value: sun)
       } else {
-        light.scene.id(light).brightness((brightness - light.pendant) * 0.19)
+        if seated, let picture = Light.outlook[light] {
+          Image(uiImage: picture).resizable().brightness((brightness - light.pendant) * 0.19)
+            .overlay(
+              LinearGradient(
+                colors: [.clear, light.wall.opacity(0.88)], startPoint: UnitPoint(x: 0.5, y: 0.79),
+                endPoint: .bottom))
+        } else {
+          light.scene.id(light).brightness((brightness - light.pendant) * 0.19)
+        }
       }
       ZStack {
         light.wall
@@ -147,8 +158,8 @@ struct PendantControl: View {
           set(brightness + (direction == .increment ? 0.1 : -0.1))
         }
         .position(
-          x: layout.lampX - (seated ? layout.side * 0.15 : 0),
-          y: layout.lampY - (seated ? layout.side * 0.19 : 0))
+          x: seated ? proxy.size.width * 0.89 : layout.lampX,
+          y: seated ? proxy.size.height * 0.35 : layout.lampY)
     }
   }
   private func toggle() {

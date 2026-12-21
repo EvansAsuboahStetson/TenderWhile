@@ -10,9 +10,9 @@ Choose Hold the stone and drag across its surface. Touch lifts it, changes its l
 
 ## Just sit
 
-Tap Just sit to walk toward the chair in four steps. The speaker icon shows whether the steps will sound. You can turn off Footsteps in the Tenderwhile menu before starting. The app respects silent mode. Skip goes straight to the chair. Reduce Motion bypasses the walk, its audio and continuous ambience. Use Pause beside Back to still the moving shadows and dust. There is no countdown or saved duration.
+Tap Just sit to walk toward the chair in four steps, turn right and settle into the seat facing the lake. The speaker icon shows whether the steps will sound. You can turn off Footsteps in the Tenderwhile menu before starting. The app respects silent mode. Skip goes straight to the chair. Reduce Motion bypasses the walk, its audio and continuous ambience. Use Pause beside Back to still the moving shadows and dust. There is no countdown or saved duration.
 
-The path is a fixed perspective projection of the room photographs with separate floor and upright depths. It ends facing the chair. The static fallback has no camera animation. Regenerate the bundled sound with `python3 Tools/footsteps.py` using Python 3. The onset times are shared with Room/Approach.swift.
+The path is a fixed perspective projection of the room photographs with separate floor and upright depths. The camera turns 180 degrees past an alcove and lowers to seated eye level. The side and lake views use generated artwork in four lighting presets. Their joins and depth are approximate. The static fallback has no camera animation. Regenerate the bundled sound with `python3 Tools/footsteps.py` using Python 3. The onset times are shared with Room/Approach.swift.
 
 ## Run
 
@@ -32,12 +32,13 @@ With Maestro CLI and Java 21 available, run the simulator flow:
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/visit.yaml
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/lighting.yaml
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/sit.yaml
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/turn.yaml
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -previewReduceMotion
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/screens Checks/still.yaml
 ```
 
 ## Evidence and design
 
-Debug build and launch, 14 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
+Debug build and launch, 15 Swift tests, swift-format strict lint, project and asset checks, offline source scan and the Maestro visit flow passed on December 21, 2026. Screenshots were reviewed for all four lights and stone visibility. A Metal shader blends four room photographs over 1.35 seconds and recalculates light falloff, pendant spill and projected shadows on input or time changes. The local clock sets the daylight angle each minute. A static image with global brightness adjustment remains available while Metal loads or if unavailable. SceneKit renders the stone as a textured ellipsoid under fixed lights. The ground shadow and inner glow are approximations. Physical-device feel and rendering performance still need review. See [code arrangement](CONTEXT.md), [decision](docs/ADR-001.md), [coverage](docs/TRACEABILITY.md) and [release blockers](docs/BLOCKERS.md).
 
-The Just sit and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.
+The Just sit, seated lighting and debug reduced-motion Maestro flows passed on the iPhone 18 Pro simulator. The latter uses a launch argument to exercise the visit policy. Hardware playback, system accessibility settings and audio latency need physical-device review.

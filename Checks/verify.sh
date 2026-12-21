@@ -5,7 +5,7 @@ swift test
 plutil -lint TenderWhile.xcodeproj/project.pbxproj
 test -s App/Relight.txt
 test -s App/Art/Steps.wav
-for file in App/Art/Rooms.png App/Art/Stone.png; do
+for file in App/Art/Rooms.png App/Art/Side.png App/Art/Outlook.png App/Art/Stone.png; do
   test -s "$file"
   sips -g pixelWidth -g pixelHeight "$file"
 done
