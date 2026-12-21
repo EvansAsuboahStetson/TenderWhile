@@ -7,11 +7,18 @@ struct Visit: Equatable {
   enum Action {
     case enter, sit, hold, help, back, leave
     case lighting(Light?)
+    case dim(Double)
   }
 
   private(set) var place = Place.room
   private(set) var showingHelp = false
   private(set) var override: Light?
+
+  private var dimmer: Double?
+
+  func brightness(for light: Light) -> Double {
+    dimmer ?? light.pendant
+  }
 
   func light(at localHour: Int) -> Light {
     if let override { return override }
@@ -40,7 +47,10 @@ struct Visit: Equatable {
       switch action {
       case .sit: place = .chair
       case .hold: place = .stone
-      case .lighting(let value): override = value
+      case .lighting(let value):
+        override = value
+        dimmer = nil
+      case .dim(let value): dimmer = min(1, max(0, value))
       default: break
       }
     }
