@@ -7,6 +7,7 @@ struct Stone: View {
   let landing: Visit.Landing?
   let active: Bool
   let sound: Bool
+  let slideSound: Bool
   @State private var feedback = StoneFeedback()
   let light: Light
   let empty: Bool
@@ -113,7 +114,8 @@ struct Stone: View {
     }
     .sensoryFeedback(.impact(weight: .light), trigger: held) { _, next in next && active }
     .onChange(of: touch.point == nil) { _, ended in if ended { feedback.endTouch() } }
-    .onChange(of: sound) { _, enabled in if !enabled { feedback.stop() } }
+    .onChange(of: slideSound) { _, enabled in if !enabled { feedback.stopSlide() } }
+    .onChange(of: sound) { _, enabled in if !enabled { feedback.stopContact() } }
     .onChange(of: active) { _, visible in if !visible { feedback.stop() } }
     .onDisappear { feedback.stop() }
     .task(id: landing) {
@@ -129,10 +131,13 @@ struct Stone: View {
         if !reduced {
           if case .glide(let force) = landing {
             moving = true
+            if slideSound { feedback.startSlide(force: force) }
+            defer { feedback.stopSlide() }
             let start = CACurrentMediaTime()
             while true {
               let t = (CACurrentMediaTime() - start) / TrayMotion.duration
               travel = force * TrayMotion.travel(t)
+              feedback.followSlide(position: travel)
               if t >= 1 { break }
               try await Task.sleep(for: .milliseconds(16))
             }

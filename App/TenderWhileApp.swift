@@ -50,6 +50,7 @@ struct VisitView: View {
   @State private var showWords = false
   @State private var footsteps = Footsteps()
   @State private var stoneSound = false
+  @State private var slideSound = true
   @State private var audible = true
   @State private var tracker = SeatMotion()
   @State private var followPhone = true
@@ -148,7 +149,10 @@ struct VisitView: View {
         }.accessibilityLabel("Help")
         Spacer()
         Menu {
-          if visit.place == .stone { Toggle("Stone sound", isOn: $stoneSound) }
+          if visit.place == .stone {
+            Toggle("Slide sound", isOn: $slideSound)
+            Toggle("Set-down sound", isOn: $stoneSound)
+          }
           if !reduced {
             Toggle("Footsteps", isOn: $audible)
             if tracker.available { Toggle("Look around", isOn: $followPhone) }
@@ -194,6 +198,7 @@ struct VisitView: View {
               Stone(
                 reduced: reduced, holding: visit.holdingStone, landing: visit.landing,
                 active: phase == .active && !visit.showingHelp && note == nil, sound: stoneSound,
+                slideSound: slideSound,
                 light: light, empty: empty && afterNote != .depart, restore: { restoring = true },
                 send: { visit.send($0) }
               ).frame(
@@ -353,7 +358,7 @@ struct VisitView: View {
             "Tap the second chair to add a name or photograph. Tap it again to leave unsent words or read what you’ve left."
           )
           Text(
-            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."
+            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Tap Tenderwhile to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."
           )
           Text(
             "Tap Tenderwhile to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
