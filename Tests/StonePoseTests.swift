@@ -48,3 +48,49 @@ import Testing
     #expect(!visit.holdingStone)
   }
 }
+
+@Test func rubbingIsDistanceAndTimeGated() {
+  var grain = StoneGrain()
+  #expect(grain.sample(x: 0, y: 0, time: 0, light: 0.4) == nil)
+  #expect(grain.sample(x: 1, y: 1, time: 1, light: 0.5) == nil)
+  let soft = grain.sample(x: 20, y: 0, time: 2, light: 0.45)
+  #expect(soft != nil)
+  #expect(grain.sample(x: 50, y: 0, time: 2.01, light: 0.45) == nil)
+  let rough = grain.sample(x: 75, y: 0, time: 2.15, light: 1)
+  #expect((rough ?? 0) > (soft ?? 0))
+  #expect(grain.sample(x: 75, y: 0, time: 3, light: 1) == nil)
+}
+
+@Test func landingOnlyReturnsWhenRequested() {
+  var v = Visit()
+  v.send(.hold)
+  v.send(.toggleStone)
+  v.send(.toggleStone)
+  #expect(v.landing == .stay)
+  v.send(.finishLanding)
+  #expect(v.place == .stone)
+  v.send(.toggleStone)
+  v.send(.setDown)
+  #expect(!v.holdingStone && v.landing == .returnToRoom)
+  v.send(.finishLanding)
+  #expect(v == Visit())
+}
+
+@Test func interruptedLandingCannotPullSomeoneOutOfAnotherView() {
+  var v = Visit()
+  v.send(.hold)
+  v.send(.toggleStone)
+  v.send(.setDown)
+  v.send(.help)
+  v.send(.back)
+  v.send(.finishLanding)
+  #expect(v.place == .stone && v.landing == nil)
+  v.send(.toggleStone)
+  v.send(.toggleStone)
+  v.send(.rollStone)
+  v.send(.finishLanding)
+  #expect(v.holdingStone && v.landing == nil)
+  v.send(.leave)
+  v.send(.finishLanding)
+  #expect(v.place == .outside)
+}
