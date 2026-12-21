@@ -11,6 +11,15 @@ struct UnsentWords: Codable, Equatable, Identifiable, Sendable {
   }
 }
 
+struct MemorySheet: Codable, Hashable, Identifiable, Sendable {
+  let id: UUID
+  let date: Date
+  let prints: [Data]
+  var valid: Bool {
+    (2...4).contains(prints.count) && prints.allSatisfy { (1...1_250_000).contains($0.count) }
+  }
+}
+
 public struct Chair: Codable, Equatable, Sendable {
   // Absent on existing records. This choice has no visual representation.
   private enum Choice: String, Codable, Sendable { case unnamed }
@@ -26,7 +35,34 @@ public struct Chair: Codable, Equatable, Sendable {
   private(set) var words: [UnsentWords] = []
   // Only a reference. Legacy entries stay in the drawer until explicitly opened.
   private(set) var paperID: UUID?
-  mutating func putAway() { paperID = nil }
+  private var collection: [MemorySheet]?
+  private var sheetID: UUID?
+  var sheets: [MemorySheet] { collection ?? [] }
+  var tableSheet: MemorySheet? {
+    guard let sheetID else { return nil }
+    return sheets.first { $0.id == sheetID }
+  }
+  var hasKeepsakes: Bool { !words.isEmpty || !sheets.isEmpty }
+  mutating func putAway() {
+    paperID = nil
+    sheetID = nil
+  }
+  mutating func bring(_ prints: [Data], id: UUID, at date: Date, onTable: Bool) throws {
+    let sheet = MemorySheet(id: id, date: date, prints: prints)
+    guard sheet.valid, !sheets.contains(where: { $0.id == id }) else { throw Failure.invalid }
+    collection = [sheet] + sheets
+    if onTable { try display(id) }
+  }
+  mutating func display(_ id: UUID) throws {
+    guard sheets.contains(where: { $0.id == id }) else { throw Failure.invalid }
+    paperID = nil
+    sheetID = id
+  }
+  mutating func removeSheet(_ id: UUID) {
+    if sheetID == id { putAway() }
+    collection?.removeAll { $0.id == id }
+    if collection?.isEmpty == true { collection = nil }
+  }
   public init(name: String = "", photo: Data? = nil) {
     self.name = name
     self.photo = photo
@@ -48,7 +84,10 @@ public struct Chair: Codable, Equatable, Sendable {
       throw Failure.invalid
     }
     words.insert(entry, at: 0)
-    if onTable { paperID = id }
+    if onTable {
+      sheetID = nil
+      paperID = id
+    }
   }
   mutating func remove(_ id: UUID) {
     if paperID == id { putAway() }
@@ -60,6 +99,10 @@ public struct Chair: Codable, Equatable, Sendable {
     return copy
   }
   public var valid: Bool {
+    guard sheets.allSatisfy(\.valid), Set(sheets.map(\.id)).count == sheets.count,
+      collection?.isEmpty != true
+    else { return false }
+    if sheetID != nil && (tableSheet == nil || paperID != nil) { return false }
     if let paperID, !words.contains(where: { $0.id == paperID && $0.voice == nil }) { return false }
     return normalized != Chair() && words.allSatisfy(\.valid)
       && Set(words.map(\.id)).count == words.count

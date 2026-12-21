@@ -36,9 +36,10 @@ struct ChairFile {
     case 1:
       let details = try decoder.decode(Original.self, from: data).chair
       chair = Chair(name: details.name, photo: details.photo)
-    case let version where version == 3 || version == 4:
+    case let version where (3...5).contains(version):
       let room =
-        try version == 3 ? RoomRecord.previous(data) : decoder.decode(RoomRecord.self, from: data)
+        try version == 3
+        ? RoomRecord.previous(data) : decoder.decode(RoomRecord.self, from: data).upgraded()
       guard room.valid else { throw Failure.invalid }
       return room
     case 2: chair = try decoder.decode(Record.self, from: data).chair
@@ -94,6 +95,11 @@ struct ChairFile {
     static var live: ChairFile {
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA") {
+          if CommandLine.arguments.contains("-memoryQA") {
+            return ChairFile(
+              directory: URL.applicationSupportDirectory.appendingPathComponent(
+                "MemoryQA", isDirectory: true))
+          }
           return ChairFile(
             directory: URL.applicationSupportDirectory.appendingPathComponent(
               CommandLine.arguments.contains("-paperQA") ? "PaperQA" : "ChairQA", isDirectory: true)
