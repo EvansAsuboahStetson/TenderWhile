@@ -8,6 +8,15 @@ struct UnsentWords: Codable, Equatable, Identifiable, Sendable {
 }
 
 public struct Chair: Codable, Equatable, Sendable {
+  // Absent on existing records. This choice has no visual representation.
+  private enum Choice: String, Codable, Sendable { case unnamed }
+  private var choice: Choice?
+  var isUnnamed: Bool { choice == .unnamed }
+  static var unnamed: Chair {
+    var value = Chair()
+    value.choice = .unnamed
+    return value
+  }
   var name = ""
   var photo: Data?
   private(set) var words: [UnsentWords] = []
@@ -18,6 +27,7 @@ public struct Chair: Codable, Equatable, Sendable {
   var details: Chair { Chair(name: name, photo: photo) }
   func withDetails(_ details: Chair) -> Chair {
     var copy = self
+    copy.choice = details.choice
     copy.name = details.name
     copy.photo = details.photo
     return copy
