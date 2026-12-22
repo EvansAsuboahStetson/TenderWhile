@@ -34,3 +34,4 @@
 | TW-30 | Preserve manual light, weather and lamp between visits while keeping automatic time live and scenes temporary | Tests/ChairTests.swift, Tests/VisitTests.swift, Tests/LightingTests.swift, Tests/SittingTests.swift, Checks/remember.yaml, Checks/recall.yaml |
 | TW-31 | Private exit, silent reentry, preserve brief interruptions and unfinished editors | Tests/VisitTests.swift, Checks/return.yaml, Checks/remember.yaml, Checks/recall.yaml, physical lock screen and audio review pending |
 | TW-32 | Seated chair tap offers a choice, with direct editing on long press and an explicit invitation to sit together | Checks/chair.yaml, Checks/words.yaml, Checks/read.yaml, Checks/unnamed.yaml, Checks/unnamedReturn.yaml |
+| TW-33 | Clock, one private date, optional local reminder, cancellation and migration | Tests/DayTests.swift, Checks/day.yaml, Checks/reminder.yaml |

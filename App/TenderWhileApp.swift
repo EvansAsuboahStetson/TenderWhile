@@ -26,7 +26,7 @@ struct VisitView: View {
   @State private var controls = SceneControls.visible
   private var inScene: Bool {
     visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing && paper == nil
-      && !bringing && !privacy
+      && !bringing && !privacy && !inspectingClock
       && phase == .active
   }
   private var keepVisible: Bool { reduced || voiceOver || visit.motionPaused }
@@ -76,7 +76,9 @@ struct VisitView: View {
       return
     }
     guard let awaySince else { return }
-    let editingDraft = editing || paper == .write || note != nil || preparingPictures || writingBack
+    let editingDraft =
+      editing || paper == .write || note != nil || preparingPictures || writingBack
+      || inspectingClock
     var transaction = Transaction(animation: nil)
     transaction.disablesAnimations = true
     withTransaction(transaction) {
@@ -139,6 +141,7 @@ struct VisitView: View {
   }
   @State private var foundDrawer = false
   @State private var privacy = false
+  @State private var inspectingClock = false
   private var still: Bool { reduced || visit.motionPaused }
   private func openDrawer() {
     if companion.unavailable {
@@ -383,7 +386,8 @@ struct VisitView: View {
       controls = .hidden
     }
     .onChange(
-      of: visit.soundscape(active: phase == .active && !editing && paper == nil && !bringing),
+      of: visit.soundscape(
+        active: phase == .active && !editing && !inspectingClock && paper == nil && !bringing),
       initial: true
     ) {
       _, choice in
@@ -626,7 +630,8 @@ struct VisitView: View {
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
         ambience: visit.ambience(
-          active: phase == .active && !editing && paper == nil && !bringing && openedPrint == nil,
+          active: phase == .active && !editing && !inspectingClock && paper == nil && !bringing
+            && openedPrint == nil,
           reduced: reduced),
         illumination: illumination
       )
@@ -680,6 +685,16 @@ struct VisitView: View {
         ).ignoresSafeArea()
       }
       if visit.place != .stone && !walking {
+        if visit.place == .room || visit.place == .chair {
+          WindowClock(
+            motion: motion, seated: visit.place == .chair, light: illumination,
+            still: still,
+            today: companion.chair.day?.date(MeaningfulDay.local).map(
+              MeaningfulDay.local.isDateInToday) ?? false
+          ) {
+            if companion.unavailable { editing = true } else { inspectingClock = true }
+          }
+        }
         PendantControl(motion: motion, seated: visit.place == .chair, brightness: illumination.lamp)
         {
           visit.send(.dim($0))
@@ -780,11 +795,17 @@ struct VisitView: View {
         }
       }
     }
+    .fullScreenCover(isPresented: $inspectingClock) {
+      DayView(model: companion, light: illumination, still: still)
+    }
     .sheet(isPresented: $privacy) {
       NavigationStack {
         List {
           Text(
             "Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
+          )
+          Text(
+            "Your chosen day stays on this device. Anyone using the unlocked app can inspect the clock. Optional reminders show Tenderwhile and a neutral message. Remove the date at the clock to cancel its reminder."
           )
           Text(
             "Open a saved item to delete it. Touch and hold the second chair to edit or remove its details. The stone keeps its own notes and recordings."
@@ -823,7 +844,7 @@ struct VisitView: View {
             editing = false
           }, about: { showChairMenu = false })
       } else {
-        ChairEditor(model: companion)
+        ChairEditor(model: companion, light: illumination, still: still)
       }
     }
     .sheet(
@@ -834,6 +855,9 @@ struct VisitView: View {
         List {
           Text(
             "Choose Sit with me to sit beside the second chair. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+          )
+          Text(
+            "Tap the brass clock or choose A day that matters in About this chair. Save one date or set a single quiet reminder. Tap the clock again to change or remove it."
           )
           Text(
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in Room settings."

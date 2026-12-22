@@ -136,6 +136,9 @@ enum ChairPhoto {
 }
 
 struct ChairEditor: View {
+  let light: Illumination
+  let still: Bool
+  @State private var dayOpen = false
   let model: Companion
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
@@ -147,7 +150,9 @@ struct ChairEditor: View {
   @State private var eraseAll = false
   @FocusState private var focus: Bool
 
-  init(model: Companion) {
+  init(model: Companion, light: Illumination, still: Bool) {
+    self.light = light
+    self.still = still
     self.model = model
     _draft = State(initialValue: model.chair.details)
   }
@@ -197,12 +202,19 @@ struct ChairEditor: View {
             ).foregroundStyle(.primary)
           }
         }
+        if !model.unavailable {
+          Button {
+            dayOpen = true
+          } label: {
+            Label("A day that matters", systemImage: "clock")
+          }
+        }
         if model.chair.isUnnamed && !model.unavailable {
           Button("Reset unnamed choice") { removing = true }
         } else if model.chair.details != Chair() && !model.unavailable {
           Button("Remove saved details", role: .destructive) { removing = true }
         }
-        if model.chair.hasKeepsakes && !model.unavailable {
+        if (model.chair.hasKeepsakes || model.chair.day != nil) && !model.unavailable {
           Button("Delete everything from this chair", role: .destructive) { eraseAll = true }
         }
         if failed {
@@ -235,8 +247,11 @@ struct ChairEditor: View {
           Button("Cancel", role: .cancel) {}
         }
     }
+    .fullScreenCover(isPresented: $dayOpen) {
+      DayView(model: model, light: light, still: still)
+    }
     .alert(
-      "Permanently delete the name, photograph, prints, writing on their backs, words and voice notes on this chair? Everything with the stone will stay.",
+      "Permanently delete the date, reminder, name, photograph, prints, writing on their backs, words and voice notes on this chair? Everything with the stone will stay.",
       isPresented: $eraseAll
     ) {
       Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
@@ -272,6 +287,7 @@ struct ChairEditor: View {
   private func save(_ value: Chair, erase: Bool = false) {
     do {
       try model.save(erase ? Chair() : model.chair.withDetails(value))
+      if erase { DayReminder.cancel() }
       dismiss()
     } catch { failed = true }
   }

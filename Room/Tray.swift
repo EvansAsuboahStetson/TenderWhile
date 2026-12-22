@@ -55,10 +55,10 @@ struct Tray: Codable, Equatable, Sendable {
 }
 
 public struct RoomRecord: Codable, Equatable, Sendable {
-  private(set) var version = 6
+  private(set) var version = 7
   public func upgraded() -> Self {
     var result = self
-    if version == 4 || version == 5 { result.version = 6 }
+    if (4...6).contains(version) { result.version = 7 }
     return result
   }
   public var chair: Chair
@@ -82,7 +82,7 @@ public struct RoomRecord: Codable, Equatable, Sendable {
     return result
   }
   public var valid: Bool {
-    version == 6 && (chair == Chair() || chair.valid) && tray.valid
+    version == 7 && (chair == Chair() || chair.valid) && tray.valid
   }
   mutating func keep(_ note: StoneNote, id: UUID, at date: Date) throws {
     switch note {

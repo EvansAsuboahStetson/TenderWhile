@@ -8,6 +8,22 @@ Tap the pendant to toggle it or slide vertically on the shade to dim it. A manua
 
 Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open Room settings in the close-up to toggle Slide sound (off by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
 
+## A day that matters
+
+Tap the brass clock in the room or choose A day that matters in the chair editor. Choose the upcoming date you want to mark. The close view shows its engraving and the clock catches a warmer light on that day. Ticking is optional and stops on interruption. Just remember the date saves locally without requesting notification access.
+
+The evening before and On the day use 7 PM local time. Choose a time sets a different time on the date itself. Check the preview and tap Remind me once to request permission. The reminder is a passive local notification with no sound or badge. Its message reads “Your room is here whenever you’re ready.” Delivery and visibility depend on iPhone settings. Opening it follows the usual visit rules. Reminders never renew automatically.
+
+Reopen the clock to change the date, cancel just the reminder, or remove both. Resetting chair details keeps the day. Deleting everything from the chair clears it and cancels the reminder. Anyone with access to the unlocked app can see the day.
+
+Run on an isolated Debug simulator with notification permission available. The second flow approves a sample reminder and cancels it.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -dayQA
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/day.yaml
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/reminder.yaml
+```
+
 ## Ending and resuming a visit
 
 Leave ends the visit and immediately covers the room in black. Enter Tenderwhile is available if you stay in the app. Switching away after Leave and reopening goes straight to the room. A fresh launch always starts at the entrance. The weather, footsteps and stone sounds default to off. Weather audio stops on interruption and requires a fresh opt-in.
@@ -99,7 +115,7 @@ Tap the blank sheet beside the stone to write. If a letter or collage occupies t
 In the writing menu, Keep privately slips the sheet into a drawer and saves to Words I’ve left without changing the tabletop. This drawer has the same access as the rest of the room. Let go discards only the unsaved draft after confirmation. Paper sound is off by default for each letter. Reduce Motion skips the folding animation and its sound. Regenerate the synthesized rustle with `python3 Tools/paper.py`.
 Cancel lets you discard an edited draft. Drafts are held in memory and are lost if the app closes. Words I’ve left shows dates and times, newest first. Open an entry to read or delete it. About this chair edits the same chair, so changing or removing its name or photo keeps its entries. Delete everything from this chair removes only the chair details and its entries after confirmation.
 
-The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 through 5 load without rewriting. The next save upgrades the record to version 6. Older builds cannot open a version 6 room. Previously kept entries stay on the chair because the old archive did not track which stone they came from. If an older build left a draft in an empty tray, the app offers to recover that previous stone explicitly. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
+The app sends no words or replies. Saved entries share the protected local chair file. Versions 1 through 6 load without rewriting. The next save upgrades the record to version 7. Older builds cannot open a version 7 room. Previously kept entries stay on the chair because the old archive did not track which stone they came from. If an older build left a draft in an empty tray, the app offers to recover that previous stone explicitly. Anyone with access to the unlocked app can read saved entries. The system keyboard, dictation and screenshots are outside the app’s storage controls.
 
 With a clean PaperQA simulator folder, an installed Debug build and Maestro, check both destinations using sample text. This flag is simulator-only.
 
