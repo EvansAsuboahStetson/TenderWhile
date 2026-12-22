@@ -25,3 +25,7 @@ MeaningfulDay stores a single civil date on the chair. DayView coordinates expli
 ## Their Places
 
 PlacesHome owns selection and recreates VisitView by stable place UUID. PlaceBook holds the opening choice and IDs. ChairFile keeps the existing Lake House files in place and scopes each other room to its own protected directory. A name is read from the chair, never used as a storage key. The original reminder keeps its existing identifier. New rooms receive distinct identifiers. Gallery windows use the bundled lake artwork and the creation preview uses empty furniture. Personal pictures and writing stay inside the room.
+
+## Environments
+
+RoomPreferences stores an optional Habitat. Absence resolves to Lake House and selecting Lake House clears only that field. Changing scenery leaves the PlaceBook, reminder identifiers and chair record untouched. RoomRenderer interpolates linear-light weights across the four seated views. The additional textures use the dressing and drawer coordinates of ChairArt. The familiar entrance and side walls receive reflected colour. Place sound uses a separate pair of window-anchored spatial sources and stops on interruption.

@@ -4,7 +4,7 @@ You’re free to miss them here.
 
 An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room light or follow local time. Leave returns to a neutral screen. Reopening starts at the entrance with the saved light, weather, lamp and keepsakes.
 
-Choose Tenderwhile → Switch places to open another Lake House, visit Just me or create a place. A name is optional. Pick light and weather in the live preview. Their Places shows the windows and the opening preference below them. By default the last place opens at the entrance. You can ask to choose each time or always open Just me. Selecting another place ends the current visit. Skip or Reduce Motion bypasses the window transition.
+Choose Tenderwhile → Switch places to open another place, visit Just me or create a place. A name is optional. Pick an environment, light and weather in the live preview. Their Places shows the windows and the opening preference below them. By default the last place opens at the entrance. You can ask to choose each time or always open Just me. Selecting another place ends the current visit. Skip or Reduce Motion bypasses the window transition.
 
 The original room keeps its existing files. Each additional place has separate chair details, pictures, letters, stone notes and recordings, date, reminder, weather, lamp and light. Anyone using the unlocked app can see the names and visit each place. Removing chair details does not delete the place. Sound stays opt-in.
 
@@ -308,3 +308,14 @@ The iPhone 18 Pro simulator restored Midnight Snow with the lamp off after relau
 The iPhone 18 Pro simulator preserved a seat and sample draft across Home and warm launch, then returned directly to the entrance after Leave and Home. The 63 Swift tests, repository checks and unsigned Release build passed. The five-minute boundary was tested with injected elapsed time. Physical device audio and lock-screen review remain pending.
 
 The chair panel update passed 63 Swift tests, the repository checks and the unsigned iOS Release build. Simulator walkthroughs covered an unset chair, the unnamed choice, naming, long-press editing, opening the drawer, explicit seating, and saving, reopening and deleting a sample letter. Physical touch and VoiceOver review remain pending.
+
+### Environments
+
+Choose Environment while creating a place or change it later in Tenderwhile → Room settings → Environment. While seated, tap the window to choose Lake House, Ocean House, Forest Cabin or City Apartment. Place sound is available there separately from Weather sound. Both start off. Leaving a visit or switching places silences them. Each place keeps its own scenery. The entrance and side walls share the same furniture layout, with light from the chosen environment. The views use photographic plates and procedural Metal effects.
+
+Rebuild the four synthesised loops with `python3.11 Tools/environments.py` (NumPy). Check the stereo assets with `python3 Checks/weather.py`. After installing a simulator Debug build, use a fresh test directory and run the following with Maestro on PATH.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)"
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/worldStudy Checks/environments.yaml
+```

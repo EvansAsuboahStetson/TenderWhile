@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DayView: View {
   let model: Companion
+  let habitat: Habitat
   let light: Illumination
   let still: Bool
   @Environment(\.dismiss) private var dismiss
@@ -23,8 +24,9 @@ struct DayView: View {
   private let calendar = MeaningfulDay.local
   private let cream = Color(red: 1, green: 0.93, blue: 0.8)
 
-  init(model: Companion, light: Illumination, still: Bool) {
+  init(model: Companion, habitat: Habitat, light: Illumination, still: Bool) {
     self.model = model
+    self.habitat = habitat
     self.light = light
     self.still = still
     let saved = model.chair.day
@@ -213,7 +215,7 @@ struct DayView: View {
       GeometryReader { proxy in
         ZStack {
           Color.black
-          if let image = Light.outlook[light.light] {
+          if let image = habitat.picture ?? Light.outlook[light.light] {
             Image(uiImage: image).resizable().scaledToFill().frame(
               width: proxy.size.width, height: proxy.size.height
             )

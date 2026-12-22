@@ -4,8 +4,28 @@ enum Light: String, CaseIterable, Codable, Sendable {
   case morning, amber, dusk, midnight
 }
 
+enum Habitat: String, Codable, CaseIterable, Sendable {
+  case lake = "Lake House"
+  case ocean = "Ocean House"
+  case forest = "Forest Cabin"
+  case city = "City Apartment"
+  var asset: String {
+    switch self {
+    case .lake: "Lake"
+    case .ocean: "Ocean"
+    case .forest: "Forest"
+    case .city: "City"
+    }
+  }
+}
+
 public struct RoomPreferences: Codable, Equatable, Sendable {
   private var version = 1
+  private var habitat: Habitat?
+  var environment: Habitat {
+    get { habitat ?? .lake }
+    set { habitat = newValue == .lake ? nil : newValue }
+  }
   var light: Light?
   var weather: Weather?
   var weatherLight: Light?
@@ -36,6 +56,8 @@ struct Visit: Equatable {
     case lighting(Light?)
     case weather(Weather?)
     case together(Together, reduced: Bool)
+    case environment(Habitat)
+    case toggleEnvironmentSound
     case toggleWeatherAudio
     case dim(Double)
     case automaticLamp
@@ -60,6 +82,11 @@ struct Visit: Equatable {
     scene = nil
     fromSeat = false
     sceneDimmer = nil
+  }
+  private(set) var environmentAudio = false
+  func environmentSound(active: Bool) -> Habitat? {
+    guard active, environmentAudio, place == .chair, !showingHelp, !motionPaused else { return nil }
+    return preferences.environment
   }
   private(set) var weatherAudio = false
   func soundscape(active: Bool) -> Weather? {
@@ -88,6 +115,7 @@ struct Visit: Equatable {
 
   // Losing focus silences playback, but isn't itself a new visit.
   mutating func interrupt() {
+    environmentAudio = false
     weatherAudio = false
     if place == .walking { send(.arrive) }
     landing = nil
@@ -171,6 +199,8 @@ struct Visit: Equatable {
         landing = nil
         if destination == .returnToRoom { send(.back) }
       case .interruptLanding: landing = nil
+      case .environment(let selection): preferences.environment = selection
+      case .toggleEnvironmentSound: environmentAudio.toggle()
       case .toggleWeatherAudio: weatherAudio.toggle()
       case .together(let choice, let reduced):
         guard place == .room || place == .chair else { return }

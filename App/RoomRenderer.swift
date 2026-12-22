@@ -11,6 +11,7 @@ final class RoomRenderer {
   private let dust: MTLRenderPipelineState
   private let atlas, side, outlook, olive, weatherAtlas: MTLTexture
 
+  private let habitats: [MTLTexture]
   private init?() async throws {
     guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(),
       let url = Bundle.main.url(forResource: "Relight", withExtension: "txt"),
@@ -39,6 +40,12 @@ final class RoomRenderer {
     target.destinationAlphaBlendFactor = .one
     dust = try await gpu.makeRenderPipelineState(descriptor: desc)
     let loader = MTKTextureLoader(device: gpu)
+    var scenes: [MTLTexture] = []
+    for name in ["Ocean", "Forest", "City", "Beside"] {
+      guard let cg = UIImage(named: name)?.cgImage else { return nil }
+      scenes.append(try await loader.newTexture(cgImage: cg, options: [.SRGB: false]))
+    }
+    habitats = scenes
     weatherAtlas = try await loader.newTexture(cgImage: weatherImage, options: [.SRGB: false])
     olive = try await loader.newTexture(cgImage: oliveImage, options: [.SRGB: false])
     side = try await loader.newTexture(cgImage: sideImage, options: [.SRGB: false])
@@ -60,6 +67,7 @@ final class RoomRenderer {
     let lighting = view.lighting
     let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
     view.weatherAudio?.orient(gaze)
+    view.surroundings?.orient(gaze)
     let heading = path.map { Double.pi + $0.turn + $0.sway } ?? pose.yaw
     let values = [
       view.weights,
@@ -74,7 +82,7 @@ final class RoomRenderer {
       SIMD4<Float>(
         Float(path?.rise ?? 0), Float(path?.progress ?? 1),
         Float(path?.reveal ?? 1), path == nil ? 0 : 1),
-      view.twilight,
+      view.twilight, view.habitat,
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -86,6 +94,7 @@ final class RoomRenderer {
     encoder.setFragmentTexture(weatherAtlas, index: 5)
     encoder.setFragmentTexture(view.closeTexture ?? companion, index: 6)
     encoder.setFragmentTexture(view.previous ?? companion, index: 7)
+    for (i, image) in habitats.enumerated() { encoder.setFragmentTexture(image, index: 8 + i) }
     values.withUnsafeBytes { buffer in
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
@@ -174,6 +183,8 @@ final class RoomSurface: MTKView {
       if oldValue.y == 0 && sky.y > 0 { stormStart = clock.elapsed }
     }
   }
+  weak var surroundings: WeatherAudio?
+  var habitat = SIMD4<Float>.zero
   weak var weatherAudio: WeatherAudio?
   private var lastPhase: Float = 0
   var stormPhase: Float {
@@ -250,11 +261,13 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   var morning, amber, dusk, midnight, lamp, sun, gold, blue: Double
   var rain, thunder, mist, snow: Double
   let weatherAudio: WeatherAudio
+  let surroundings: WeatherAudio?
+  var ocean, forest, city: Double
 
   init(
     scene: Together?, returning: Bool, fromSeat: Bool, framed: Bool, closeArt: UIImage?,
     weather: Weather?,
-    weatherAudio: WeatherAudio,
+    weatherAudio: WeatherAudio, habitat: Habitat, surroundings: WeatherAudio?,
     furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?,
     seated: Bool,
@@ -266,6 +279,10 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     self.framed = framed
     self.closeArt = closeArt
     self.weatherAudio = weatherAudio
+    self.surroundings = surroundings
+    ocean = habitat == .ocean ? 1 : 0
+    forest = habitat == .forest ? 1 : 0
+    city = habitat == .city ? 1 : 0
     rain = weather == .rain ? 1 : 0
     thunder = weather == .thunder ? 1 : 0
     mist = weather == .mist ? 1 : 0
@@ -287,7 +304,17 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   }
 
   typealias Four = AnimatablePair<Pair, Pair>
-  var animatableData: AnimatablePair<Four, AnimatablePair<Four, Four>> {
+  typealias Lighting = AnimatablePair<Four, AnimatablePair<Four, Four>>
+  var animatableData: AnimatablePair<Lighting, Four> {
+    get { .init(lightingData, .init(.init(ocean, forest), .init(city, 0))) }
+    set {
+      lightingData = newValue.first
+      ocean = newValue.second.first.first
+      forest = newValue.second.first.second
+      city = newValue.second.second.first
+    }
+  }
+  private var lightingData: Lighting {
     get {
       .init(
         .init(.init(morning, amber), .init(dusk, midnight)),
@@ -323,6 +350,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
 
   @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
     view.weatherAudio = weatherAudio
+    view.surroundings = surroundings
+    view.habitat = SIMD4(Float(ocean), Float(forest), Float(city), 0)
     view.sky = SIMD4(Float(rain), Float(thunder), Float(mist), Float(snow))
     view.furniture = furniture
     view.returning = returning

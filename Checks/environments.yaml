@@ -1,0 +1,49 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- tapOn: "Just sit"
+- tapOn:
+    text: "Skip"
+    optional: true
+- assertVisible: "Window"
+- takeScreenshot: lake
+- tapOn: "Window"
+- waitForAnimationToEnd
+- tapOn: "Environment"
+- waitForAnimationToEnd
+- tapOn: "Ocean House"
+- waitForAnimationToEnd
+- takeScreenshot: ocean
+- tapOn: "Window"
+- waitForAnimationToEnd
+- tapOn: "Environment"
+- waitForAnimationToEnd
+- tapOn: "Forest Cabin"
+- waitForAnimationToEnd
+- takeScreenshot: forest
+- tapOn: "Window"
+- waitForAnimationToEnd
+- tapOn: "Environment"
+- waitForAnimationToEnd
+- tapOn: "City Apartment"
+- waitForAnimationToEnd
+- takeScreenshot: city
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- tapOn: "Just me"
+- assertVisible: "Just sit"
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- tapOn: "Their Places"
+- assertVisible: "City Apartment"
+- takeScreenshot: separate
+- tapOn: "City Apartment"
+- assertVisible: "Just sit"
+- tapOn: "Just sit"
+- tapOn:
+    text: "Skip"
+    optional: true
+- assertVisible: "Window"
+- takeScreenshot: restored

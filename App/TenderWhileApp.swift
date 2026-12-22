@@ -70,6 +70,7 @@ struct VisitView: View {
       saveRoom()
       printFeedback.silence()
       weatherAudio.stop()
+      surroundings.stop()
       footsteps.stop()
       visit.interrupt()
       if next == .background && awaySince == nil { awaySince = .now }
@@ -222,6 +223,7 @@ struct VisitView: View {
   @State private var showChairMenu = false
   private enum ChairDestination { case letter, drawer }
   @State private var afterChair: ChairDestination?
+  @State private var surroundings = WeatherAudio()
   @State private var weatherAudio = WeatherAudio()
   @State private var footsteps = Footsteps()
   @State private var stoneSound = false
@@ -365,6 +367,7 @@ struct VisitView: View {
       // Coalesce a continuous lamp drag. Preset changes save immediately.
       if visit.preferences.light == lastSaved.light
         && visit.preferences.weather == lastSaved.weather
+        && visit.preferences.environment == lastSaved.environment
       {
         do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
       }
@@ -406,6 +409,13 @@ struct VisitView: View {
       _, choice in
       weatherAudio.play(choice)
     }
+    .onChange(
+      of: visit.environmentSound(
+        active: phase == .active && places.panel == nil && !editing && !inspectingClock
+          && paper == nil && !bringing), initial: true
+    ) { _, choice in
+      surroundings.playEnvironment(choice)
+    }
     .task(id: walking) {
       guard walking else {
         footsteps.stop()
@@ -428,6 +438,7 @@ struct VisitView: View {
     .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
     .onDisappear {
       weatherAudio.stop()
+      surroundings.stop()
       footsteps.stop()
       tracker.configure(.off)
     }
@@ -645,7 +656,8 @@ struct VisitView: View {
       Atmosphere(
         scene: visit.scene, returning: visit.returning, fromSeat: visit.fromSeat,
         framed: companion.framed,
-        weather: visit.weather, weatherAudio: weatherAudio,
+        weather: visit.weather, weatherAudio: weatherAudio, habitat: visit.preferences.environment,
+        surroundings: surroundings,
         furniture: companion.art, closeArt: companion.closeArt,
         motion: motion,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
@@ -683,9 +695,11 @@ struct VisitView: View {
             windowOptions(illumination)
           } label: {
             Color.clear.contentShape(Rectangle())
-          }.accessibilityLabel("Window").accessibilityHint("Change weather or time of day")
-            .frame(width: proxy.size.width * 0.42, height: proxy.size.height * 0.21)
-            .position(x: proxy.size.width * 0.47, y: proxy.size.height * 0.34)
+          }.accessibilityLabel("Window").accessibilityHint(
+            "Change environment, sound, weather or time of day"
+          )
+          .frame(width: proxy.size.width * 0.42, height: proxy.size.height * 0.21)
+          .position(x: proxy.size.width * 0.47, y: proxy.size.height * 0.34)
         }.ignoresSafeArea()
         ChairTarget(
           motion: motion, scene: visit.scene, chair: companion.chair,
@@ -818,7 +832,8 @@ struct VisitView: View {
       }
     }
     .fullScreenCover(isPresented: $inspectingClock) {
-      DayView(model: companion, light: illumination, still: still)
+      DayView(
+        model: companion, habitat: visit.preferences.environment, light: illumination, still: still)
     }
     .sheet(isPresented: $privacy) {
       NavigationStack {
@@ -869,7 +884,9 @@ struct VisitView: View {
             editing = false
           }, about: { showChairMenu = false })
       } else {
-        ChairEditor(model: companion, light: illumination, still: still)
+        ChairEditor(
+          model: companion, habitat: visit.preferences.environment, light: illumination,
+          still: still)
       }
     }
     .sheet(
@@ -882,7 +899,7 @@ struct VisitView: View {
             "Choose Sit with me to sit beside the second chair. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
-            "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Just me has its own room."
+            "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."
           )
           Text(
             "Tap the brass clock or choose A day that matters in About this chair. Save one date or set a single quiet reminder. Tap the clock again to change or remove it."
@@ -915,6 +932,28 @@ struct VisitView: View {
   }
 
   @ViewBuilder private func windowOptions(_ illumination: Illumination) -> some View {
+    Menu {
+      ForEach(Habitat.allCases, id: \.self) { habitat in
+        Button {
+          visit.send(.environment(habitat))
+        } label: {
+          if visit.preferences.environment == habitat {
+            Label(habitat.rawValue, systemImage: "checkmark")
+          } else {
+            Text(habitat.rawValue)
+          }
+        }
+      }
+    } label: {
+      Label("Environment", systemImage: "mountain.2")
+    }
+    if visit.place == .chair {
+      Toggle(
+        "Place sound",
+        isOn: Binding(
+          get: { visit.environmentAudio },
+          set: { if $0 != visit.environmentAudio { visit.send(.toggleEnvironmentSound) } }))
+    }
     if visit.scene == nil && visit.preferences.lamp != nil {
       Button("Automatic lamp") { visit.send(.automaticLamp) }
     }

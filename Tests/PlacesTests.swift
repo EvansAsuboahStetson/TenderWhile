@@ -87,3 +87,63 @@ import Testing
   #expect(try root.place(id).placeLabel() == "Example")
   #expect(try root.room() == RoomRecord())
 }
+
+@Test func environmentChangesOnlyTheSelectedPlacesScenery() throws {
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  let root = ChairFile(directory: dir)
+  let legacy = Data(
+    #"{"version":1,"lamp":0.37,"weather":"Rain","light":"amber","weatherLight":"morning"}"#.utf8)
+  let settings = try JSONDecoder().decode(RoomPreferences.self, from: legacy)
+  #expect(settings.environment == .lake)
+  try root.savePreferences(settings)
+  let id = UUID()
+  var chair = Chair(name: "Example", photo: Data([1]))
+  try chair.leave("Fixture", id: UUID(), at: .distantPast, onTable: true)
+  chair.day = MeaningfulDay(Date(), calendar: .current)
+  try root.createPlace(id, chair: chair, preferences: settings)
+  let room = root.place(id)
+  var record = try room.room()
+  try record.keep(.voice(Data([4, 5])), id: UUID(), at: .distantPast)
+  try room.write(record)
+  var visit = Visit(preferences: settings)
+  visit.send(.sit)
+  for world in [Habitat.ocean, .forest, .city, .lake] {
+    visit.send(.environment(world))
+    try room.savePreferences(visit.preferences)
+    var expected = settings
+    expected.environment = world
+    #expect(try room.loadPreferences() == expected)
+    #expect(try root.loadPreferences() == settings)
+    #expect(try room.room() == record)
+    #expect(visit.place == .chair)
+    #expect(visit.environmentSound(active: true) == nil)
+    visit.send(.toggleEnvironmentSound)
+    #expect(visit.environmentSound(active: true) == world)
+    #expect(visit.environmentSound(active: false) == nil)
+    visit.interrupt()
+  }
+  #expect(visit.preferences == settings)
+}
+
+@Test func changingSceneryDuringAVisitKeepsTheSceneAndRespectsSilence() {
+  var visit = Visit()
+  visit.send(.together(.beside, reduced: true))
+  let sky = visit.weather
+  visit.send(.environment(.forest))
+  #expect(visit.scene == .beside && visit.weather == sky)
+  #expect(visit.environmentSound(active: true) == nil)
+  visit.send(.toggleEnvironmentSound)
+  visit.send(.environment(.city))
+  #expect(visit.environmentSound(active: true) == .city)
+  #expect(visit.soundscape(active: true) == nil)
+  visit.send(.toggleMotion)
+  #expect(visit.environmentSound(active: true) == nil)
+  visit.send(.toggleMotion)
+  visit.send(.leave)
+  visit.send(.enter)
+  visit.send(.sit)
+  #expect(visit.environmentSound(active: true) == nil)
+  #expect(visit.preferences.environment == .city)
+  #expect(visit.followsTime)
+}

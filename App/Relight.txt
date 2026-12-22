@@ -205,6 +205,15 @@ float4 entrance(float2 screen, texture2d<float> atlas, texture2d<float> companio
         light*=1-ambient*aperture*shadePattern*(.46*daylight+.12);
         light+=ambient*w.w*float3(.009,.022,.048)*aperture*smoothstep(.48,1.,p.x)*(.52-shadePattern);
     }
+    // Light from the window behind the visitor reaches the entrance wall.
+    float3 world=params[9].xyz;
+    float projected=p.x+.35*p.y;
+    float slats=smoothstep(.08,.17,abs(fract(projected*3.)-.5));
+    float leaves=canopy(p*float2(8.,9.)+.13*sin(params[2].z*.54));
+    float reflectance=(1.-rim)*smoothstep(.08,.56,p.x);
+    light*=1.+reflectance*(world.x*float3(.20,.09,-.08)*slats+
+        world.y*(float3(.10,.06,-.20)-.52*leaves)+world.z*float3(-.32,-.17,.24));
+    light+=reflectance*(world.z*float3(.008,.021,.057)*slats+world.y*float3(.035,.011,.002)*leaves);
     float controls = .52*(1-smoothstep(0.0,.26,screen.y)) + .94*smoothstep(.62,.83,screen.y);
     controls=mix(controls,.38*(1-smoothstep(0.,.22,screen.y))+.91*smoothstep(.77,.94,screen.y),saturate(params[3].z/.405));
     return float4(mix(sqrt(saturate(light)),wall,controls),1);
@@ -393,10 +402,104 @@ float steam(float2 point, float time, float seed) {
         *smoothstep(.22,.8,density);
 }
 
+// Apertures use the actual jambs of each 2:3 plate. Weather stays behind the frames.
+float bandMask(float p, float a, float b) {
+    return smoothstep(a-.002,a+.002,p)*(1.-smoothstep(b-.002,b+.002,p));
+}
+float apertureFor(float2 p, int kind) {
+    if(kind==1) return bandMask(p.x,.29,.734)*bandMask(p.y,.19,.586);
+    if(kind==2) return bandMask(p.x,.218,.798)*bandMask(p.y,.291-.47*p.x,.571)
+        *(1.-bandMask(p.x,.491,.519))*(1.-bandMask(p.y,.163,.185))*(1.-bandMask(p.y,.287,.308));
+    return bandMask(p.x,.231,.89)*bandMask(p.y,.094,.588)
+        *(1.-bandMask(p.x,.499,.521))*(1.-bandMask(p.y,.256,.272))
+        *(1.-smoothstep(.048,.064,.112-length((p-float2(.868,.25))*float2(1.,1.5))));
+}
+
+float3 habitatView(texture2d<float> plate,int kind,float2 p,float4 w,float4 sky,float t,float pulse,float lamp) {
+    constexpr sampler s(coord::normalized,address::clamp_to_edge,filter::linear);
+    float paneMask=apertureFor(p,kind);
+    float rain=sky.x+.52*sky.y;
+    float2 q=p;
+    float3 bead=0.;
+    if(rain>0. && paneMask>0.) {
+        bead=droplets(p,t,38.,.46)+.53*droplets(p+.13,t,73.,.24);
+        q+=bead.xy*rain*paneMask*.009;
+    }
+    float3 radiance=0.;
+    float natural=1.-.72*w.z-.96*w.w;
+    if(kind==1) {
+        // Wave fronts compress towards the horizon. Foam breaks at the shoal.
+        float depth=saturate((p.y-.44)*7.);
+        float water=paneMask*bandMask(p.y,.444,.58)*(1.-smoothstep(.57,.60,p.y+.22*max(0.,p.x-.48)));
+        float phase=log(1.+depth*2.5)*21.-t*1.36+3.*sin(p.x*7.+.22*t);
+        float height=sin(phase)+.31*sin(phase*1.76+32.*p.x-t*.57);
+        float foam=smoothstep(.69,1.26,height)*canopy(float2(p.x*96.,p.y*160.-t*1.8));
+        radiance+=water*natural*foam*float3(.37,.37,.34)*depth;
+        float reflection=exp(-abs(p.x-.406)*27.)*water*smoothstep(.32,1.,height);
+        radiance+=natural*float3(.5,.29,.11)*reflection;
+        float caustic=sin(phase*.35+canopy(p*26.)*3.);
+        radiance+=natural*float3(.043,.025,.01)*(.5+.5*caustic)*bandMask(p.y,.62,.73);
+    } else if(kind==2) {
+        float2 stove=(p-float2(.14,.515))*float2(14.,25.);
+        float flicker=canopy(float2(p.x*64.+sin(t*4.),p.y*38.+t*4.6));
+        float heat=.78+.13*sin(t*5.3)+.09*sin(t*8.7);
+        float flame=bandMask(p.x,.108,.175)*bandMask(p.y,.491,.54)*smoothstep(.32,.74,flicker+stove.y*.52);
+        radiance+=float3(1.,.31,.025)*(flame*heat+.28*exp(-dot(stove,stove))*heat);
+        radiance+=float3(.13,.038,.004)*heat*exp(-length((p-float2(.14,.596))*float2(6.,10.)));
+        float shaft=canopy(float2((p.x+1.48*p.y)*11.+.36*sin(t*.63),t*.09));
+        radiance+=float3(.16,.085,.022)*natural*shaft*exp(-abs(p.x+1.48*p.y-1.06)*9.)*paneMask;
+    } else {
+        // Headlights and tail lights follow opposing perspective lanes below the skyline.
+        float depth=saturate((p.y-.50)*11.);
+        if(depth>0. && p.y<.59) {
+            for(int i=0;i<2;i++) {
+                float x=.763-depth*(i==0?.108:.034);
+                float lane=exp(-abs(p.x-x)*270.);
+                float beat=fract(log(1.+depth*3.)*6.+(i==0?-t:t)*.79);
+                float pointLight=lane*exp(-abs(beat-.5)*17.);
+                radiance+=pointLight*(i==0?float3(1.,.87,.52):float3(1.,.065,.007));
+            }
+        }
+        float traffic=.5+.5*sin(t*.83+p.x*29.);
+        radiance+=float3(.085,.021,.006)*traffic*bandMask(p.y,.60,.70)*exp(-abs(p.x-.743)*24.);
+    }
+    float3 raw=plate.sample(s,q).rgb;
+    float3 c=raw*raw;
+    float luma=dot(c,float3(.26,.67,.07));
+    float3 day=kind==3 ? c*1.45+paneMask*float3(.24,.23,.19)*sqrt(luma) : mix(c,float3(luma),.29)*float3(.98,1.14,1.28);
+    float3 sunset=kind==3 ? c*float3(1.52,1.12,.92)+paneMask*float3(.29,.115,.05)*luma : c;
+    float3 dusk=kind==3 ? c : mix(c,float3(luma),.48)*float3(.47,.38,.64);
+    float3 night=mix(c,float3(luma),.78)*float3(.024,.065,.15);
+    if(kind==3) {
+        float lit=smoothstep(.14,.51,raw.r-raw.b)*paneMask;
+        night=mix(c*float3(.16,.25,.44),c,lit);
+        radiance+=lit*c*.16*sin(t*.56+hash21(floor(p*float2(110.,138.)))*65.);
+    }
+    c=day*w.x+sunset*w.y+dusk*w.z+night*w.w;
+    float2 lampPoint=(p-float2(.87,.252))*float2(1.,1.5);
+    float shade=1.-smoothstep(.05,.079,length(lampPoint));
+    c=mix(c,raw*raw*(.16+.84*lamp),shade);
+    c+=lamp*float3(.16,.077,.02)*exp(-dot(lampPoint,lampPoint)*19.);
+    if(kind==2) {
+        float shadeMotion=canopy(p*float2(21.,15.)+float2(sin(t*.61)*.39,t*.054));
+        c*=1.+.32*(shadeMotion-.5)*natural*(paneMask+bandMask(p.y,.60,.78));
+    }
+    c+=radiance;
+    if(paneMask>0.) {
+        float fog=canopy(p*float2(5.,13.)+float2(.08*t,0.));
+        c=mix(c,float3(.59,.65,.69),paneMask*(sky.z*(.16+.34*fog)+sky.w*.09));
+        c+=paneMask*(rain*bead.z*.32+sky.y*pulse*float3(.37,.42,.58));
+        if(sky.w>0.) c+=paneMask*sky.w*(flurry(p,t,23.,1.12,.04)+flurry(p,t,12.,.95,.08))*.72;
+    }
+    return c;
+}
+
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
                          texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
                          texture2d<float> companion [[texture(4)]], texture2d<float> scenery [[texture(5)]],
                          texture2d<float> closeArt [[texture(6)]], texture2d<float> previous [[texture(7)]],
+                         texture2d<float> ocean [[texture(8)]], texture2d<float> forest [[texture(9)]],
+                         texture2d<float> city [[texture(10)]], texture2d<float> props [[texture(11)]],
                          constant float4 *params [[buffer(0)]]) {
     float4 path=params[7]; // eye height, approach, opening dissolve, active
     float yaw=params[4].x+params[4].y;
@@ -418,6 +521,8 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                 + w.z*float3(.34,.17,.14) + w.w*float3(.075,.078,.09);
     float delta=params[2].x-dot(w,float4(0,.88,.68,.46));
     float3 rgb=0;
+    float3 worlds=params[9].xyz;
+    float other=saturate(dot(worlds,float3(1.)));
     float separation=abs(angle-M_PI_F);
     // Keep the side-wall dissolve outside the chair during the scripted glance.
     if(path.w>0.) separation=max(0.,separation-abs(yaw-M_PI_F));
@@ -428,6 +533,7 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         float arc=.43*min(offset,.4)+.29*max(0.,offset-.4);
         float2 uv=float2(.5+sign(angle-M_PI_F)*arc,.46+.92*(y/max(.86,cos(offset))-pitch));
         rgb=(angle<M_PI_F ? panel(side,uv,w) : panel(olive,uv,w))*(1+.35*delta);
+        rgb*=1.+worlds.x*float3(.16,.09,.01)+worlds.y*float3(-.18,-.12,-.26)+worlds.z*float3(-.31,-.17,.22);
     }
     if(separation<.56) {
         float a=angle-M_PI_F;
@@ -446,7 +552,9 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         float4 sky=params[5];
         float amount=dot(sky,float4(1));
         float pulse=stormGlow(params[4].w);
-        float3 seat=windowView(outlook,uv,w,t);
+        float3 seat=0.;
+        if(other<1.) {
+        seat=windowView(outlook,uv,w,t);
         if(amount>.001) {
             float mask=pane(uv);
             if(mask>0.) {
@@ -454,6 +562,11 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                 seat=mix(seat,vista,mask*saturate(amount));
             }
         }
+        seat*=1.-other;
+        }
+        if(worlds.x>0.) seat+=worlds.x*habitatView(ocean,1,uv,w,sky,t,pulse,params[2].x);
+        if(worlds.y>0.) seat+=worlds.y*habitatView(forest,2,uv,w,sky,t,pulse,params[2].x);
+        if(worlds.z>0.) seat+=worlds.z*habitatView(city,3,uv,w,sky,t,pulse,params[2].x);
         constexpr sampler chairSampler(coord::normalized,address::clamp_to_zero,filter::linear);
         bool together=params[6].x>.5;
         float2 nearUV=uv;
@@ -480,6 +593,18 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
             furniture=mix(previous.sample(chairSampler,nearUV),furniture,params[6].y);
         float3 tint=w.x*float3(1)+w.y*float3(1,.69,.39)+w.z*float3(.75,.55,.56)+w.w*float3(.36,.37,.49);
         tint+=sky.x*float3(-.06,.065,.087)+sky.w*float3(.10,.076,.033);
+        // The lake plate has a built-in table. Other rooms share the walnut table
+        // from Beside under the same drawer, tray and paper projection.
+        if(other>0. && (!together || (path.z<1. && params[6].w>.5))) {
+            float2 local=(uv-float2(.641,.593))/float2(.414,.296);
+            float support=other*(together ? 1.-path.z : 1.);
+            seat*=1.-.53*support*exp(-length((uv-float2(.84,.868))*float2(5.,22.)));
+            if(all(local>=0.) && all(local<=1.)) {
+                float4 desk=props.sample(nearSampler,(float2(670.,93.)+local*float2(534.,490.))/1254.);
+                float3 wood=desk.rgb*tint;
+                seat=mix(seat,wood*wood,desk.a*support);
+            }
+        }
         float3 material=saturate(furniture.rgb/max(.001,furniture.a))*tint;
         if(together) {
             float warmth=params[2].x*exp(-length((nearUV-float2(.72,.62))*float2(1.,2.)));
@@ -499,6 +624,11 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                 (sky.x*float3(.082,.092,.13)+sky.w*float3(.105,.126,.17)+sky.z*float3(.18,.12,.055));
             material=base*cast;
         }
+        if(worlds.y>0.) {
+            float firelight=.8+.12*sin(t*5.3)+.08*sin(t*8.7);
+            material+=worlds.y*firelight*float3(.18,.068,.012)*exp(-length((nearUV-float2(.14,.51))*4.));
+        }
+        material*=1.+worlds.z*float3(-.10,-.04,.08)+worlds.x*float3(.055,.025,.01);
         seat=mix(seat,material*material,furniture.a);
         if(together && sky.z>0. && params[2].w>0.) {
             float2 rim=params[6].z>.5 ? float2(.641,.622) : float2(.525,.633);
