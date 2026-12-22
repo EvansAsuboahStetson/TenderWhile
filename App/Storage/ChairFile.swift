@@ -120,6 +120,14 @@ struct ChairFile {
     static var live: ChairFile {
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA") {
+          if let index = CommandLine.arguments.firstIndex(of: "-placesQA") {
+            let suffix =
+              CommandLine.arguments.dropFirst(index + 1).first.flatMap(UUID.init(uuidString:))?
+              .uuidString ?? ""
+            return ChairFile(
+              directory: URL.applicationSupportDirectory.appendingPathComponent(
+                "PlacesQA" + suffix, isDirectory: true))
+          }
           if CommandLine.arguments.contains("-dayQA") {
             return ChairFile(
               directory: URL.applicationSupportDirectory.appendingPathComponent(
@@ -171,3 +179,59 @@ struct ChairFile {
     }
   }
 #endif
+
+// The original files stay at the root. The index contains only identifiers and opening policy.
+extension ChairFile {
+  private var indexURL: URL { directory.appendingPathComponent("places.json") }
+
+  func places() throws -> PlaceBook {
+    let data: Data
+    do { data = try Data(contentsOf: indexURL) } catch CocoaError.fileReadNoSuchFile {
+      return PlaceBook()
+    }
+    let book = try JSONDecoder().decode(PlaceBook.self, from: data)
+    guard book.valid else { throw Failure.invalid }
+    return book
+  }
+
+  func savePlaces(_ book: PlaceBook) throws {
+    guard book.valid else { throw Failure.invalid }
+    if try places() != book { try writeProtected(book, to: indexURL) }
+  }
+
+  func place(_ id: UUID) -> ChairFile {
+    id == PlaceBook.lake
+      ? self
+      : ChairFile(directory: directory.appendingPathComponent(id.uuidString, isDirectory: true))
+  }
+
+  func createPlace(_ id: UUID, chair: Chair, preferences: RoomPreferences) throws {
+    var book = try places()
+    let destination = place(id)
+    guard !book.ids.contains(id),
+      !FileManager.default.fileExists(atPath: destination.directory.path)
+    else { throw Failure.invalid }
+    _ = try protectedDirectory()
+    do {
+      try destination.write(RoomRecord(chair: chair.normalized))
+      try destination.savePreferences(preferences)
+      book.additional.append(id)
+      book.last = id
+      try savePlaces(book)
+    } catch {
+      try? FileManager.default.removeItem(at: destination.directory)
+      throw error
+    }
+  }
+
+  // Never decode the photographs, recordings or letters for the picker.
+  func placeLabel() throws -> String {
+    struct LabelRecord: Decodable {
+      struct Details: Decodable { let name: String }
+      let chair: Details
+    }
+    do {
+      return try JSONDecoder().decode(LabelRecord.self, from: Data(contentsOf: file)).chair.name
+    } catch CocoaError.fileReadNoSuchFile { return "" }
+  }
+}

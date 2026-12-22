@@ -3,7 +3,8 @@ import PhotosUI
 import SwiftUI
 
 @Observable @MainActor final class Companion {
-  private let store: any ChairStore
+  let store: ChairFile
+  let reminder: DayReminder
   private(set) var room = RoomRecord()
   var chair: Chair { room.chair }
   var tray: Tray { room.tray }
@@ -31,10 +32,11 @@ import SwiftUI
   private let makeID: () -> UUID
   private let now: () -> Date
   init(
-    store: any ChairStore, makeID: @escaping () -> UUID = UUID.init,
+    store: ChairFile, placeID: UUID, makeID: @escaping () -> UUID = UUID.init,
     now: @escaping () -> Date = Date.init
   ) {
     self.store = store
+    self.reminder = DayReminder(place: placeID)
     self.makeID = makeID
     self.now = now
   }
@@ -287,7 +289,7 @@ struct ChairEditor: View {
   private func save(_ value: Chair, erase: Bool = false) {
     do {
       try model.save(erase ? Chair() : model.chair.withDetails(value))
-      if erase { DayReminder.cancel() }
+      if erase { model.reminder.cancel() }
       dismiss()
     } catch { failed = true }
   }

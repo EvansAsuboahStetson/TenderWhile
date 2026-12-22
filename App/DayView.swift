@@ -69,7 +69,7 @@ struct DayView: View {
           error = "Choose a future time or just remember the date."
           return
         }
-        guard try await DayReminder.authorize() else {
+        guard try await model.reminder.authorize() else {
           error =
             "Notifications are off. You can choose Just remember the date, or allow notifications in iPhone Settings."
           return
@@ -77,7 +77,7 @@ struct DayView: View {
         let previous = model.chair.day
         try change(selection)
         do {
-          try await DayReminder.schedule(fire)
+          try await model.reminder.schedule(fire)
         } catch {
           try change(previous)
           self.error =
@@ -86,7 +86,7 @@ struct DayView: View {
         }
       } else {
         try change(selection)
-        DayReminder.cancel()
+        model.reminder.cancel()
       }
       if !still { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
       dismiss()
@@ -231,7 +231,7 @@ struct DayView: View {
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
     .onAppear { withAnimation(still ? nil : .easeOut(duration: 0.64)) { arrived = true } }
     .task(id: phase) {
-      if phase == .active { pending = await DayReminder.pending() } else { ticking = false }
+      if phase == .active { pending = await model.reminder.pending() } else { ticking = false }
     }
     .onChange(of: ticking) { _, enabled in
       tick?.stop()
