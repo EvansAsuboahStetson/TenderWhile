@@ -6,20 +6,36 @@ appId: com.evansasuboah.tenderwhile.dev
 - takeScreenshot: firstTap
 - tapOn: "Leave it unnamed"
 - tapOn: "Second chair"
-- tapOn: "Second chair"
-- assertVisible: "Write your own"
+- assertVisible: "Leave some words"
 - tapOn: "About this chair"
 - tapOn: "Give it a name"
 - tapOn: "Name"
 - inputText: "Mum"
-- hideKeyboard
+- waitForAnimationToEnd
+- pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: "Save"
 - assertVisible: "Second chair"
 - takeScreenshot: named
+- longPressOn: "Second chair"
+- assertVisible: "Remove name"
+- tapOn: "Cancel"
 - tapOn: "Second chair"
-- assertVisible: "Mum"
+- assertVisible: "Sit with Mum"
+- assertVisible: "Leave some words"
+- assertVisible: "Bring a memory"
+- assertNotVisible: "Words I’ve left"
+- takeScreenshot: quietPanel
+- tapOn: "Bring a memory"
+- assertVisible: "Photo collage.*"
+- tapOn: "Back"
+- tapOn: "Second chair"
+- tapOn: "Sit with Mum"
+- assertVisible: "Stay a little longer"
+- tapOn: "Second chair"
 - tapOn: "About this chair"
 - tapOn: "Remove name"
+- waitForAnimationToEnd
 - tapOn: "Save"
 - tapOn: "Remove saved details"
 - assertVisible: "Second chair"

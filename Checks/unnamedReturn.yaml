@@ -2,10 +2,10 @@ appId: com.evansasuboah.tenderwhile.dev
 ---
 - tapOn: "Just sit"
 - tapOn: "Second chair"
-- tapOn: "Second chair"
-- tapOn: "Write your own"
+- tapOn: "Leave some words"
 - assertVisible: "Leave here"
 - tapOn: "Cancel"
+- tapOn: "Second chair"
 - tapOn: "About this chair"
 - tapOn: "Reset unnamed choice"
 - tapOn: "Reset choice"

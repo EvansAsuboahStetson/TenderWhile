@@ -177,7 +177,9 @@ struct VisitView: View {
       }
     } catch { failed = true }
   }
-  @State private var showWords = false
+  @State private var showChairMenu = false
+  private enum ChairDestination { case letter, drawer }
+  @State private var afterChair: ChairDestination?
   @State private var weatherAudio = WeatherAudio()
   @State private var footsteps = Footsteps()
   @State private var stoneSound = false
@@ -639,18 +641,12 @@ struct VisitView: View {
               paper = companion.chair.paperID == nil ? .write : .read
             }
           }, tray: { visit.send(.hold) }, drawer: openDrawer,
-          sit: {
-            if !companion.chair.hasChosenSeat || companion.unavailable {
-              editing = true
-            } else if visit.scene == nil {
-              together(.beside)
-            } else {
-              showWords = true
-              editing = true
-            }
+          openChair: {
+            showChairMenu = companion.chair.hasChosenSeat && !companion.unavailable
+            editing = true
           },
           edit: {
-            showWords = false
+            showChairMenu = false
             editing = true
           }
         ).ignoresSafeArea()
@@ -746,9 +742,30 @@ struct VisitView: View {
           }
       }
     }
-    .sheet(isPresented: $editing, onDismiss: { showWords = false }) {
-      if showWords {
-        ChairMenu(model: companion, selected: visit.scene, choose: together) { showWords = false }
+    .sheet(
+      isPresented: $editing,
+      onDismiss: {
+        showChairMenu = false
+        defer { afterChair = nil }
+        guard visit.place == .chair else { return }
+        switch afterChair {
+        case .drawer: openDrawer()
+        case .letter: paper = .write
+        case nil: break
+        }
+      }
+    ) {
+      if showChairMenu {
+        ChairMenu(
+          model: companion, selected: visit.scene, choose: together,
+          write: {
+            afterChair = .letter
+            editing = false
+          },
+          memory: {
+            afterChair = .drawer
+            editing = false
+          }, about: { showChairMenu = false })
       } else {
         ChairEditor(model: companion)
       }
@@ -766,7 +783,7 @@ struct VisitView: View {
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in Room settings."
           )
           Text(
-            "Tap the second chair to add a name or photograph. Tap again to sit together. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
+            "Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
           )
           Text(
             "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Open Room settings to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."

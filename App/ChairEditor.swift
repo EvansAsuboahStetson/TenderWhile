@@ -276,7 +276,7 @@ struct ChairTarget: View {
   let motion: SeatMotion?
   let scene: Together?
   let chair: Chair
-  let paper, tray, drawer, sit, edit: () -> Void
+  let paper, tray, drawer, openChair, edit: () -> Void
   private var together: Bool { scene != nil }
 
   var body: some View {
@@ -290,14 +290,23 @@ struct ChairTarget: View {
       let framed = scene == .morning
       let sheet = chair.tableSheet != nil
       Group {
-        Button(action: sit) { Color.clear.contentShape(Rectangle()) }
+        Color.clear.contentShape(Rectangle())
+          .gesture(
+            LongPressGesture().exclusively(before: TapGesture()).onEnded { action in
+              switch action {
+              case .first: edit()
+              case .second: openChair()
+              }
+            }
+          )
+          .accessibilityElement()
+          .accessibilityAddTraits(.isButton)
           .accessibilityLabel("Second chair")
           .accessibilityHint(
-            chair.hasChosenSeat && !together
-              ? chair.invitation + ". Touch and hold to edit." : "About this chair"
+            chair.hasChosenSeat ? "Open chair options. Touch and hold to edit." : "About this chair"
           )
+          .accessibilityAction { openChair() }
           .accessibilityAction(named: "About this chair", edit)
-          .contextMenu { Button("About this chair", action: edit) }
           .frame(width: w * 0.41, height: h * 0.22)
           .position(project(together ? 456 : 540, 1464, gaze, proxy.size))
         if chair.photo != nil {

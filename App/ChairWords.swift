@@ -4,62 +4,44 @@ struct ChairMenu: View {
   let model: Companion
   let selected: Together?
   let choose: (Together) -> Void
-  let about: () -> Void
+  let write, memory, about: () -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
-  @State private var opening: Opening?
   @State private var archive = false
-  private struct Opening: Identifiable {
-    let text: String
-    var id: String { text }
-  }
-  static let lines = ["I miss you", "Something happened today", "I wish I could tell you"]
+
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 4) {
           TogetherMenu(chair: model.chair, selected: selected, choose: choose)
-          Text("What would you like to leave here?").font(.title2.weight(.light))
-          VStack(spacing: 0) {
-            ForEach(Self.lines, id: \.self) { line in
-              row(line) { opening = Opening(text: line + " ") }
-              Divider()
-            }
-            row("Write your own") { opening = Opening(text: "") }
-          }
-          .padding(.horizontal, 16).background(
-            .thinMaterial, in: RoundedRectangle(cornerRadius: 20))
+            .font(.system(.title3, design: .serif))
+          Divider().padding(.vertical, 5)
+          row("Leave some words", "pencil.line", action: write)
+          row("Bring a memory", "photo.on.rectangle.angled", action: memory)
           if !model.chair.words.isEmpty {
-            Button {
-              archive = true
-            } label: {
-              Label("Words I’ve left", systemImage: "envelope.open").frame(minHeight: 44)
-            }
+            row("Words I’ve left", "envelope.open") { archive = true }
           }
-          Button("About this chair", action: about).frame(minHeight: 44)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(
-          .vertical, 14)
+          Divider().padding(.vertical, 5)
+          row("About this chair", "info.circle", action: about)
+        }.padding(.horizontal, 26).padding(.vertical, 10)
       }
+      .scrollBounceBehavior(.basedOnSize)
       .navigationTitle(model.chair.name.isEmpty ? "This chair" : model.chair.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
     }
-    .presentationDetents([.fraction(model.chair.words.isEmpty ? 0.63 : 0.72), .large])
+    .presentationDetents([.height(model.chair.words.isEmpty ? 325 : 380), .large])
     .tint(.primary)
     .presentationBackground { Rectangle().fill(.thinMaterial).overlay(Color.orange.opacity(0.055)) }
-    .sheet(item: $opening) { start in
-      WordPage(model: model, start: start.text) { dismiss() }
-    }
     .sheet(isPresented: $archive) {
       WordsArchive(model: model) { dismiss() }
     }
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
   }
-  private func row(_ title: String, action: @escaping () -> Void) -> some View {
+  private func row(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Text(title).multilineTextAlignment(.leading).frame(
-        maxWidth: .infinity, minHeight: 52, alignment: .leading
-      ).contentShape(Rectangle())
+      Label(title, systemImage: icon).multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
     }
   }
 }

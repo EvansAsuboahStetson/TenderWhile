@@ -5,21 +5,31 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Give it a name"
 - tapOn: "Name"
 - inputText: "Sample"
-- hideKeyboard
+- waitForAnimationToEnd
+- pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: "Save"
 - tapOn: "Second chair"
-- tapOn: "Second chair"
+- assertVisible: "Sit with Sample"
+- tapOn: "Leave some words"
+- tapOn: "Opening lines"
 - assertVisible: "Something happened today"
 - takeScreenshot: wordsMenu
 - tapOn: "I miss you"
 - takeScreenshot: wordsPage
-- tapOn: "Cancel"
-- tapOn: "Write your own"
-- inputText: "Discard sample"
+- waitForAnimationToEnd
 - tapOn: "Cancel"
 - tapOn: "Discard"
+- tapOn: "Second chair"
+- tapOn: "Leave some words"
+- inputText: "Discard sample"
+- waitForAnimationToEnd
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- tapOn: "Second chair"
 - assertNotVisible: "Words I’ve left"
-- tapOn: "Write your own"
+- tapOn: "Leave some words"
 - inputText: "Example 123"
+- waitForAnimationToEnd
 - tapOn: "Leave here"
 - assertVisible: "Second chair"
