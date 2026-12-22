@@ -8,6 +8,7 @@ public struct RoomPreferences: Codable, Equatable, Sendable {
   private var version = 1
   var light: Light?
   var weather: Weather?
+  var weatherLight: Light?
   var lamp: Double?
   public init() {}
   public var valid: Bool {
@@ -76,8 +77,13 @@ struct Visit: Equatable {
     dimmer ?? light.pendant
   }
 
+  private var presetLight: Light? {
+    if scene == nil, weather != nil, let selected = preferences.weatherLight { return selected }
+    return weather?.light ?? override
+  }
+
   func light(at localHour: Int) -> Light {
-    Illumination.clock(Double(localHour), preset: weather?.light ?? override).light
+    Illumination.clock(Double(localHour), preset: presetLight).light
   }
 
   // Losing focus silences playback, but isn't itself a new visit.
@@ -178,10 +184,12 @@ struct Visit: Equatable {
       case .weather(let sky):
         guard place != .walking else { return }
         endScene()
+        preferences.weatherLight = nil
         preferences.weather = sky
       case .lighting(let value):
         guard place != .walking else { return }
         endScene()
+        preferences.weatherLight = nil
         preferences.weather = nil
         preferences.light = value
       case .dim(let value):
@@ -209,7 +217,7 @@ extension Visit {
       let time = calendar.dateComponents([.hour, .minute, .second], from: date)
       let hour =
         Double(time.hour ?? 0) + Double(time.minute ?? 0) / 60 + Double(time.second ?? 0) / 3600
-      result = .clock(hour, preset: weather?.light ?? override)
+      result = .clock(hour, preset: presetLight)
     }
     if let dimmer { result.lamp = dimmer }
     return result

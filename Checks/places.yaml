@@ -1,0 +1,54 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- assertVisible: "Their Places"
+- takeScreenshot: switcher
+- tapOn: "Their Places"
+- takeScreenshot: gallery
+- tapOn: "Create a place"
+- takeScreenshot: create
+- tapOn: "Name .*"
+- inputText: "Sample"
+- pressKey: Enter
+- tapOn: "Weather.*"
+- tapOn: "Rain"
+- takeScreenshot: atmosphere
+- tapOn: "Create place"
+- assertVisible: "Sit with Sample"
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- assertVisible: "Their Places"
+- tapOn: "Just me"
+- assertVisible: "Just sit"
+- assertNotVisible: "Sit with Sample"
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- assertVisible: "Their Places"
+- tapOn: "Their Places"
+- takeScreenshot: together
+- tapOn: "Sample"
+- assertVisible: "Sit with Sample"
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- tapOn: "Their Places"
+- tapOn: "Opening preference.*"
+- waitForAnimationToEnd
+- tapOn: "Ask me who I want to sit with"
+- tapOn: "Back"
+- tapOn: "Leave"
+- assertVisible: "Enter Tenderwhile"
+- pressKey: Home
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: false
+- assertVisible: "Who would you like to spend time with.*"
+- assertNotVisible: "Sit with Sample"
+- tapOn: "Just me"
+- assertVisible: "Just sit"
+- assertNotVisible: "Sit with Sample"

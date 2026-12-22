@@ -4,7 +4,7 @@ import SwiftUI
   @Environment(\.scenePhase) private var phase
   var body: some Scene {
     WindowGroup {
-      VisitView().overlay {
+      PlacesHome().overlay {
         if phase != .active { Color.black.ignoresSafeArea() }
       }
     }
@@ -26,7 +26,7 @@ struct VisitView: View {
   @State private var controls = SceneControls.visible
   private var inScene: Bool {
     visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing && paper == nil
-      && !bringing && !privacy && !inspectingClock
+      && !bringing && !privacy && !inspectingClock && places.panel == nil
       && phase == .active
   }
   private var keepVisible: Bool { reduced || voiceOver || visit.motionPaused }
@@ -86,6 +86,7 @@ struct VisitView: View {
         after: awaySince.duration(to: .now).components.seconds, protectingDraft: editingDraft)
       {
         resetVisitControls()
+        places.reopen()
       }
       clockStart = Date()
       self.awaySince = nil
@@ -97,9 +98,11 @@ struct VisitView: View {
   private var settingsFile: ChairFile? {
     #if DEBUG && targetEnvironment(simulator)
       let args = CommandLine.arguments
-      if args.contains("-chairQA") && !args.contains("-settingsQA") { return nil }
+      if args.contains("-chairQA") && !args.contains("-settingsQA") && !args.contains("-placesQA") {
+        return nil
+      }
     #endif
-    return ChairFile.live
+    return file
   }
   private func restoreRoom() {
     guard lastSaved == nil else { return }
@@ -128,7 +131,16 @@ struct VisitView: View {
     #endif
     return lastSaved != nil && phase == .active && visit.place != .outside && visit.followsTime
   }
-  @State private var companion = Companion(store: ChairFile.live)
+  let places: Places
+  let file: ChairFile
+  @State private var companion: Companion
+
+  init(places: Places, id: UUID) {
+    self.places = places
+    let scoped = places.root.place(id)
+    self.file = scoped
+    _companion = State(initialValue: Companion(store: scoped, placeID: id))
+  }
   private enum Paper: String, Identifiable {
     case write, read, drawer
     var id: String { rawValue }
@@ -284,7 +296,7 @@ struct VisitView: View {
     }
     .task {
       restoreRoom()
-      try? ChairFile.live.clearCapture()
+      try? file.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-memoryQA")
@@ -387,7 +399,8 @@ struct VisitView: View {
     }
     .onChange(
       of: visit.soundscape(
-        active: phase == .active && !editing && !inspectingClock && paper == nil && !bringing),
+        active: phase == .active && places.panel == nil && !editing && !inspectingClock
+          && paper == nil && !bringing),
       initial: true
     ) {
       _, choice in
@@ -430,6 +443,14 @@ struct VisitView: View {
         }.accessibilityLabel("Help")
         Spacer()
         Menu {
+          Button("Switch places") {
+            saveRoom()
+            guard !settingsFailure else { return }
+            visit.interrupt()
+            printFeedback.silence()
+            places.paused = visit.motionPaused
+            places.browse()
+          }
           Menu("Room settings") {
             if visit.place == .stone {
               Toggle("Slide sound", isOn: $slideSound)
@@ -630,7 +651,8 @@ struct VisitView: View {
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
         ambience: visit.ambience(
-          active: phase == .active && !editing && !inspectingClock && paper == nil && !bringing
+          active: phase == .active && places.panel == nil && !editing && !inspectingClock
+            && paper == nil && !bringing
             && openedPrint == nil,
           reduced: reduced),
         illumination: illumination
@@ -802,6 +824,9 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
+            "Places keep separate chairs, memories, stone notes, dates and room settings on this device. Anyone using the unlocked app can see place names and open each place."
+          )
+          Text(
             "Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
           )
           Text(
@@ -855,6 +880,9 @@ struct VisitView: View {
         List {
           Text(
             "Choose Sit with me to sit beside the second chair. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+          )
+          Text(
+            "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Just me has its own room."
           )
           Text(
             "Tap the brass clock or choose A day that matters in About this chair. Save one date or set a single quiet reminder. Tap the clock again to change or remove it."

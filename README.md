@@ -4,6 +4,17 @@ You’re free to miss them here.
 
 An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room light or follow local time. Leave returns to a neutral screen. Reopening starts at the entrance with the saved light, weather, lamp and keepsakes.
 
+Choose Tenderwhile → Switch places to open another Lake House, visit Just me or create a place. A name is optional. Pick light and weather in the live preview. Their Places shows the windows and the opening preference below them. By default the last place opens at the entrance. You can ask to choose each time or always open Just me. Selecting another place ends the current visit. Skip or Reduce Motion bypasses the window transition.
+
+The original room keeps its existing files. Each additional place has separate chair details, pictures, letters, stone notes and recordings, date, reminder, weather, lamp and light. Anyone using the unlocked app can see the names and visit each place. Removing chair details does not delete the place. Sound stays opt-in.
+
+Run the isolated simulator flow after installing the Debug build, with `id` set to the booted simulator UUID and Maestro on PATH.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)"
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/placesStudy Checks/places.yaml
+```
+
 Tap the pendant to toggle it or slide vertically on the shade to dim it. A manual lamp level, including off, stays across lighting and weather changes. Choose Automatic lamp in Room settings or at the window to return to the natural brightness curve. VoiceOver users can adjust the lamp in 10% steps.
 
 Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open Room settings in the close-up to toggle Slide sound (off by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.

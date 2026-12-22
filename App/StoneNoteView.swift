@@ -231,14 +231,14 @@ struct StoneNoteView: View {
       try session.setCategory(.playAndRecord, mode: .default, options: .defaultToSpeaker)
       try session.setActive(true)
       let audio = try AVAudioRecorder(
-        url: ChairFile.live.beginCapture(),
+        url: model.store.beginCapture(),
         settings: [
           AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 24000, AVNumberOfChannelsKey: 1,
           AVEncoderBitRateKey: 40000,
         ])
       audio.isMeteringEnabled = true
       guard audio.prepareToRecord() else { throw CocoaError(.fileWriteUnknown) }
-      try ChairFile.live.protectCapture()
+      try model.store.protectCapture()
       guard audio.record(forDuration: 120) else { throw CocoaError(.fileWriteUnknown) }
       recorder = audio
     } catch {
@@ -253,7 +253,7 @@ struct StoneNoteView: View {
     level = 0
     defer { cleanUp() }
     do {
-      let bytes = try ChairFile.live.finishCapture()
+      let bytes = try model.store.finishCapture()
       guard try AVAudioPlayer(data: bytes).duration > 0, StoneNote.voice(bytes).valid else {
         throw CocoaError(.fileReadUnknown)
       }
@@ -261,7 +261,7 @@ struct StoneNoteView: View {
     } catch { errorText = "Couldn’t capture this voice note. You can try again." }
   }
   private func cleanUp() {
-    try? ChairFile.live.clearCapture()
+    try? model.store.clearCapture()
     let session = AVAudioSession.sharedInstance()
     try? session.setActive(false, options: .notifyOthersOnDeactivation)
     try? session.setCategory(.ambient)
