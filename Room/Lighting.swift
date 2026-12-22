@@ -27,7 +27,7 @@ struct DrawerTravel {
       let t = min(1, max(0, value))
       return t * t * (3 - 2 * t)
     }
-    slide = smooth(progress / 0.59)
-    lean = smooth((progress - 0.25) / 0.75)
+    slide = smooth(progress / 0.54)
+    lean = smooth((progress - 0.54) / 0.46)
   }
 }

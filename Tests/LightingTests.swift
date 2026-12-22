@@ -39,3 +39,13 @@ import Testing
     #expect((0...1).contains(travel.lean))
   }
 }
+
+@Test func drawerReturnsOnRailsAfterCameraSettles() {
+  var previous = 1.0
+  for step in (0...100).reversed() {
+    let travel = DrawerTravel(progress: Double(step) / 100)
+    #expect(travel.slide <= previous)
+    if travel.lean > 0 { #expect(travel.slide == 1) }
+    previous = travel.slide
+  }
+}

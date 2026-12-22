@@ -235,7 +235,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 
 ### Opening the drawer
 
-The entrance pull has an Open drawer hint until the first opening in this app session. Tap the handle or hint. The drawer slides out from the table as the view leans in. Tap Back or the brass pull to close. Paused motion and Reduce Motion skip the transition. For the simulator walkthrough, start with an empty PaperQA test table and the stone present.
+The entrance pull has an Open drawer hint until the first opening in this app session. Tap the handle or hint. The drawer slides out before the view leans in. Tap Back or the brass pull to close. The archive fades, the view settles and the drawer returns beneath the table. Looking around resumes after the drawer shuts. Paused motion and Reduce Motion skip the transition. For the simulator walkthrough, start with an empty PaperQA test table and the stone present.
 
 ```sh
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA
