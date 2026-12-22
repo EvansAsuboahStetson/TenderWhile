@@ -6,7 +6,18 @@ An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room 
 
 Tap the pendant to toggle it or slide vertically on the shade to dim it. A manual lamp level, including off, stays across lighting and weather changes. Choose Automatic lamp in Room settings or at the window to return to the natural brightness curve. VoiceOver users can adjust the lamp in 10% steps.
 
-Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open Room settings in the close-up to toggle Slide sound (on by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open Room settings in the close-up to toggle Slide sound (off by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+
+## Ending and resuming a visit
+
+Leave ends the visit and immediately covers the room in black. Enter Tenderwhile is available if you stay in the app. Switching away after Leave and reopening goes straight to the room. A fresh launch always starts at the entrance. The weather, footsteps and stone sounds default to off. Weather audio stops on interruption and requires a fresh opt-in.
+
+A background interruption shorter than five minutes keeps the current seat or interaction under the privacy cover. Longer absences return to the entrance unless an editor or photo selection is in progress. This protects in-memory work while the process remains alive. It does not save unsent drafts if iOS terminates the app. The app uses a continuous clock and stores no visit timestamps.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/return Checks/return.yaml
+```
 
 ## Room memory
 
@@ -46,7 +57,7 @@ Audio is recorded into a protected, backup-excluded working file. Stopping loads
 
 ## Just sit
 
-Tap Just sit to walk toward the chair in four steps, turn right and settle into the seat facing the lake. The speaker icon shows whether the steps will sound. You can turn off Footsteps in Room settings before starting. The app respects silent mode. Skip goes straight to the chair. Reduce Motion bypasses the walk, its audio and continuous ambience. Use Pause beside Back to still the moving shadows and dust. There is no countdown or saved duration.
+Tap Just sit to walk toward the chair in four steps, turn right and settle into the seat facing the lake. The speaker icon shows whether the steps will sound. You can turn on Footsteps in Room settings before starting. The app respects silent mode. Skip goes straight to the chair. Reduce Motion bypasses the walk, its audio and continuous ambience. Use Pause beside Back to still the moving shadows and dust. There is no countdown or saved duration.
 
 Once seated, turn your phone left or right or tilt up and down. Your initial angle faces the lake. Tap the target to recenter. Turn off Look around in Room settings to keep the window moving with a fixed camera. Pause freezes the view and the outdoor scene. Reduce Motion opens a steady view. The camera has limited travel, with an alcove on the left and an olive tree on the right. Motion samples stay in memory and are discarded when tracking stops.
 
@@ -258,3 +269,5 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 ```
 
 The iPhone 18 Pro simulator restored Midnight Snow with the lamp off after relaunching from Sit with me. Clear restored Amber and Automatic lamp returned to 88%. All 60 Swift tests, the repository checks and the unsigned Release build passed. Physical device review remains pending.
+
+The iPhone 18 Pro simulator preserved a seat and sample draft across Home and warm launch, then returned directly to the entrance after Leave and Home. The 63 Swift tests, repository checks and unsigned Release build passed. The five-minute boundary was tested with injected elapsed time. Physical device audio and lock-screen review remain pending.

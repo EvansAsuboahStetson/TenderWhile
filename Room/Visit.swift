@@ -80,6 +80,22 @@ struct Visit: Equatable {
     Illumination.clock(Double(localHour), preset: weather?.light ?? override).light
   }
 
+  // Losing focus silences playback, but isn't itself a new visit.
+  mutating func interrupt() {
+    weatherAudio = false
+    if place == .walking { send(.arrive) }
+    landing = nil
+  }
+
+  /// Only called after actual backgrounding, never for a system prompt.
+  mutating func reopen(after secondsAway: Int64, protectingDraft: Bool) -> Bool {
+    guard place == .outside || (secondsAway >= 300 && !protectingDraft) else {
+      return false
+    }
+    self = Visit(preferences: preferences)
+    return true
+  }
+
   mutating func send(_ action: Action) {
     if place == .outside {
       if case .enter = action { place = .room }

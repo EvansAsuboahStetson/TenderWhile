@@ -6,6 +6,7 @@ struct Memories: View {
   let write: () -> Void
   let words: () -> Void
   let close: () -> Void
+  @Binding var preparingPictures: Bool
   @Environment(\.scenePhase) private var phase
   @State private var picking = false
   @State private var picks: [PhotosPickerItem] = []
@@ -174,6 +175,10 @@ struct Memories: View {
     .alert("The collage couldn’t be saved or changed.", isPresented: $failed) {
       Button("Back", role: .cancel) {}
     }
+    .onChange(of: picking || loading || !prints.isEmpty || !picks.isEmpty) { _, active in
+      preparingPictures = active
+    }
+    .onDisappear { preparingPictures = false }
     .task(id: picks) {
       let batch = picks
       prints = []
