@@ -197,22 +197,30 @@ import UIKit
       if scene == nil { c.scaleBy(x: 0.64, y: 0.64) }
       let face = CGRect(x: -170, y: -62, width: 340, height: 124)
       let seam = UIBezierPath(roundedRect: face, cornerRadius: 14)
-      UIColor.black.withAlphaComponent(0.56).setStroke()
-      seam.lineWidth = 5
+      c.saveGState()
+      seam.addClip()
+      c.setAlpha(0.22)
+      gradient(c, face, [0xffbe71, 0x713109, 0x280d00])
+      c.restoreGState()
+      UIColor.black.withAlphaComponent(0.85).setStroke()
+      seam.lineWidth = 8
       seam.stroke()
       c.setShadow(offset: CGSize(width: 0, height: 9), blur: 9, color: UIColor.black.cgColor)
-      for x in [-61, 61] {
-        let disk = CGRect(x: x - 16, y: -16, width: 32, height: 32)
+      for x in [-102, 102] {
+        let disk = CGRect(x: x - 23, y: -23, width: 46, height: 46)
         c.saveGState()
         c.addEllipse(in: disk)
         c.clip()
         gradient(c, disk, [0xffe3a3, 0xc68940, 0x542e15])
         c.restoreGState()
       }
-      let bar = CGRect(x: -68, y: -12, width: 136, height: 24)
+      let bar = CGRect(x: -109, y: -15, width: 218, height: 30)
       c.setFillColor(UIColor.brown.cgColor)
       c.fill(bar)
-      gradient(c, bar, [0xab6b2c, 0xffeab5, 0xc48843, 0x52290a])
+      gradient(c, bar, [0xa46226, 0xffefbd, 0xffdb82, 0x743408])
+      c.setShadow(offset: .zero, blur: 0, color: nil)
+      c.setFillColor(UIColor(red: 1, green: 0.98, blue: 0.8, alpha: 0.95).cgColor)
+      c.fill(CGRect(x: -108, y: -10, width: 216, height: 5))
       c.restoreGState()
     }
   }

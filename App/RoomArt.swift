@@ -81,6 +81,13 @@ extension Light {
           }.frame(height: top).clipped()
           Image(uiImage: picture).resizable().frame(height: side)
             .overlay {
+              if let hardware = furniture.cgImage?.cropping(
+                to: CGRect(x: 1221, y: 1691, width: 238, height: 98))
+              {
+                Image(uiImage: UIImage(cgImage: hardware)).resizable()
+                  .frame(width: side * 0.144, height: side * 0.055)
+                  .position(x: side * 0.234, y: side * 0.718)
+              }
               if let tray = furniture.cgImage?.cropping(
                 to: CGRect(x: 1292, y: 1433, width: 268, height: 142))
               {

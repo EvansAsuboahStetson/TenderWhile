@@ -16,7 +16,7 @@ struct Memories: View {
   @State private var selected: MemorySheet?
   @State private var deleting = false
 
-  private static let grain: UIImage? = {
+  fileprivate static let grain: UIImage? = {
     guard let wood = UIImage(named: "Walnut")?.cgImage else { return nil }
     let width = Double(wood.width)
     return wood.cropping(
@@ -147,14 +147,16 @@ struct Memories: View {
     }
     .tint(.primary)
     .clipShape(RoundedRectangle(cornerRadius: 16))
-    .padding(12).padding(.bottom, 26)
+    .padding(12).padding(.bottom, 38)
     .overlay(alignment: .bottom) {
-      Capsule().fill(
-        LinearGradient(
-          colors: [.brown, .yellow.opacity(0.65), .white, .brown], startPoint: .top,
-          endPoint: .bottom)
-      ).frame(width: 94, height: 9).shadow(radius: 4, y: 4).padding(.bottom, 14).allowsHitTesting(
-        false)
+      Button(action: close) {
+        Capsule().fill(
+          LinearGradient(
+            colors: [.brown, .yellow.opacity(0.65), .white, .brown], startPoint: .top,
+            endPoint: .bottom)
+        ).frame(width: 124, height: 10).shadow(radius: 4, y: 4)
+          .frame(width: 160, height: 48).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityLabel("Close drawer")
     }
     .background {
       ZStack {
@@ -302,5 +304,100 @@ struct TablePrints: View {
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.46), value: opened)
     .ignoresSafeArea()
+  }
+}
+
+/// Resolve the actual pull in the room's coordinates, including head movement and safe areas.
+struct DrawerAnchor: PreferenceKey {
+  static var defaultValue: Anchor<CGPoint>? { nil }
+  static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) {
+    value = nextValue() ?? value
+  }
+}
+
+/// Room and hardware share a single camera transform, including during the return.
+nonisolated struct DrawerLean: ViewModifier, Animatable {
+  var progress: Double
+  let entrance: Bool
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+  func body(content: Content) -> some View {
+    let lean = DrawerTravel(progress: progress).lean
+    content.scaleEffect(
+      1 + 0.24 * lean, anchor: UnitPoint(x: entrance ? 0.18 : 0.87, y: entrance ? 0.61 : 0.84))
+  }
+}
+
+/// The cabinet lip stays fixed. Only the exposed length and the front move.
+/// The interactive archive is presented separately from the physical drawer.
+nonisolated struct CabinetDrawer: View, Animatable {
+  var progress: Double
+  let width: CGFloat
+  let dark: Bool
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  @MainActor var body: some View {
+    let slide = DrawerTravel(progress: progress).slide
+    let height = width * 0.37
+    let depth = width * 0.56 * slide
+    let front = width * (1 + 0.12 * slide)
+    ZStack(alignment: .top) {
+      if slide > 0 {
+        RoundedRectangle(cornerRadius: width * 0.035)
+          .fill(.black.opacity(0.88)).frame(width: width, height: height)
+        Canvas { context, size in
+          let inset = (size.width - width) / 2
+          var rails = Path()
+          rails.move(to: CGPoint(x: inset, y: 0))
+          rails.addLine(to: CGPoint(x: size.width - inset, y: 0))
+          rails.addLine(to: CGPoint(x: size.width, y: depth))
+          rails.addLine(to: CGPoint(x: 0, y: depth))
+          rails.closeSubpath()
+          context.clip(to: rails)
+          context.fill(rails, with: .color(Color(red: 0.28, green: 0.12, blue: 0.05)))
+          let card = CGRect(
+            x: size.width * 0.16, y: depth - width * 0.43, width: size.width * 0.68,
+            height: width * 0.38)
+          context.fill(Path(card), with: .color(Color(red: 0.96, green: 0.84, blue: 0.67)))
+          context.stroke(rails, with: .color(.brown), lineWidth: width * 0.10)
+          context.fill(
+            rails,
+            with: .linearGradient(
+              Gradient(colors: [.black.opacity(0.94), .black.opacity(0.12)]), startPoint: .zero,
+              endPoint: CGPoint(x: 0, y: width * 0.44)))
+        }.frame(width: front, height: depth)
+        RoundedRectangle(cornerRadius: width * 0.035)
+          .fill(Color.brown)
+          .frame(width: front, height: height)
+          .overlay {
+            if let grain = Memories.grain {
+              Image(uiImage: grain).resizable().clipShape(
+                RoundedRectangle(cornerRadius: width * 0.035))
+            }
+          }
+          .overlay {
+            Capsule().fill(
+              LinearGradient(
+                colors: [.brown, Color(red: 1, green: 0.91, blue: 0.62), .brown], startPoint: .top,
+                endPoint: .bottom)
+            )
+            .frame(width: front * 0.64, height: height * 0.26).shadow(
+              color: .black, radius: 2, y: 2)
+          }
+          .overlay(
+            RoundedRectangle(cornerRadius: width * 0.035).stroke(.black.opacity(0.65), lineWidth: 1)
+          )
+          .shadow(color: .black.opacity(0.68), radius: width * 0.06, y: width * 0.07)
+          .offset(y: depth)
+      }
+    }
+    .frame(width: width, height: height, alignment: .top)
+    .brightness(dark ? -0.12 : 0)
+    .opacity(min(1, slide * 16))
   }
 }

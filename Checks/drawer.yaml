@@ -1,0 +1,26 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- takeScreenshot: hint
+- tapOn: "Open drawer"
+- assertVisible: "Written card.*"
+- assertVisible: "Photo collage.*"
+- takeScreenshot: opened
+- tapOn: "Close drawer"
+- assertVisible: "Your chair"
+- takeScreenshot: closed
+- tapOn: "Walnut tray"
+- assertVisible: "Set it down"
+- tapOn: "Set it down"
+- tapOn: "Your chair"
+- extendedWaitUntil:
+    visible: "Blank paper"
+    timeout: 18000
+- takeScreenshot: seatedPull
+- tapOn: "Open drawer"
+- assertVisible: "Written card.*"
+- assertVisible: "Photo collage.*"
+- tapOn: "Back"
+- assertVisible: "Blank paper"
+- tapOn: "Blank paper"
+- assertVisible: "Leave here"
+- tapOn: "Cancel"

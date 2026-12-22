@@ -232,3 +232,12 @@ The room object update passed 56 Swift tests, the asset and offline checks, and 
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA -previewReduceMotion
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/objects Checks/objects.yaml
 ```
+
+### Opening the drawer
+
+The entrance pull has an Open drawer hint until the first opening in this app session. Tap the handle or hint. The drawer slides out before the view leans in. Tap Back or the brass pull to close. The archive fades, the view settles and the drawer returns beneath the table. Looking around resumes after the drawer shuts. Paused motion and Reduce Motion skip the transition. For the simulator walkthrough, start with an empty PaperQA test table and the stone present.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/drawer Checks/drawer.yaml
+```

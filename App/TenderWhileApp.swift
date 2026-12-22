@@ -56,11 +56,30 @@ struct VisitView: View {
   }
   @State private var paper: Paper?
   @State private var bringing = false
+  @State private var drawerOpen = false
+  private var drawerProgress: Double { drawerOpen && !still ? 1 : 0 }
+  @State private var foundDrawer = false
   @State private var privacy = false
   private var still: Bool { reduced || visit.motionPaused }
   private func openDrawer() {
-    if companion.unavailable { editing = true } else { bringing = true }
+    if companion.unavailable {
+      editing = true
+    } else {
+      foundDrawer = true
+      bringing = true
+      withAnimation(still ? nil : .linear(duration: 1.08)) { drawerOpen = true }
+    }
   }
+  private func closeDrawer(then action: Paper? = nil) {
+    guard drawerOpen else { return }
+    withAnimation(still ? nil : .linear(duration: 1.02), completionCriteria: .removed) {
+      drawerOpen = false
+    } completion: {
+      bringing = false
+      paper = action
+    }
+  }
+
   @State private var openedPrint: Int?
   @State private var editing = false
   private enum AfterNote { case glide, depart }
@@ -425,7 +444,7 @@ struct VisitView: View {
       }
     }
     .accessibilityHidden(quiet)
-    .opacity(quiet || openedPrint != nil || paper == .write ? 0 : 1)
+    .opacity(quiet || bringing || openedPrint != nil || paper == .write ? 0 : 1)
     .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
     .statusBarHidden(quiet)
     .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
@@ -485,11 +504,6 @@ struct VisitView: View {
           reduced: reduced),
         illumination: illumination
       )
-      .scaleEffect(
-        bringing && !still ? 1.23 : 1,
-        anchor: UnitPoint(x: visit.place == .room ? 0.2 : 0.85, y: 0.79)
-      )
-      .animation(still ? nil : .easeInOut(duration: 0.64), value: bringing)
     }
     .accessibilityHidden(quiet)
     .allowsHitTesting(!quiet)
@@ -506,8 +520,10 @@ struct VisitView: View {
     }
     .overlay {
       if visit.place == .room {
-        EntranceTargets(sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer)
-          .ignoresSafeArea()
+        EntranceTargets(
+          hint: !foundDrawer, sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer
+        )
+        .ignoresSafeArea()
       } else if visit.place == .chair {
         GeometryReader { proxy in
           Menu {
@@ -567,30 +583,43 @@ struct VisitView: View {
           opened: $openedPrint)
       }
     }
-    .allowsHitTesting(!bringing)
-    .accessibilityHidden(bringing)
-    .overlay(alignment: .bottom) {
-      if bringing {
-        Color.black.opacity(0.34).ignoresSafeArea().onTapGesture { bringing = false }
-          .accessibilityHidden(true)
-        Memories(
-          model: companion,
-          write: {
-            bringing = false
-            paper = .write
-          },
-          words: {
-            bringing = false
-            paper = .drawer
-          }, close: { bringing = false }
-        )
-        .frame(maxHeight: 610).padding(.top, 90)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { bringing = false }
-        .transition(still ? .identity : .move(edge: .bottom))
+    .overlayPreferenceValue(DrawerAnchor.self) { anchor in
+      if let anchor {
+        GeometryReader { proxy in
+          let width = proxy.size.width
+          let layout = RoomLayout(
+            width: width,
+            height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom)
+          let face =
+            visit.place == .room
+            ? layout.side * 0.133 : width * (visit.scene == nil ? 0.162 : 0.253)
+          CabinetDrawer(progress: drawerProgress, width: face, dark: light.dark)
+            .position(proxy[anchor])
+        }.allowsHitTesting(false).accessibilityHidden(true)
       }
     }
-    .animation(still ? nil : .easeInOut(duration: 0.55).delay(bringing ? 0.18 : 0), value: bringing)
+    .modifier(DrawerLean(progress: drawerProgress, entrance: visit.place == .room))
+    .allowsHitTesting(!bringing)
+    .accessibilityHidden(bringing)
+    .overlay {
+      ZStack(alignment: .bottom) {
+        if drawerOpen {
+          Color.black.opacity(0.36).ignoresSafeArea().onTapGesture { closeDrawer() }
+            .accessibilityHidden(true)
+            .transition(.opacity)
+          Memories(
+            model: companion, write: { closeDrawer(then: .write) },
+            words: { closeDrawer(then: .drawer) }, close: { closeDrawer() }
+          )
+          .frame(maxHeight: 610).padding(.top, 90)
+          .accessibilityElement(children: .contain)
+          .accessibilityAction(.escape) { closeDrawer() }
+          .transition(.opacity)
+        }
+      }
+      .animation(
+        still ? nil : .easeInOut(duration: 0.26).delay(drawerOpen ? 0.78 : 0), value: drawerOpen)
+    }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
     .fullScreenCover(item: $paper) { action in
