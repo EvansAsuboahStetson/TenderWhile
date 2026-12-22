@@ -15,8 +15,20 @@ struct MemorySheet: Codable, Hashable, Identifiable, Sendable {
   let id: UUID
   let date: Date
   let prints: [Data]
+  // Print order is immutable. Older sheets have no backs.
+  fileprivate var backs: [Int: String]?
+  func back(_ index: Int) -> String { backs?[index] ?? "" }
   var valid: Bool {
-    (2...4).contains(prints.count) && prints.allSatisfy { (1...1_250_000).contains($0.count) }
+    if let backs {
+      guard
+        backs.allSatisfy({
+          prints.indices.contains($0.key) && !$0.value.isEmpty && $0.value.count <= 500
+            && $0.value.utf8.count <= 8192
+        })
+      else { return false }
+    }
+    return (1...4).contains(prints.count)
+      && prints.allSatisfy { (1...1_250_000).contains($0.count) }
   }
 }
 
@@ -53,6 +65,18 @@ public struct Chair: Codable, Equatable, Sendable {
     guard sheet.valid, !sheets.contains(where: { $0.id == id }) else { throw Failure.invalid }
     collection = [sheet] + sheets
     if onTable { try display(id) }
+  }
+  mutating func inscribe(_ text: String, sheet id: UUID, index: Int) throws {
+    guard let i = sheets.firstIndex(where: { $0.id == id }),
+      sheets[i].prints.indices.contains(index)
+    else { throw Failure.invalid }
+    var sheet = sheets[i]
+    var backs = sheet.backs ?? [:]
+    let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    backs[index] = clean.isEmpty ? nil : clean
+    sheet.backs = backs.isEmpty ? nil : backs
+    guard sheet.valid else { throw Failure.invalid }
+    collection?[i] = sheet
   }
   mutating func display(_ id: UUID) throws {
     guard sheets.contains(where: { $0.id == id }) else { throw Failure.invalid }

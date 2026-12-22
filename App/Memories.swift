@@ -3,6 +3,11 @@ import SwiftUI
 
 struct Memories: View {
   let model: Companion
+  let light: Illumination
+  let still: Bool
+  let feedback: PrintFeedback
+  @Binding var writing: Bool
+  @State private var reading: Int?
   let write: () -> Void
   let words: () -> Void
   let close: () -> Void
@@ -46,27 +51,38 @@ struct Memories: View {
             picking = true
           } label: {
             option(
-              prints.isEmpty ? "Photo collage" : "Change pictures",
-              "Choose 2–4 pictures in the order you want.", "photo.on.rectangle.angled")
+              prints.isEmpty ? "Photos" : "Change pictures",
+              "Choose 1–4 pictures in the order you want.", "photo.on.rectangle.angled")
           }.disabled(loading)
             .photosPicker(
               isPresented: $picking, selection: $picks, maxSelectionCount: 4,
               selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current)
           #if DEBUG && targetEnvironment(simulator)
-            if CommandLine.arguments.contains("-chairQA")
+            if prints.isEmpty && CommandLine.arguments.contains("-chairQA")
               && CommandLine.arguments.contains("-memoryQA")
             {
-              Button("Sample prints") {
-                Task {
-                  var copies: [Data] = []
-                  for light in Light.allCases {
-                    if let source = Light.outlook[light]?.jpegData(compressionQuality: 0.5),
-                      let data = try? await ChairPhoto.thumbnail(source)
+              HStack {
+                Button("Sample photograph") {
+                  Task {
+                    if let source = Light.outlook[.dusk]?.jpegData(compressionQuality: 0.5),
+                      let copy = try? await ChairPhoto.thumbnail(source)
                     {
-                      copies.append(data)
+                      prints = [copy]
                     }
                   }
-                  prints = copies
+                }
+                Button("Sample prints") {
+                  Task {
+                    var copies: [Data] = []
+                    for light in Light.allCases {
+                      if let source = Light.outlook[light]?.jpegData(compressionQuality: 0.5),
+                        let data = try? await ChairPhoto.thumbnail(source)
+                      {
+                        copies.append(data)
+                      }
+                    }
+                    prints = copies
+                  }
                 }
               }
             }
@@ -77,18 +93,14 @@ struct Memories: View {
           }
           if !prints.isEmpty {
             PrintPreview(prints: prints)
-            if prints.count == 1 { Text("Choose at least one more picture.") }
-          }
-          Text(
-            "Anyone who opens the unlocked room can see face-up prints. Small copies stay on this device. Nothing is sent."
-          )
-          .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
-          if !prints.isEmpty {
+            Text(
+              "Anyone who opens the unlocked room can see face-up prints. Small copies stay on this device. Nothing is sent."
+            )
+            .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
             Button("Leave face up") { save { try model.bring(prints, onTable: true) } }
               .buttonStyle(.borderedProminent).tint(.brown).controlSize(.large)
-              .disabled(prints.count < 2)
             Button("Keep in drawer") { save { try model.bring(prints, onTable: false) } }
-              .disabled(prints.count < 2).frame(minHeight: 44)
+              .frame(minHeight: 44)
           } else if model.chair.hasKeepsakes && !loading {
             Divider()
             Text("In the drawer").font(.system(.title2, design: .serif))
@@ -106,7 +118,7 @@ struct Memories: View {
                   VStack(alignment: .leading, spacing: 4) {
                     Text(sheet.date, format: .dateTime.month().day().year().hour().minute())
                     Text(
-                      "\(sheet.prints.count) prints · "
+                      (sheet.prints.count == 1 ? "1 print · " : "\(sheet.prints.count) prints · ")
                         + (sheet.id == model.chair.tableSheet?.id
                           ? "On the table" : "In the drawer")
                     )
@@ -124,26 +136,7 @@ struct Memories: View {
       .navigationTitle("Bring a memory").navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { close() } } }
       .navigationDestination(item: $selected) { sheet in
-        ScrollView {
-          VStack(spacing: 20) {
-            PrintPreview(prints: sheet.prints)
-            if sheet.id == model.chair.tableSheet?.id {
-              Button("Put away") { save { try model.putAway() } }.frame(minHeight: 44)
-            } else {
-              Text("Face-up prints are visible to anyone who opens the unlocked room.")
-              Button("Leave face up") { save { try model.display(sheet.id) } }.frame(minHeight: 44)
-            }
-            Button("Delete collage", role: .destructive) { deleting = true }.frame(minHeight: 44)
-          }.padding(22)
-        }
-        .background(lining).toolbarBackground(.hidden, for: .navigationBar)
-        .navigationTitle("Photo collage")
-        .alert("Delete this collage from the room and drawer?", isPresented: $deleting) {
-          Button("Cancel", role: .cancel) {}
-          Button("Delete", role: .destructive) { save { try model.removeSheet(sheet.id) } }
-        } message: {
-          Text("The originals in Photos will stay.")
-        }
+        detail(sheet)
       }
     }
     .tint(.primary)
@@ -172,7 +165,7 @@ struct Memories: View {
     .padding(.horizontal, 10)
     .environment(\.colorScheme, .dark)
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
-    .alert("The collage couldn’t be saved or changed.", isPresented: $failed) {
+    .alert("The photograph couldn’t be saved or changed.", isPresented: $failed) {
       Button("Back", role: .cancel) {}
     }
     .onChange(of: picking || loading || !prints.isEmpty || !picks.isEmpty) { _, active in
@@ -203,6 +196,47 @@ struct Memories: View {
     }
   }
 
+  private func detail(_ sheet: MemorySheet) -> some View {
+    ScrollView {
+      VStack(spacing: 20) {
+        PrintPreview(prints: sheet.prints, open: { reading = $0 })
+        Text("Tap a print to turn it over.").font(.subheadline)
+        if sheet.id == model.chair.tableSheet?.id {
+          Button("Put away") { save { try model.putAway() } }.frame(minHeight: 44)
+        } else {
+          Text("Face-up prints are visible to anyone who opens the unlocked room.")
+          Button("Leave face up") { save { try model.display(sheet.id) } }.frame(minHeight: 44)
+        }
+        Button(sheet.prints.count == 1 ? "Delete photograph" : "Delete collage", role: .destructive)
+        { deleting = true }.frame(minHeight: 44)
+      }.padding(22)
+    }
+    .background(lining).toolbarBackground(.hidden, for: .navigationBar)
+    .navigationTitle(sheet.prints.count == 1 ? "Photograph" : "Photo collage")
+    .fullScreenCover(
+      isPresented: Binding(get: { reading != nil }, set: { if !$0 { reading = nil } })
+    ) {
+      if let i = reading, let photo = UIImage(data: sheet.prints[i]) {
+        LivingPhotograph(
+          model: model, sheet: sheet, index: i, image: photo, light: light,
+          still: still, feedback: feedback, writing: $writing,
+          close: {
+            feedback.touch(.land, still: still)
+            reading = nil
+          }
+        )
+        .background(lining).interactiveDismissDisabled()
+        .onAppear { feedback.touch(.lift, still: still) }
+      }
+    }
+    .alert("Delete these pictures and any writing on their backs?", isPresented: $deleting) {
+      Button("Cancel", role: .cancel) {}
+      Button("Delete", role: .destructive) { save { try model.removeSheet(sheet.id) } }
+    } message: {
+      Text("The originals in Photos will stay.")
+    }
+  }
+
   private func option(_ title: String, _ detail: String, _ icon: String) -> some View {
     HStack(spacing: 16) {
       Image(systemName: icon).font(.title2).frame(width: 32)
@@ -227,17 +261,23 @@ struct Memories: View {
 
 private struct PrintPreview: View {
   let prints: [Data]
+  var open: ((Int) -> Void)?
   var body: some View {
     HStack(spacing: 6) {
       ForEach(prints.indices, id: \.self) { i in
         if let image = UIImage(data: prints[i]) {
-          Color.clear.aspectRatio(1.10, contentMode: .fit)
-            .overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
-            .accessibilityElement()
-            .accessibilityLabel("Print \(i+1) of \(prints.count)")
+          Button {
+            open?(i)
+          } label: {
+            Image(uiImage: image).resizable().scaledToFit()
+              .frame(maxWidth: .infinity).frame(height: 140)
+              .contentShape(Rectangle())
+          }.buttonStyle(.plain).disabled(open == nil)
+            .accessibilityIdentifier("drawerPrint\(i)").accessibilityLabel(
+              "Print \(i+1) of \(prints.count)")
         }
       }
-    }.padding(10).background(Color(red: 1, green: 0.94, blue: 0.82))
+    }.padding(10).background { Stationery().environment(\.colorScheme, .light) }
       .shadow(color: .black.opacity(0.2), radius: 6, y: 3).privacySensitive()
   }
 }
@@ -249,6 +289,12 @@ struct TablePrints: View {
   let motion: SeatMotion?
   let reduced: Bool
   @Binding var opened: Int?
+  @Binding var writing: Bool
+  let model: Companion
+  let light: Illumination
+  let feedback: PrintFeedback
+  let tuck: (UIImage) -> Void
+  @State private var failed = false
   private func origin(_ index: Int, _ gaze: Gaze) -> UnitPoint? {
     let r = ChairArt.sheetRect(together: together, count: sheet.prints.count)
     let dx = r.width * ((Double(index) + 0.5) / Double(sheet.prints.count) - 0.5)
@@ -272,6 +318,7 @@ struct TablePrints: View {
       ForEach(sheet.prints.indices, id: \.self) { index in
         if let center = origin(index, gaze) {
           Button {
+            feedback.touch(.lift, still: reduced)
             opened = index
           } label: {
             Color.clear.contentShape(Rectangle())
@@ -287,28 +334,36 @@ struct TablePrints: View {
       if let opened, sheet.prints.indices.contains(opened),
         let photo = UIImage(data: sheet.prints[opened])
       {
-        Color.black.opacity(0.46).onTapGesture { self.opened = nil }.accessibilityHidden(true)
-        Button {
-          self.opened = nil
-        } label: {
-          Image(uiImage: photo).resizable().scaledToFit()
-            .padding(12).padding(.bottom, 14)
-            .background(Color(red: 1, green: 0.94, blue: 0.82))
-            .shadow(color: .black.opacity(0.5), radius: 22, y: 14)
-        }.buttonStyle(.plain).privacySensitive()
-          .accessibilityLabel("Return print \(opened+1) to the sheet")
-          .accessibilityAction(.escape) { self.opened = nil }
-          .frame(width: w * 0.87, height: h * 0.76)
-          .position(x: w / 2, y: h / 2)
-          .transition(
-            reduced
-              ? .identity
-              : .scale(scale: 0.12, anchor: origin(opened, gaze) ?? .center).combined(
-                with: .opacity))
+        LivingPhotograph(
+          model: model, sheet: sheet, index: opened, image: photo,
+          light: light, still: reduced, feedback: feedback, writing: $writing,
+          close: {
+            feedback.touch(.land, still: reduced)
+            self.opened = nil
+          },
+          store: {
+            do {
+              try model.putAway()
+              self.opened = nil
+              tuck(photo)
+            } catch { failed = true }
+          }
+        )
+        .padding(.top, max(54, proxy.safeAreaInsets.top))
+        .padding(.bottom, max(28, proxy.safeAreaInsets.bottom))
+        .frame(width: w, height: h)
+        .transition(
+          reduced
+            ? .identity
+            : .scale(scale: 0.12, anchor: origin(opened, gaze) ?? .center).combined(with: .opacity)
+        )
+        .alert("Couldn’t put away the photograph.", isPresented: $failed) {
+          Button("Back", role: .cancel) {}
+        }
       }
     }
-    .animation(reduced ? nil : .easeInOut(duration: 0.46), value: opened)
-    .ignoresSafeArea()
+    .animation(reduced ? nil : .timingCurve(0.22, 0.7, 0.25, 1, duration: 0.62), value: opened)
+    .ignoresSafeArea(.container)
   }
 }
 
@@ -341,6 +396,8 @@ nonisolated struct CabinetDrawer: View, Animatable {
   var progress: Double
   let width: CGFloat
   let dark: Bool
+  let printImage: UIImage?
+  let closingPrint: Bool
   var animatableData: Double {
     get { progress }
     set { progress = newValue }
@@ -368,7 +425,19 @@ nonisolated struct CabinetDrawer: View, Animatable {
           let card = CGRect(
             x: size.width * 0.16, y: depth - width * 0.43, width: size.width * 0.68,
             height: width * 0.38)
-          context.fill(Path(card), with: .color(Color(red: 0.96, green: 0.84, blue: 0.67)))
+          if printImage == nil || closingPrint || progress >= 0.72 {
+            context.fill(Path(card), with: .color(Color(red: 0.96, green: 0.84, blue: 0.67)))
+            if let printImage {
+              let fit = min(
+                (card.width - 4) / printImage.size.width, (card.height - 4) / printImage.size.height
+              )
+              let w = printImage.size.width * fit
+              let h = printImage.size.height * fit
+              context.draw(
+                Image(uiImage: printImage),
+                in: CGRect(x: card.midX - w / 2, y: card.midY - h / 2, width: w, height: h))
+            }
+          }
           context.stroke(rails, with: .color(.brown), lineWidth: width * 0.10)
           context.fill(
             rails,

@@ -48,6 +48,11 @@ import SwiftUI
     try next.bring(prints, id: makeID(), at: now(), onTable: onTable)
     try save(next)
   }
+  func inscribe(_ text: String, sheet: UUID, index: Int) throws {
+    var next = chair
+    try next.inscribe(text, sheet: sheet, index: index)
+    try save(next)
+  }
   func display(_ id: UUID) throws {
     var next = chair
     try next.display(id)
@@ -231,7 +236,7 @@ struct ChairEditor: View {
         }
     }
     .alert(
-      "Permanently delete the name, photograph, collages, words and voice notes on this chair? Everything with the stone will stay.",
+      "Permanently delete the name, photograph, prints, writing on their backs, words and voice notes on this chair? Everything with the stone will stay.",
       isPresented: $eraseAll
     ) {
       Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
