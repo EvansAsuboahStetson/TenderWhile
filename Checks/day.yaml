@@ -1,0 +1,20 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible:
+    id: "roomClock"
+- takeScreenshot: entrance
+- tapOn:
+    id: "roomClock"
+- takeScreenshot: clock
+- tapOn: "Choose a day"
+- tapOn: "On the day"
+- takeScreenshot: preview
+- tapOn: "Just remember the date"
+- tapOn: "Save date"
+- tapOn:
+    id: "roomClock"
+- assertVisible: "Change day or reminder"
+- takeScreenshot: engraving
+- tapOn: "Remove date"
+- tapOn: "Remove"
+- assertVisible: "Just sit"

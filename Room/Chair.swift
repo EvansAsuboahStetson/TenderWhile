@@ -43,6 +43,7 @@ public struct Chair: Codable, Equatable, Sendable {
     value.choice = .unnamed
     return value
   }
+  var day: MeaningfulDay?
   var name = ""
   var photo: Data?
   private(set) var words: [UnsentWords] = []
@@ -124,7 +125,8 @@ public struct Chair: Codable, Equatable, Sendable {
     return copy
   }
   public var valid: Bool {
-    guard sheets.allSatisfy(\.valid), Set(sheets.map(\.id)).count == sheets.count,
+    guard day?.valid != false, sheets.allSatisfy(\.valid),
+      Set(sheets.map(\.id)).count == sheets.count,
       collection?.isEmpty != true
     else { return false }
     if sheetID != nil && (tableSheet == nil || paperID != nil) { return false }

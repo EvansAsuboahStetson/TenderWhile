@@ -1,0 +1,31 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn:
+    id: "roomClock"
+- tapOn: "Choose a day"
+- tapOn: "On the day"
+- tapOn: "Remind me once"
+- tapOn:
+    text: "Allow"
+    optional: true
+- assertVisible: "Just sit"
+- tapOn:
+    id: "roomClock"
+- assertVisible: "Cancel reminder"
+- takeScreenshot: scheduled
+- tapOn: "Cancel reminder"
+- tapOn:
+    id: "roomClock"
+- assertNotVisible: "Cancel reminder"
+- tapOn: "Remove date"
+- tapOn: "Remove"
+- assertVisible: "Just sit"
+- tapOn: "Just sit"
+- assertVisible: "Second chair"
+- assertNotVisible: "Skip"
+- assertVisible:
+    id: "roomClock"
+- takeScreenshot: seated
+- tapOn: "Second chair"
+- tapOn: "A day that matters"
+- assertVisible: "Choose a day"

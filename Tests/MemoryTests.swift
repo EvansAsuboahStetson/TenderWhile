@@ -129,7 +129,7 @@ private let samples = (1...4).map { Data([UInt8($0)]) }
   try value.chair.inscribe("Sample", sheet: sheet.id, index: 1)
   try file.write(value)
   let saved = try file.room()
-  #expect(saved.version == 6)
+  #expect(saved.version == 7)
   #expect(saved.chair.sheets.first?.back(1) == "Sample")
   #expect(saved.chair.sheets.first?.prints == sheet.prints)
   #expect(saved.chair.tableSheet == nil)
