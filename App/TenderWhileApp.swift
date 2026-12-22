@@ -41,13 +41,41 @@ struct VisitView: View {
     if audible { footsteps.start(returning: true) }
   }
   @State private var visit = Visit()
+  @State private var lastSaved: RoomPreferences?
+  @State private var settingsFailure = false
+  private var settingsFile: ChairFile? {
+    #if DEBUG && targetEnvironment(simulator)
+      let args = CommandLine.arguments
+      if args.contains("-chairQA") && !args.contains("-settingsQA") { return nil }
+    #endif
+    return ChairFile.live
+  }
+  private func restoreRoom() {
+    guard lastSaved == nil else { return }
+    do {
+      let saved = try settingsFile?.loadPreferences() ?? RoomPreferences()
+      visit = Visit(preferences: saved)
+      lastSaved = saved
+    } catch {
+      // Keep the room usable, leaving an unreadable settings file untouched.
+      lastSaved = RoomPreferences()
+      settingsFailure = true
+    }
+  }
+  private func saveRoom() {
+    guard let lastSaved, visit.preferences != lastSaved, let settingsFile else { return }
+    do {
+      try settingsFile.savePreferences(visit.preferences)
+      self.lastSaved = visit.preferences
+    } catch { settingsFailure = true }
+  }
   @State private var localSun = LocalSun()
   @State private var clockStart = Date()
   private var useSite: Bool {
     #if DEBUG && targetEnvironment(simulator)
       if CommandLine.arguments.contains("-sunStudy") { return false }
     #endif
-    return phase == .active && visit.place != .outside && visit.followsTime
+    return lastSaved != nil && phase == .active && visit.place != .outside && visit.followsTime
   }
   @State private var companion = Companion(store: ChairFile.live)
   private enum Paper: String, Identifiable {
@@ -160,7 +188,9 @@ struct VisitView: View {
       let illumination = lighting(tick.date)
       let light = illumination.light
       Group {
-        if visit.place == .outside {
+        if lastSaved == nil {
+          Color.black.ignoresSafeArea()
+        } else if visit.place == .outside {
           Button("Enter Tenderwhile") { visit.send(.enter) }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(.white).background(.black)
@@ -172,6 +202,7 @@ struct VisitView: View {
         visit.place == .stone || light.dark || visit.place == .outside ? .dark : .light)
     }
     .task {
+      restoreRoom()
       try? ChairFile.live.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
@@ -236,6 +267,23 @@ struct VisitView: View {
         }
       #endif
     }
+    .task(id: visit.preferences) {
+      guard let lastSaved, visit.preferences != lastSaved else { return }
+      // Coalesce a continuous lamp drag. Preset changes save immediately.
+      if visit.preferences.light == lastSaved.light
+        && visit.preferences.weather == lastSaved.weather
+      {
+        do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+      }
+      guard !Task.isCancelled else { return }
+      saveRoom()
+    }
+    .onChange(of: visit.place) { _, place in if place == .outside { saveRoom() } }
+    .alert("Room settings couldn’t be saved or restored.", isPresented: $settingsFailure) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text("You can still use the room. Your chair and stone are stored separately.")
+    }
     .onChange(of: useSite, initial: true) { _, active in
       localSun.update(active: active)
     }
@@ -272,6 +320,7 @@ struct VisitView: View {
     }
     .onChange(of: phase) { _, value in
       if value != .active {
+        saveRoom()
         openedPrint = nil
         if walking { arrive() }
         visit.send(.interruptLanding)
@@ -641,7 +690,7 @@ struct VisitView: View {
             "Open a saved item to delete it. Touch and hold the second chair to edit or remove its details. The stone keeps its own notes and recordings."
           )
           Text(
-            "Follow local time can use approximate location while the app is open. The room doesn’t save your coordinates."
+            "Your light, weather and lamp choices stay on this device. Follow local time can use approximate location while the app is open. The room doesn’t save your coordinates."
           )
         }.navigationTitle("Privacy")
           .toolbar {
@@ -675,7 +724,7 @@ struct VisitView: View {
             "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Open Room settings to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."
           )
           Text(
-            "Open Room settings to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness."
+            "Open Room settings to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness. The room remembers your light, weather and lamp. Choose Automatic lamp in Room settings to let the light change its brightness again."
           )
           Text(
             "This room has no live support. If you are in immediate danger, contact local emergency services."
@@ -690,6 +739,9 @@ struct VisitView: View {
   }
 
   @ViewBuilder private func windowOptions(_ illumination: Illumination) -> some View {
+    if visit.scene == nil && visit.preferences.lamp != nil {
+      Button("Automatic lamp") { visit.send(.automaticLamp) }
+    }
     Menu {
       weatherOptions
     } label: {

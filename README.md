@@ -2,11 +2,26 @@
 
 You’re free to miss them here.
 
-An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room light or follow local time. Leave returns to a neutral screen and resets the visit. Saved companion details persist across visits.
+An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room light or follow local time. Leave returns to a neutral screen. Reopening starts at the entrance with the saved light, weather, lamp and keepsakes.
 
-Tap the pendant to toggle it or slide vertically on the shade to dim it. The light resets on Leave or a new preset. VoiceOver users can adjust the lamp in 10% steps.
+Tap the pendant to toggle it or slide vertically on the shade to dim it. A manual lamp level, including off, stays across lighting and weather changes. Choose Automatic lamp in Room settings or at the window to return to the natural brightness curve. VoiceOver users can adjust the lamp in 10% steps.
 
 Choose Hold the stone, then tap the stone once. It stays lifted and warm when you lift your finger. Drag to roll it. Slow rubbing produces subtle haptic taps that vary with the mineral pattern. The light moves while held. A still finger produces no ongoing vibration. Tap again to let it settle in the close-up, or choose Set it down to return to the room. VoiceOver activation uses the same toggle. Reduce Motion keeps the light change and haptics without lifting or rolling. Leaving the close-up clears the hold. Open Room settings in the close-up to toggle Slide sound (on by default) and Set-down sound (off by default). Both respect silent mode. A flick or Slide across plays a short friction sound that follows the stone out and back, with volume scaled by the flick and stereo position tied to travel. Reduce Motion skips the glide and its sound. Regenerate the slide with `python3 Tools/stone_slide.py`. Regenerate it with `python3 Tools/stone_contact.py`. Reduce Motion keeps the lighting steady and skips the landing animation.
+
+## Room memory
+
+Light, weather and lamp settings are stored in a separate versioned atmosphere.json in the same protected, backup-excluded directory as the chair. Manual light selection clears weather. Clear restores the underlying light. Selecting Follow local time removes both overrides and calculates light for the current date. No time, coordinates, movement, sound, open memories or temporary Sit with me scene settings are saved. The stone stays in its hollow or the tray remains empty. Live gestures are never resumed.
+
+Lamp writes wait for a 180 ms pause in movement and flush on Leave or backgrounding. Returning the light and lamp to automatic with clear weather removes the settings file. Unreadable settings are preserved and the app reports the problem. Chair and tray storage do not require a migration.
+
+Test the two stages in order in the Debug simulator. The dedicated settings test directory is isolated from other walkthroughs and the real room.
+
+```sh
+for flow in remember recall; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -settingsQA -previewReduceMotion
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir ".build/$flow" "Checks/$flow.yaml"
+done
+```
 
 ## Follow local time
 
@@ -176,7 +191,7 @@ Xcode 27.2 built Debug for the iPhone 18 Pro simulator and unsigned Release for 
 
 ## Weather at the window
 
-Choose Tenderwhile → Room settings → Weather before sitting, or tap the weather icon beside Pause while seated. Clear restores your previous light. Choosing a light directly clears weather. Leave resets weather and its sound switch.
+Choose Tenderwhile → Room settings → Weather before sitting, or tap the weather icon beside Pause while seated. Clear restores your previous light. Choosing a light directly clears weather. Leave remembers the weather and turns its sound off.
 
 - Rain at Dusk combines refracting drops and lake rings with stereo patter.
 - Distant Thunder lights the ridge, lake and room with a soft pulse. A low rumble follows about 2.6 seconds later.
@@ -241,3 +256,5 @@ The entrance pull has an Open drawer hint until the first opening in this app se
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -paperQA
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/drawer Checks/drawer.yaml
 ```
+
+The iPhone 18 Pro simulator restored Midnight Snow with the lamp off after relaunching from Sit with me. Clear restored Amber and Automatic lamp returned to 88%. All 60 Swift tests, the repository checks and the unsigned Release build passed. Physical device review remains pending.

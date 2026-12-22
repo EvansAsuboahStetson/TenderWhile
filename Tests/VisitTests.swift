@@ -45,7 +45,7 @@ import Testing
   #expect(visit.light(at: 7) == .morning)
 }
 
-@Test func allHoursHaveALightAndManualChoicesAreTemporary() {
+@Test func manualLightPersistsUntilAutomaticIsChosen() {
   for light in Light.allCases {
     var visit = Visit()
     visit.send(.lighting(light))
@@ -54,6 +54,8 @@ import Testing
     }
     visit.send(.leave)
     visit.send(.enter)
+    #expect(visit.override == light && visit.light(at: 0) == light)
+    visit.send(.lighting(nil))
     #expect(visit.override == nil)
     #expect(visit.light(at: 0) == .midnight)
   }

@@ -2,7 +2,7 @@ import Testing
 
 @testable import Room
 
-@Test func dimmerIsBoundedAndVisitLocal() {
+@Test func manualDimmerIsBoundedAndSurvivesVisits() {
   var visit = Visit()
   #expect(visit.brightness(for: .morning) == 0)
   visit.send(.dim(2))
@@ -10,11 +10,13 @@ import Testing
   visit.send(.dim(-1))
   #expect(visit.brightness(for: .amber) == 0)
   visit.send(.lighting(.amber))
+  #expect(visit.brightness(for: .amber) == 0)
+  visit.send(.automaticLamp)
   #expect(visit.brightness(for: .amber) > 0)
   visit.send(.dim(0))
   visit.send(.leave)
   visit.send(.enter)
-  #expect(visit == Visit())
+  #expect(visit.override == .amber && visit.brightness(for: .amber) == 0)
 }
 
 @Test func lampMatchesComposition() {
