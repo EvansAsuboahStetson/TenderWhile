@@ -784,7 +784,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Names, small copies of pictures, words and recordings stay on this device. Anyone using the unlocked app can open the drawer. Face-up prints and portraits are visible in the room."
+            "Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
           )
           Text(
             "Open a saved item to delete it. Touch and hold the second chair to edit or remove its details. The stone keeps its own notes and recordings."
@@ -840,6 +840,9 @@ struct VisitView: View {
           )
           Text(
             "Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
+          )
+          Text(
+            "Tap a print on the table or in a saved memory to see its front. Choose Turn over to read, write or edit words on the back. Put collage away returns all the prints on that sheet to the drawer."
           )
           Text(
             "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Open Room settings to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."

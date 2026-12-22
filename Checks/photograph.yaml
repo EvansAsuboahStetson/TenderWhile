@@ -46,3 +46,15 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Leave face up"
 - assertVisible:
     id: "tablePrint0"
+- tapOn: "Photograph"
+- tapOn: "Sample prints"
+- tapOn: "Leave face up"
+- tapOn:
+    id: "tablePrint1"
+- tapOn: "Put collage away"
+- assertVisible: "Close drawer"
+- waitForAnimationToEnd
+- takeScreenshot: tuckedCollage
+- tapOn: "Close drawer"
+- assertNotVisible:
+    id: "tablePrint3"

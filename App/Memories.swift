@@ -200,7 +200,8 @@ struct Memories: View {
     ScrollView {
       VStack(spacing: 20) {
         PrintPreview(prints: sheet.prints, open: { reading = $0 })
-        Text("Tap a print to turn it over.").font(.subheadline)
+        Text("Tap a print to see the front. Choose Turn over to read or write on the back.").font(
+          .subheadline)
         if sheet.id == model.chair.tableSheet?.id {
           Button("Put away") { save { try model.putAway() } }.frame(minHeight: 44)
         } else {
@@ -345,7 +346,7 @@ struct TablePrints: View {
             do {
               try model.putAway()
               self.opened = nil
-              tuck(photo)
+              if !reduced { tuck(sheet.prints.count == 1 ? photo : ChairArt.collageImage(sheet)) }
             } catch { failed = true }
           }
         )

@@ -249,6 +249,24 @@ import UIKit
     c.fill(rect.offsetBy(dx: 0, dy: 3))
     c.setShadow(offset: .zero, blur: 0, color: nil)
     gradient(c, rect, [0xd8b481, 0xfff3db, 0xe8d4b5])
+    drawPrints(sheet, in: rect, edge: edge, context: c)
+    c.restoreGState()
+  }
+
+  // Draw the same ordered strip before applying the tabletop perspective.
+  static func collageImage(_ sheet: MemorySheet) -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let rect = CGRect(x: 0, y: 0, width: 232 * sheet.prints.count + 12, height: 224)
+    return UIGraphicsImageRenderer(size: rect.size, format: format).image { renderer in
+      gradient(renderer.cgContext, rect, [0xd8b481, 0xfff3db, 0xe8d4b5])
+      drawPrints(sheet, in: rect, edge: 12, context: renderer.cgContext)
+    }
+  }
+
+  private static func drawPrints(
+    _ sheet: MemorySheet, in rect: CGRect, edge: CGFloat, context c: CGContext
+  ) {
     let stride = (rect.width - edge) / CGFloat(sheet.prints.count)
     for (i, data) in sheet.prints.enumerated() {
       guard let photo = UIImage(data: data) else { continue }
@@ -267,7 +285,6 @@ import UIKit
       photo.draw(in: CGRect(x: frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h))
       c.restoreGState()
     }
-    c.restoreGState()
   }
 
   private static func gradient(_ c: CGContext, _ rect: CGRect, _ values: [Int]) {
