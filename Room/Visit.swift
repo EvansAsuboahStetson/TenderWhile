@@ -1,10 +1,25 @@
 import Foundation
 
-enum Light: String, CaseIterable {
+enum Light: String, CaseIterable, Codable, Sendable {
   case morning, amber, dusk, midnight
 }
 
+public struct RoomPreferences: Codable, Equatable, Sendable {
+  private var version = 1
+  var light: Light?
+  var weather: Weather?
+  var lamp: Double?
+  public init() {}
+  public var valid: Bool {
+    version == 1 && (lamp.map { (0...1).contains($0) } ?? true)
+  }
+}
+
 struct Visit: Equatable {
+  private(set) var preferences: RoomPreferences
+  init(preferences: RoomPreferences = RoomPreferences()) {
+    self.preferences = preferences.valid ? preferences : RoomPreferences()
+  }
   enum Place { case room, walking, chair, stone, outside }
   enum Landing: Equatable {
     case stay, returnToRoom
@@ -22,6 +37,7 @@ struct Visit: Equatable {
     case together(Together, reduced: Bool)
     case toggleWeatherAudio
     case dim(Double)
+    case automaticLamp
   }
 
   private(set) var place = Place.room
@@ -29,20 +45,20 @@ struct Visit: Equatable {
   private(set) var landing: Landing?
   private(set) var holdingStone = false
   private(set) var showingHelp = false
-  private(set) var override: Light?
+  var override: Light? { preferences.light }
 
   private(set) var returning = false
   private(set) var fromSeat = false
   private(set) var scene: Together?
-  private var roomWeather: Weather?
-  private var roomDimmer: Double?
-  var weather: Weather? { scene?.sky ?? roomWeather }
+  private var sceneDimmer: Double?
+  var weather: Weather? { place == .outside ? nil : scene?.sky ?? preferences.weather }
+  private var dimmer: Double? { scene == nil ? preferences.lamp : sceneDimmer }
   private mutating func endScene() {
     guard scene != nil else { return }
     returning = false
     scene = nil
     fromSeat = false
-    dimmer = roomDimmer
+    sceneDimmer = nil
   }
   private(set) var weatherAudio = false
   func soundscape(active: Bool) -> Weather? {
@@ -56,8 +72,6 @@ struct Visit: Equatable {
     return active && !showingHelp && !motionPaused ? .playing : .paused
   }
 
-  private var dimmer: Double?
-
   func brightness(for light: Light) -> Double {
     dimmer ?? light.pendant
   }
@@ -68,12 +82,12 @@ struct Visit: Equatable {
 
   mutating func send(_ action: Action) {
     if place == .outside {
-      if case .enter = action { self = Visit() }
+      if case .enter = action { place = .room }
       return
     }
     switch action {
     case .leave:
-      self = Visit()
+      self = Visit(preferences: preferences)
       place = .outside
     case .back:
       if showingHelp {
@@ -139,25 +153,27 @@ struct Visit: Equatable {
       case .together(let choice, let reduced):
         guard place == .room || place == .chair else { return }
         if scene == nil {
-          roomDimmer = dimmer
           fromSeat = place == .chair
           if !motionPaused && !reduced { place = .walking } else { place = .chair }
         }
         scene = choice
-        dimmer = nil
+        sceneDimmer = nil
 
       case .weather(let sky):
         guard place != .walking else { return }
         endScene()
-        roomWeather = sky
-        dimmer = nil
+        preferences.weather = sky
       case .lighting(let value):
         guard place != .walking else { return }
         endScene()
-        roomWeather = nil
-        override = value
-        dimmer = nil
-      case .dim(let value): dimmer = min(1, max(0, value))
+        preferences.weather = nil
+        preferences.light = value
+      case .dim(let value):
+        guard value.isFinite else { return }
+        let level = min(1, max(0, value))
+        if scene == nil { preferences.lamp = level } else { sceneDimmer = level }
+      case .automaticLamp:
+        if scene == nil { preferences.lamp = nil } else { sceneDimmer = nil }
       default: break
       }
     }

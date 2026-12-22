@@ -21,6 +21,28 @@ struct ChairFile {
   }
   private enum Failure: Error { case invalid, unavailable }
 
+  private var atmosphere: URL { directory.appendingPathComponent("atmosphere.json") }
+
+  func loadPreferences() throws -> RoomPreferences {
+    let data: Data
+    do { data = try Data(contentsOf: atmosphere) } catch CocoaError.fileReadNoSuchFile {
+      return RoomPreferences()
+    }
+    let value = try JSONDecoder().decode(RoomPreferences.self, from: data)
+    guard value.valid else { throw Failure.invalid }
+    return value
+  }
+
+  func savePreferences(_ value: RoomPreferences) throws {
+    guard value.valid else { throw Failure.invalid }
+    guard try loadPreferences() != value else { return }
+    if value == RoomPreferences() {
+      try FileManager.default.removeItem(at: atmosphere)
+      return
+    }
+    try writeProtected(value, to: atmosphere)
+  }
+
   func read() throws -> Chair? {
     let chair = try room().chair
     return chair == Chair() ? nil : chair
@@ -62,6 +84,9 @@ struct ChairFile {
       try erase()
       return
     }
+    try writeProtected(value, to: file)
+  }
+  private func writeProtected(_ value: some Encodable, to file: URL) throws {
     _ = try protectedDirectory()
     let data = try JSONEncoder().encode(value)
     #if os(iOS)
@@ -95,6 +120,11 @@ struct ChairFile {
     static var live: ChairFile {
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA") {
+          if CommandLine.arguments.contains("-settingsQA") {
+            return ChairFile(
+              directory: URL.applicationSupportDirectory.appendingPathComponent(
+                "SettingsQA", isDirectory: true))
+          }
           if CommandLine.arguments.contains("-memoryQA") {
             return ChairFile(
               directory: URL.applicationSupportDirectory.appendingPathComponent(

@@ -1,0 +1,26 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
+- tapOn:
+    text: "Automatic lamp"
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Amber"
+    commands:
+      - tapOn: "Tenderwhile.*"
+      - tapOn: "Room settings"
+- tapOn: "Amber"
+- tapOn: "Pendant brightness.*"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Room settings"
+- tapOn: "Weather"
+- tapOn: "Midnight Snow"
+- tapOn: "Leave"
+- tapOn: "Enter Tenderwhile"
+- assertVisible: "midnight"
+- assertVisible: "0%"
+- takeScreenshot: before
+- tapOn: "Sit with me"
+- assertVisible: "Stay a little longer"

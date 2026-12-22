@@ -31,3 +31,4 @@
 | TW-27 | Room objects, drawer, portrait, blank paper, seat selection and compact menu | Tests/MemoryTests.swift, Checks/objects.yaml, Checks/memory.yaml, physical VoiceOver and head tracking review pending |
 | TW-28 | Discoverable brass pull, anchored drawer slide and motion bypass | Tests/LightingTests.swift, Checks/drawer.yaml, Checks/objects.yaml, physical head tracking review pending |
 | TW-29 | Drawer closes along a fixed path once the camera settles, from the entrance and seated views | Tests/LightingTests.swift, Checks/drawer.yaml, physical motion review pending |
+| TW-30 | Preserve manual light, weather and lamp between visits while keeping automatic time live and scenes temporary | Tests/ChairTests.swift, Tests/VisitTests.swift, Tests/LightingTests.swift, Tests/SittingTests.swift, Checks/remember.yaml, Checks/recall.yaml |

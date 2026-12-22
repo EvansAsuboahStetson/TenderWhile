@@ -1,4 +1,4 @@
-enum Weather: String, CaseIterable {
+enum Weather: String, CaseIterable, Codable, Sendable {
   case rain = "Rain"
   case thunder = "Thunder"
   case mist = "Mist"

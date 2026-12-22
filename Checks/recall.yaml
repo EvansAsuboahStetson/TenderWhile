@@ -1,0 +1,16 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- assertVisible: "midnight"
+- assertVisible: "0%"
+- takeScreenshot: restored
+- tapOn: "Your chair"
+- assertVisible: "Midnight Snow"
+- tapOn: "Window"
+- tapOn: "Weather"
+- tapOn: "Clear"
+- assertVisible: "amber"
+- assertVisible: "0%"
+- tapOn: "Window"
+- tapOn: "Automatic lamp"
+- assertVisible: "88%"

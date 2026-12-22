@@ -31,7 +31,8 @@ import Testing
   visit.send(.toggleMotion)
   visit.send(.leave)
   visit.send(.enter)
-  #expect(visit == Visit())
+  #expect(visit.place == .room && !visit.motionPaused)
+  #expect(visit.override == .midnight && visit.brightness(for: .midnight) == 0)
 }
 
 @Test func sittingClockSkipsInterruptions() {
