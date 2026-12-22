@@ -1,0 +1,48 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Photograph"
+- tapOn: "Sample photograph"
+- scrollUntilVisible:
+    element: "Leave face up"
+    direction: DOWN
+- tapOn: "Leave face up"
+- tapOn:
+    id: "tablePrint0"
+- assertVisible: "Turn over"
+- takeScreenshot: raised
+- tapOn: "Turn over"
+- tapOn: "Write on the back"
+- inputText: "Sunday by the lake"
+- tapOn: "Save"
+- assertVisible: "Sunday by the lake"
+- takeScreenshot: reverse
+- tapOn: "Turn back"
+- tapOn: "Put away"
+- assertVisible: "Close drawer"
+- waitForAnimationToEnd
+- takeScreenshot: tucked
+- tapOn: "Close drawer"
+- tapOn: "Photograph"
+- scrollUntilVisible:
+    element:
+      id: "savedCollage"
+      index: 0
+    direction: DOWN
+- takeScreenshot: collection
+- tapOn:
+    id: "savedCollage"
+    index: 0
+- takeScreenshot: detail
+- tapOn:
+    id: "drawerPrint0"
+- tapOn: "Turn over"
+- assertVisible: "Sunday by the lake"
+- tapOn: "Edit writing"
+- tapOn: "Remove writing"
+- tapOn: "Remove"
+- assertVisible: "Write on the back"
+- tapOn: "Turn back"
+- tapOn: "Return to drawer"
+- tapOn: "Leave face up"
+- assertVisible:
+    id: "tablePrint0"

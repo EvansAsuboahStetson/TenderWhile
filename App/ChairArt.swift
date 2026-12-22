@@ -229,7 +229,8 @@ import UIKit
   }
   // Artwork and hit targets share this projection on the tabletop.
   static func sheetRect(together: Bool, count: Int) -> CGRect {
-    let width: CGFloat = together ? (count == 2 ? 392 : 572) : 314
+    let width: CGFloat =
+      together ? (count == 1 ? 262 : count == 2 ? 392 : 572) : (count == 1 ? 192 : 314)
     let center: CGFloat = together ? 1070 : 1300
     return CGRect(
       x: center - width / 2, y: together ? 1668 : 1566, width: width, height: together ? 114 : 62)
@@ -258,9 +259,11 @@ import UIKit
       c.clip(to: frame)
       // Crop in print space before foreshortening the sheet.
       let ratio = photo.size.width / photo.size.height
-      let aspect: CGFloat = 1.10
-      let w = frame.width * max(1, ratio / aspect)
-      let h = frame.height * max(1, aspect / ratio)
+      let aspect: CGFloat = sheet.prints.count == 1 ? 1.5 : 1.10
+      let w =
+        frame.width * (sheet.prints.count == 1 ? min(1, ratio / aspect) : max(1, ratio / aspect))
+      let h =
+        frame.height * (sheet.prints.count == 1 ? min(1, aspect / ratio) : max(1, aspect / ratio))
       photo.draw(in: CGRect(x: frame.midX - w / 2, y: frame.midY - h / 2, width: w, height: h))
       c.restoreGState()
     }

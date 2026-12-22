@@ -51,6 +51,10 @@ struct VisitView: View {
     controls = .visible
     tracker.configure(.off)
     openedPrint = nil
+    tuckedPhoto = nil
+    landing = false
+    closingPrint = false
+    writingBack = false
     stoneArchive = false
     restoring = false
     throwing = false
@@ -64,6 +68,7 @@ struct VisitView: View {
   private func changePhase(_ next: ScenePhase) {
     if next != .active {
       saveRoom()
+      printFeedback.silence()
       weatherAudio.stop()
       footsteps.stop()
       visit.interrupt()
@@ -71,7 +76,7 @@ struct VisitView: View {
       return
     }
     guard let awaySince else { return }
-    let editingDraft = editing || paper == .write || note != nil || preparingPictures
+    let editingDraft = editing || paper == .write || note != nil || preparingPictures || writingBack
     var transaction = Transaction(animation: nil)
     transaction.disablesAnimations = true
     withTransaction(transaction) {
@@ -129,7 +134,9 @@ struct VisitView: View {
   @State private var paper: Paper?
   @State private var bringing = false
   @State private var drawerOpen = false
-  private var drawerProgress: Double { drawerOpen && !still ? 1 : 0 }
+  private var drawerProgress: Double {
+    (drawerOpen || (landing && !closingPrint)) && !still ? 1 : 0
+  }
   @State private var foundDrawer = false
   @State private var privacy = false
   private var still: Bool { reduced || visit.motionPaused }
@@ -153,6 +160,26 @@ struct VisitView: View {
   }
 
   @State private var openedPrint: Int?
+  @State private var writingBack = false
+  @State private var printFeedback = PrintFeedback()
+  @State private var tuckedPhoto: UIImage?
+  @State private var landing = false
+  @State private var closingPrint = false
+  private func tuck(_ image: UIImage) {
+    guard !still else { return }
+    bringing = true
+    tuckedPhoto = image
+  }
+  private func finishTuck() {
+    withAnimation(still ? nil : .linear(duration: 1.02), completionCriteria: .removed) {
+      closingPrint = true
+    } completion: {
+      tuckedPhoto = nil
+      landing = false
+      closingPrint = false
+      bringing = false
+    }
+  }
   @State private var editing = false
   private enum AfterNote { case glide, depart }
   @State private var afterNote: AfterNote?
@@ -405,6 +432,7 @@ struct VisitView: View {
               Toggle("Set-down sound", isOn: $stoneSound)
             }
             if !reduced {
+              Toggle("Photograph sound", isOn: $printFeedback.audible)
               Toggle("Footsteps", isOn: $audible)
               if tracker.available { Toggle("Look around", isOn: $followPhone) }
             }
@@ -668,11 +696,14 @@ struct VisitView: View {
     }
     .accessibilityHidden(openedPrint != nil)
     .allowsHitTesting(openedPrint == nil)
+    .blur(radius: openedPrint == nil ? 0 : 7)
+    .animation(still ? nil : .easeInOut(duration: 0.48), value: openedPrint != nil)
     .overlay {
       if visit.place == .chair, !visit.showingHelp, let sheet = companion.chair.tableSheet {
         TablePrints(
-          sheet: sheet, together: visit.scene != nil, motion: motion, reduced: reduced,
-          opened: $openedPrint)
+          sheet: sheet, together: visit.scene != nil, motion: motion, reduced: still,
+          opened: $openedPrint, writing: $writingBack, model: companion, light: illumination,
+          feedback: printFeedback, tuck: tuck)
       }
     }
     .overlayPreferenceValue(DrawerAnchor.self) { anchor in
@@ -685,8 +716,19 @@ struct VisitView: View {
           let face =
             visit.place == .room
             ? layout.side * 0.133 : width * (visit.scene == nil ? 0.162 : 0.253)
-          CabinetDrawer(progress: drawerProgress, width: face, dark: light.dark)
-            .position(proxy[anchor])
+          let pull = proxy[anchor]
+          CabinetDrawer(
+            progress: drawerProgress, width: face, dark: light.dark,
+            printImage: tuckedPhoto, closingPrint: closingPrint
+          )
+          .position(pull)
+          if let tuckedPhoto, !still {
+            ReturningPrint(
+              photo: tuckedPhoto,
+              start: CGPoint(x: width / 2, y: proxy.size.height / 2 - 26),
+              end: CGPoint(x: pull.x, y: pull.y + face * 0.135),
+              screen: proxy.size, face: face, progress: landing ? 1 : 0)
+          }
         }.allowsHitTesting(false).accessibilityHidden(true)
       }
     }
@@ -695,12 +737,26 @@ struct VisitView: View {
     .accessibilityHidden(bringing)
     .overlay {
       ZStack(alignment: .bottom) {
-        if drawerOpen {
+        if tuckedPhoto != nil {
+          Button("Close drawer", action: finishTuck)
+            .padding(.horizontal, 34).frame(minHeight: 48)
+            .foregroundStyle(.white).background(.black.opacity(0.56), in: Capsule())
+            .overlay(Capsule().stroke(.white)).padding(.bottom, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(
+              .leading, 20
+            )
+            .accessibilityAction(.escape, finishTuck)
+            .disabled(closingPrint)
+            .onAppear {
+              withAnimation(still ? nil : .linear(duration: 1.08)) { landing = true }
+            }
+        } else if drawerOpen {
           Color.black.opacity(0.36).ignoresSafeArea().onTapGesture { closeDrawer() }
             .accessibilityHidden(true)
             .transition(.opacity)
           Memories(
-            model: companion, write: { closeDrawer(then: .write) },
+            model: companion, light: illumination, still: still, feedback: printFeedback,
+            writing: $writingBack, write: { closeDrawer(then: .write) },
             words: { closeDrawer(then: .drawer) }, close: { closeDrawer() },
             preparingPictures: $preparingPictures
           )
