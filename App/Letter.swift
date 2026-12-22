@@ -100,7 +100,9 @@ struct WordPage: View {
             Spacer()
             if blank {
               Menu("Opening lines") {
-                ForEach(ChairMenu.lines, id: \.self) { line in
+                ForEach(
+                  ["I miss you", "Something happened today", "I wish I could tell you"], id: \.self
+                ) { line in
                   Button(line) {
                     text = line + " "
                     focused = true

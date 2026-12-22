@@ -2,7 +2,6 @@ appId: com.evansasuboah.tenderwhile.dev
 ---
 - tapOn: "Just sit"
 - tapOn: "Second chair"
-- tapOn: "Second chair"
 - assertNotVisible: "Example 123"
 - tapOn: "Words I’ve left"
 - takeScreenshot: savedList

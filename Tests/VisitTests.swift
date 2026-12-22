@@ -60,3 +60,50 @@ import Testing
     #expect(visit.light(at: 0) == .midnight)
   }
 }
+
+@Test func leaveIsCoveredUntilReentryOrRealReopening() {
+  var v = Visit()
+  v.send(.lighting(.amber))
+  v.send(.weather(.rain))
+  v.send(.dim(0.23))
+  let room = v.preferences
+  v.send(.together(.quiet, reduced: true))
+  v.send(.toggleWeatherAudio)
+  v.send(.leave)
+  v.interrupt()
+  #expect(v.place == .outside && v.scene == nil && !v.weatherAudio)
+  let entered = v.reopen(after: 1, protectingDraft: false)
+  #expect(entered)
+  #expect(v == Visit(preferences: room))
+}
+
+@Test func interruptionPreservesTheSeatButNeverRestartsRain() {
+  var v = Visit()
+  v.send(.weather(.snow))
+  v.send(.together(.beside, reduced: true))
+  v.send(.toggleWeatherAudio)
+  #expect(v.soundscape(active: true) != nil)
+  v.interrupt()
+  let restarted = v.reopen(after: 15, protectingDraft: false)
+  #expect(!restarted)
+  #expect(v.scene == .beside && v.place == .chair)
+  #expect(!v.weatherAudio && v.soundscape(active: true) == nil)
+  v.send(.toggleWeatherAudio)
+  #expect(v.soundscape(active: true) != nil)
+  v.interrupt()
+  let timedOut = v.reopen(after: 300, protectingDraft: false)
+  #expect(timedOut)
+  #expect(v.place == .room && v.weather == .snow && v.scene == nil && !v.weatherAudio)
+}
+
+@Test func returningNeverTimesOutAnUnfinishedEditor() {
+  var v = Visit()
+  v.send(.hold)
+  v.interrupt()
+  let discarded = v.reopen(after: 7200, protectingDraft: true)
+  #expect(!discarded)
+  #expect(v.place == .stone)
+  let reset = v.reopen(after: 7200, protectingDraft: false)
+  #expect(reset)
+  #expect(v == Visit())
+}

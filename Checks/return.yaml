@@ -1,0 +1,31 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- tapOn: "Sit with me"
+- assertVisible: "Stay a little longer"
+- pressKey: Home
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: false
+- assertVisible: "Stay a little longer"
+- tapOn: "Leave some words"
+- inputText: "Example"
+- pressKey: Home
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: false
+- assertVisible: "Example"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- tapOn: "Leave"
+- assertVisible: "Enter Tenderwhile"
+- assertNotVisible: "Just sit"
+- takeScreenshot: covered
+- pressKey: Home
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: false
+- assertVisible: "Just sit"
+- assertNotVisible: "Enter Tenderwhile"
+- assertNotVisible: "Stay a little longer"
+- takeScreenshot: reopened
