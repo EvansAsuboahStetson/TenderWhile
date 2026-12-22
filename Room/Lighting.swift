@@ -18,3 +18,16 @@ extension Light {
     }
   }
 }
+
+/// The drawer clears the cabinet before the visitor looks down into it.
+struct DrawerTravel {
+  let slide, lean: Double
+  init(progress: Double) {
+    func smooth(_ value: Double) -> Double {
+      let t = min(1, max(0, value))
+      return t * t * (3 - 2 * t)
+    }
+    slide = smooth(progress / 0.59)
+    lean = smooth((progress - 0.25) / 0.75)
+  }
+}

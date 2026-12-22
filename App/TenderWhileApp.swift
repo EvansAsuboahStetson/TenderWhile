@@ -56,10 +56,16 @@ struct VisitView: View {
   }
   @State private var paper: Paper?
   @State private var bringing = false
+  @State private var foundDrawer = false
   @State private var privacy = false
   private var still: Bool { reduced || visit.motionPaused }
   private func openDrawer() {
-    if companion.unavailable { editing = true } else { bringing = true }
+    if companion.unavailable {
+      editing = true
+    } else {
+      foundDrawer = true
+      bringing = true
+    }
   }
   @State private var openedPrint: Int?
   @State private var editing = false
@@ -425,7 +431,7 @@ struct VisitView: View {
       }
     }
     .accessibilityHidden(quiet)
-    .opacity(quiet || openedPrint != nil || paper == .write ? 0 : 1)
+    .opacity(quiet || bringing || openedPrint != nil || paper == .write ? 0 : 1)
     .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
     .statusBarHidden(quiet)
     .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
@@ -489,7 +495,8 @@ struct VisitView: View {
         bringing && !still ? 1.23 : 1,
         anchor: UnitPoint(x: visit.place == .room ? 0.2 : 0.85, y: 0.79)
       )
-      .animation(still ? nil : .easeInOut(duration: 0.64), value: bringing)
+      .animation(
+        still ? nil : .easeInOut(duration: 0.62).delay(bringing ? 0.24 : 0), value: bringing)
     }
     .accessibilityHidden(quiet)
     .allowsHitTesting(!quiet)
@@ -506,8 +513,10 @@ struct VisitView: View {
     }
     .overlay {
       if visit.place == .room {
-        EntranceTargets(sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer)
-          .ignoresSafeArea()
+        EntranceTargets(
+          hint: !foundDrawer, sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer
+        )
+        .ignoresSafeArea()
       } else if visit.place == .chair {
         GeometryReader { proxy in
           Menu {
@@ -569,28 +578,35 @@ struct VisitView: View {
     }
     .allowsHitTesting(!bringing)
     .accessibilityHidden(bringing)
-    .overlay(alignment: .bottom) {
-      if bringing {
-        Color.black.opacity(0.34).ignoresSafeArea().onTapGesture { bringing = false }
-          .accessibilityHidden(true)
-        Memories(
-          model: companion,
-          write: {
-            bringing = false
-            paper = .write
-          },
-          words: {
-            bringing = false
-            paper = .drawer
-          }, close: { bringing = false }
-        )
-        .frame(maxHeight: 610).padding(.top, 90)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { bringing = false }
-        .transition(still ? .identity : .move(edge: .bottom))
+    .overlayPreferenceValue(DrawerAnchor.self) { anchor in
+      GeometryReader { proxy in
+        let size = proxy.size
+        let point = anchor.map { proxy[$0] } ?? CGPoint(x: size.width / 2, y: size.height)
+        if bringing {
+          Color.black.opacity(0.34).ignoresSafeArea().onTapGesture { bringing = false }
+            .accessibilityHidden(true).transition(still ? .identity : .opacity)
+          VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Memories(
+              model: companion,
+              write: {
+                bringing = false
+                paper = .write
+              },
+              words: {
+                bringing = false
+                paper = .drawer
+              }, close: { bringing = false }
+            )
+            .frame(maxHeight: 610).padding(.top, 90)
+            .accessibilityElement(children: .contain)
+            .accessibilityAction(.escape) { bringing = false }
+          }.frame(width: size.width, height: size.height)
+            .transition(still ? .identity : .fromDrawer(point, in: size))
+        }
       }
     }
-    .animation(still ? nil : .easeInOut(duration: 0.55).delay(bringing ? 0.18 : 0), value: bringing)
+    .animation(still ? nil : .linear(duration: bringing ? 0.92 : 0.68), value: bringing)
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
     .fullScreenCover(item: $paper) { action in

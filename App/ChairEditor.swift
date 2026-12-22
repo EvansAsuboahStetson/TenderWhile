@@ -320,7 +320,8 @@ struct ChairTarget: View {
         Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
           .accessibilityLabel("Open drawer")
           .accessibilityHint("Bring a memory or revisit words and pictures")
-          .frame(width: 70, height: 44)
+          .frame(width: 86, height: 52)
+          .anchorPreference(key: DrawerAnchor.self, value: .center) { $0 }
           .position(project(center.x, center.y, gaze, proxy.size))
         if !sheet {
           Button(action: paper) { Color.clear.contentShape(Rectangle()) }
@@ -346,6 +347,7 @@ struct ChairTarget: View {
 }
 
 struct EntranceTargets: View {
+  let hint: Bool
   let sit, hold, drawer: () -> Void
   var body: some View {
     GeometryReader { proxy in
@@ -365,8 +367,21 @@ struct EntranceTargets: View {
           .accessibilityLabel("Open drawer").accessibilityHint(
             "Bring a memory or revisit words and pictures"
           )
-          .frame(width: 64, height: 44)
-          .position(x: x, y: layout.top + layout.side * 0.73)
+          .frame(width: 78, height: 52)
+          .anchorPreference(key: DrawerAnchor.self, value: .center) { $0 }
+          .overlay {
+            if hint {
+              Button(action: drawer) {
+                Text("Open drawer").font(.system(.footnote, design: .serif).weight(.medium))
+                  .foregroundStyle(Color(red: 1, green: 0.94, blue: 0.8))
+                  .fixedSize().padding(.horizontal, 10).padding(.vertical, 5)
+                  .background(.black.opacity(0.68), in: Capsule())
+                  .overlay(Capsule().stroke(.yellow.opacity(0.28), lineWidth: 0.7))
+              }.dynamicTypeSize(...DynamicTypeSize.large)
+                .offset(y: 32).accessibilityHidden(true).transition(.identity)
+            }
+          }
+          .position(x: x, y: layout.top + layout.side * 0.718)
       }.buttonStyle(.plain)
     }
   }

@@ -147,14 +147,16 @@ struct Memories: View {
     }
     .tint(.primary)
     .clipShape(RoundedRectangle(cornerRadius: 16))
-    .padding(12).padding(.bottom, 26)
+    .padding(12).padding(.bottom, 38)
     .overlay(alignment: .bottom) {
-      Capsule().fill(
-        LinearGradient(
-          colors: [.brown, .yellow.opacity(0.65), .white, .brown], startPoint: .top,
-          endPoint: .bottom)
-      ).frame(width: 94, height: 9).shadow(radius: 4, y: 4).padding(.bottom, 14).allowsHitTesting(
-        false)
+      Button(action: close) {
+        Capsule().fill(
+          LinearGradient(
+            colors: [.brown, .yellow.opacity(0.65), .white, .brown], startPoint: .top,
+            endPoint: .bottom)
+        ).frame(width: 124, height: 10).shadow(radius: 4, y: 4)
+          .frame(width: 160, height: 48).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityLabel("Close drawer")
     }
     .background {
       ZStack {
@@ -302,5 +304,67 @@ struct TablePrints: View {
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.46), value: opened)
     .ignoresSafeArea()
+  }
+}
+
+/// Resolve the actual pull in the room's coordinates, including head movement and safe areas.
+struct DrawerAnchor: PreferenceKey {
+  static var defaultValue: Anchor<CGPoint>? { nil }
+  static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) {
+    value = nextValue() ?? value
+  }
+}
+
+nonisolated private struct DrawerSlide: ViewModifier, Animatable {
+  var progress: Double
+  let origin: CGPoint
+  let size: CGSize
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func body(content: Content) -> some View {
+    let travel = DrawerTravel(progress: progress)
+    let remaining = 1 - travel.lean
+    let scale = 1 - 0.83 * remaining
+    let pull = travel.slide * 30
+    let front = 26.0
+    content
+      .mask(alignment: .bottom) {
+        Rectangle().frame(height: 52 + (size.height - 52) * travel.slide)
+      }
+      .rotation3DEffect(
+        .degrees(70 * remaining), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.34
+      )
+      .scaleEffect(scale, anchor: .bottom)
+      .offset(
+        x: (origin.x - size.width / 2) * remaining,
+        y: (origin.y - size.height + front * scale + pull) * remaining
+      )
+      .opacity(min(1, progress * 14))
+      .background {
+        // The original hardware is baked into the table. Expose the dark recess
+        // behind the moving front until the drawer covers it.
+        RoundedRectangle(cornerRadius: 4)
+          .fill(
+            LinearGradient(
+              colors: [.black, Color(red: 0.18, green: 0.075, blue: 0.028)], startPoint: .top,
+              endPoint: .bottom)
+          )
+          .frame(width: size.width * 0.16, height: size.width * 0.048)
+          .position(origin)
+          .opacity(min(1, progress * 18) * max(0, 1 - travel.lean * 1.8))
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+  }
+}
+
+extension AnyTransition {
+  static func fromDrawer(_ point: CGPoint, in size: CGSize) -> AnyTransition {
+    .modifier(
+      active: DrawerSlide(progress: 0, origin: point, size: size),
+      identity: DrawerSlide(progress: 1, origin: point, size: size))
   }
 }
