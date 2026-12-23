@@ -415,7 +415,7 @@ extension ChairFile {
 
   // A retry after interruption must never unarchive or duplicate an imported envelope.
   func receive(_ item: Moment) throws {
-    guard item.content.valid, try places().ids.contains(item.place) else { throw Failure.invalid }
+    guard item.valid, try places().ids.contains(item.place) else { throw Failure.invalid }
     let target = place(item.place)
     if try target.envelopes().contains(where: { $0.id == item.id }) { return }
     _ = try target.protectedDirectory()
@@ -433,8 +433,16 @@ extension ChairFile {
   func moment(_ id: UUID) throws -> Moment {
     let data = try Data(contentsOf: mail.appendingPathComponent(entry(id).name))
     let item = try JSONDecoder().decode(Moment.self, from: data)
-    guard item.id == id, item.content.valid else { throw Failure.invalid }
+    guard item.id == id, item.valid else { throw Failure.invalid }
     return item
+  }
+  func seal(_ item: Moment) throws {
+    let old = try moment(item.id)
+    guard item.valid, item.unfinished == nil, item.place == old.place,
+      item.content == old.content, item.date == old.date
+    else { throw Failure.invalid }
+    let path = try mail.appendingPathComponent(entry(item.id).name)
+    try ChairFile(directory: mail).writeProtected(item, to: path)
   }
   func move(_ id: UUID, to state: Envelope.State) throws {
     let old = try entry(id)

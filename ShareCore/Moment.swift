@@ -27,6 +27,15 @@ public struct Moment: Identifiable, Codable, Equatable, Sendable {
   public let place: UUID
   public let date: Date
   public let content: Content
+  // Optional fields keep envelopes from the first release readable.
+  public var unfinished: Bool?
+  public var words: String?
+  public var voice: Data?
+  public static let voiceLimit = 800_000
+  public var valid: Bool {
+    content.valid && (words.map { Content.thought($0).valid } ?? true)
+      && (voice.map { !$0.isEmpty && $0.count <= Self.voiceLimit } ?? true)
+  }
   public init(id: UUID, place: UUID, date: Date, content: Content) {
     self.id = id
     self.place = place

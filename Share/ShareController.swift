@@ -145,6 +145,7 @@ final class ShareController: UIViewController {
 }
 
 private struct ShareView: View {
+  @State private var finishLater = false
   let draft: ShareDraft
   let finish: (Bool) -> Void
   var body: some View {
@@ -171,15 +172,21 @@ private struct ShareView: View {
                   ).privacySensitive()
               }
             }
-            Text("A closed envelope, saved on this iPhone. Nothing is sent.").font(.subheadline)
+            Toggle("Finish in TenderWhile", isOn: $finishLater).tint(.brown)
+            Text(
+              finishLater
+                ? "Add words or record your voice in the room before sealing."
+                : "A closed envelope, saved on this iPhone. Nothing is sent."
+            ).font(.subheadline)
               .foregroundStyle(.secondary)
             ForEach(draft.places) { place in
               Button {
                 guard !draft.saving else { return }
                 draft.saving = true
                 do {
-                  try MomentHandoff.deliver(
-                    Moment(id: UUID(), place: place.id, date: Date(), content: content), to: place)
+                  var moment = Moment(id: UUID(), place: place.id, date: Date(), content: content)
+                  moment.unfinished = finishLater ? true : nil
+                  try MomentHandoff.deliver(moment, to: place)
                   finish(true)
                 } catch { draft.saveError = true }
               } label: {

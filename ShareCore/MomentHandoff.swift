@@ -49,7 +49,9 @@
       return try PropertyListDecoder().decode([Destination].self, from: data)
     }
     static func deliver(_ item: Moment, to place: Destination) throws {
-      guard item.place == place.id, item.content.valid, try choices().contains(place) else {
+      guard item.place == place.id, item.valid, item.voice == nil, item.words == nil,
+        try choices().contains(place)
+      else {
         throw Failure.invalid
       }
       try write("incoming", item.id.uuidString, PropertyListEncoder().encode(item), replace: false)
