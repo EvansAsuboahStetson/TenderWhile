@@ -172,7 +172,15 @@ private struct ShareView: View {
                   ).privacySensitive()
               }
             }
-            Toggle("Finish in TenderWhile", isOn: $finishLater).tint(.brown)
+            Button {
+              finishLater.toggle()
+            } label: {
+              Label(
+                "Finish in TenderWhile",
+                systemImage: finishLater ? "checkmark.circle.fill" : "circle"
+              )
+              .frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityValue(finishLater ? "On" : "Off")
             Text(
               finishLater
                 ? "Add words or record your voice in the room before sealing."

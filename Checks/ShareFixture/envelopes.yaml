@@ -18,13 +18,16 @@ appId: local.qa.ShareSample
     visible: "Open envelope"
     timeout: 15000
 - tapOn: "Open envelope"
+- tapOn: "Break seal"
 - assertVisible: "Example from the share sheet"
 - tapOn: "Keep close"
 - tapOn: "Open envelope"
+- tapOn: "Break seal"
 - tapOn: "Put away in drawer"
 - assertNotVisible: "Open envelope"
 - tapOn: "Open drawer"
 - tapOn: ".*In the drawer.*"
+- tapOn: "Break seal"
 - assertVisible: "Example from the share sheet"
 - stopApp: com.evansasuboah.tenderwhile.dev
 - launchApp
@@ -44,6 +47,7 @@ appId: local.qa.ShareSample
     visible: "Open envelope"
     timeout: 18000
 - tapOn: "Open envelope"
+- tapOn: "Break seal"
 - assertVisible: "Photograph"
 - tapOn: "Close"
 - tapOn: "Tenderwhile.*"
@@ -75,6 +79,7 @@ appId: local.qa.ShareSample
     visible: "Open envelope"
     timeout: 20000
 - tapOn: "Open envelope"
+- tapOn: "Break seal"
 - assertVisible: "Example from the share sheet"
 - assertNotVisible: "Photograph"
 - tapOn: "Delete envelope"

@@ -87,7 +87,7 @@ struct VisitView: View {
     }
     guard let awaySince else { return }
     let editingDraft =
-      editing || paper == .write || note != nil || preparingPictures || writingBack
+      mail.editing || editing || paper == .write || note != nil || preparingPictures || writingBack
       || inspectingClock
     var transaction = Transaction(animation: nil)
     transaction.disablesAnimations = true
@@ -503,7 +503,7 @@ struct VisitView: View {
     .onChange(
       of: visit.soundscape(
         active: phase == .active && places.panel == nil && !editing && !inspectingClock
-          && paper == nil && !bringing),
+          && paper == nil && !bringing && mail.opened == nil),
       initial: true
     ) {
       _, choice in
@@ -512,7 +512,7 @@ struct VisitView: View {
     .onChange(
       of: visit.environmentSound(
         active: phase == .active && places.panel == nil && !editing && !inspectingClock
-          && paper == nil && !bringing), initial: true
+          && paper == nil && !bringing && mail.opened == nil), initial: true
     ) { _, choice in
       surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
     }
@@ -615,7 +615,7 @@ struct VisitView: View {
               width: 44, height: 48
             ).contentShape(Rectangle())
           }.accessibilityLabel("Our Songs")
-          EnvelopeButton(mail: mail)
+          EnvelopeButton(name: companion.chair.name, mail: mail)
         }
         Spacer()
         Menu {
@@ -1046,7 +1046,7 @@ struct VisitView: View {
           active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
           reduced: reduced, writingAvailable: !companion.unavailable,
           write: { paper = .write }, inside: goInside, songs: { showingSongs = true },
-          player: records, mail: mail
+          player: records, mail: mail, envelopeName: companion.chair.name
         )
         .allowsHitTesting(waitingOutside == nil)
         .accessibilityHidden(waitingOutside != nil)
@@ -1057,8 +1057,15 @@ struct VisitView: View {
       still || waitingOutside != nil ? nil : .easeInOut(duration: 0.85),
       value: visit.place == .outdoor
     )
+    .scaleEffect(
+      !still && mail.opened != nil ? 1.18 : 1,
+      anchor: UnitPoint(x: visit.place == .outdoor ? 0.56 : 0.84, y: 0.76)
+    )
+    .animation(still ? nil : .easeInOut(duration: 0.62), value: mail.opened != nil)
+    .onChange(of: mail.opened != nil) { _, active in if active { records.pause() } }
     .sheet(item: $mail.opened) { item in
-      OpenMoment(item: item, mail: mail, still: still)
+      OpenMoment(
+        item: item, mail: mail, still: still, name: companion.chair.name, feedback: printFeedback)
     }
     .sheet(isPresented: $showingSongs) {
       RecordCollection(player: records, still: still)
@@ -1149,7 +1156,7 @@ struct VisitView: View {
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in Room settings."
           )
           Text(
-            "From another app, share one picture or selected text to TenderWhile. Open the closed envelope while seated. Keep close leaves it within reach. Put away keeps it in the drawer. Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
+            "From another app, share one picture or selected text to TenderWhile. While seated, tap the envelope and break the seal. Choose Finish in TenderWhile when sharing to add words or your own voice before sealing. Photograph sound also controls paper sounds. Keep close leaves it within reach. Put away keeps it in the drawer. Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
           )
           Text(
             "Tap a print on the table or in a saved memory to see its front. Choose Turn over to read, write or edit words on the back. Put collage away returns all the prints on that sheet to the drawer."

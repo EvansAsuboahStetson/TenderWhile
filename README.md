@@ -419,3 +419,11 @@ For a device build, set `team` to the existing development team. Both targets re
 xcodebuild -project TenderWhile.xcodeproj -scheme TenderWhile -configuration Release -destination 'generic/platform=iOS' -derivedDataPath .build/envelope-release DEVELOPMENT_TEAM="$team" -quiet build
 codesign --verify --deep --strict .build/envelope-release/Build/Products/Release-iphoneos/TenderWhile.app
 ```
+
+### Things I Still Want to Tell You
+
+Sharing normally leaves a closed envelope. Select Finish in TenderWhile before choosing a place to open the editor on your next tap there. Recording happens in the room. Tap Record my voice, stop within two minutes, review or remove the take and tap Seal envelope. The original shared moment stays intact. The optional additional text (up to 1,000 characters) and one voice note live in the same protected file. Edits remain unsaved until sealing. Delete removes the whole envelope after confirmation.
+
+Tap a sealed envelope and choose Break seal. The address uses the current chair name when available outside Just me. The envelope can go back into the drawer unopened. Paper sound shares the photograph sound switch and defaults off. Reduce Motion skips the lean, breeze, seal animation and paper feedback. Play voice note is always explicit. Add words or voice also works with earlier envelopes. Keep close and the drawer work as before.
+
+The app and extension built and passed signature verification with Xcode 27.2. All 87 tests passed via `sh Checks/verify.sh`. On the dedicated simulator the optional finish flow, editing, sealing and reopening passed. Run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/ShareFixture/finish.yaml` after establishing the Just me destination in the fixture above. A separate silent audio fixture verified manual play, stop, removal and resealing. Actual voice fidelity, permission denial, haptic timing and headphone routing require device checks.
