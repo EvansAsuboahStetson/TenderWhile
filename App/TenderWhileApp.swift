@@ -232,10 +232,17 @@ struct VisitView: View {
   @State private var tracker = SeatMotion()
   @State private var followPhone = true
   private var motion: SeatMotion? {
-    visit.place == .chair && followPhone && !reduced && tracker.available ? tracker : nil
+    (visit.place == .chair || visit.place == .outdoor) && followPhone && !reduced
+      && tracker.available ? tracker : nil
   }
   @State private var started = 0.0
   private var walking: Bool { visit.place == .walking }
+
+  private func sitOutside() {
+    editing = false
+    tracker.center()
+    visit.send(.sitOutside)
+  }
 
   private func together(_ scene: Together) {
     editing = false
@@ -301,6 +308,15 @@ struct VisitView: View {
       try? file.clearCapture()
       companion.load()
       #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA"), CommandLine.arguments.contains("-placesQA"),
+          let index = CommandLine.arguments.firstIndex(of: "-outdoorStudy"),
+          let label = CommandLine.arguments.dropFirst(index + 1).first,
+          let world = Habitat.allCases.first(where: { $0.outdoorAsset == label })
+        {
+          visit.send(.environment(world))
+          visit.send(.sitOutside)
+          visit.send(.toggleCandle)
+        }
         if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-memoryQA")
         {
           if companion.chair == Chair() {
@@ -414,7 +430,7 @@ struct VisitView: View {
         active: phase == .active && places.panel == nil && !editing && !inspectingClock
           && paper == nil && !bringing), initial: true
     ) { _, choice in
-      surroundings.playEnvironment(choice)
+      surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
     }
     .task(id: walking) {
       guard walking else {
@@ -444,7 +460,7 @@ struct VisitView: View {
     }
   }
 
-  private func room(_ light: Light, illumination: Illumination) -> some View {
+  private func indoor(_ light: Light, illumination: Illumination) -> some View {
     VStack(spacing: 0) {
       HStack {
         Button {
@@ -473,7 +489,9 @@ struct VisitView: View {
               if tracker.available { Toggle("Look around", isOn: $followPhone) }
             }
             if visit.place == .chair {
-              TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
+              TogetherMenu(
+                chair: companion.chair, selected: visit.scene, outside: sitOutside, choose: together
+              )
               if visit.scene != nil {
                 if !reduced {
                   Button(visit.motionPaused ? "Resume room motion" : "Pause room motion") {
@@ -541,7 +559,8 @@ struct VisitView: View {
                 HStack(spacing: 12) { choices(light) }.fixedSize()
                 VStack { choices(light) }
               }
-              TogetherMenu(chair: companion.chair, selected: nil, choose: together)
+              TogetherMenu(
+                chair: companion.chair, selected: nil, outside: sitOutside, choose: together)
             } else {
               if walking {
                 // Keep the final step's hit target clear of Back as the controls change.
@@ -553,7 +572,9 @@ struct VisitView: View {
                 if !choosing {
                   HStack(spacing: 10) {
                     Menu {
-                      TogetherMenu(chair: companion.chair, selected: visit.scene, choose: together)
+                      TogetherMenu(
+                        chair: companion.chair, selected: visit.scene, outside: sitOutside,
+                        choose: together)
                       Divider()
                       weatherOptions
                     } label: {
@@ -822,6 +843,23 @@ struct VisitView: View {
     }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
+  }
+
+  private func room(_ light: Light, illumination: Illumination) -> some View {
+    ZStack {
+      if visit.place == .outdoor {
+        OutdoorSeat(
+          visit: $visit, photo: companion.chair.photo, motion: motion, audio: surroundings,
+          active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
+          reduced: reduced, writingAvailable: !companion.unavailable,
+          write: { paper = .write }, inside: { together(.beside) }
+        )
+        .transition(.opacity)
+      } else {
+        indoor(light, illumination: illumination)
+      }
+    }
+    .animation(still ? nil : .easeInOut(duration: 0.85), value: visit.place == .outdoor)
     .fullScreenCover(item: $paper) { action in
       if action == .write {
         WordPage(model: companion, start: "") { paper = nil }
@@ -874,7 +912,7 @@ struct VisitView: View {
     ) {
       if showChairMenu {
         ChairMenu(
-          model: companion, selected: visit.scene, choose: together,
+          model: companion, selected: visit.scene, outside: sitOutside, choose: together,
           write: {
             afterChair = .letter
             editing = false
@@ -896,7 +934,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Choose Sit with me to sit beside the second chair. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+            "Choose Sit with me, then Sit outside or Go inside. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."

@@ -29,3 +29,7 @@ PlacesHome owns selection and recreates VisitView by stable place UUID. PlaceBoo
 ## Environments
 
 RoomPreferences stores an optional Habitat. Absence resolves to Lake House and selecting Lake House clears only that field. Changing scenery leaves the PlaceBook, reminder identifiers and chair record untouched. RoomRenderer interpolates linear-light weights across the four seated views. The additional textures use the dressing and drawer coordinates of ChairArt. The familiar entrance and side walls receive reflected colour. Place sound uses a separate pair of window-anchored spatial sources and stops on interruption.
+
+## Outdoor visits
+
+Visit.Place.outdoor is a temporary seated visit. Visit.Place.outside remains the neutral screen after Leave. Entering the outdoor seat preserves RoomPreferences and clears indoor scene and audio state. The candle is visit-only. OutdoorSeat shares the chair photograph and existing letter editor. OutdoorSurface samples the current environment texture through Outdoors.txt with a pausable SittingClock. The shader adds localized lighting, waves, mist, foliage shadows, pollen, traffic and rain. WeatherAudio places the outdoor stereo channels in the spatial engine used for indoor place sounds.

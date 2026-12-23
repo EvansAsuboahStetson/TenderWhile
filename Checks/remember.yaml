@@ -23,4 +23,5 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "0%"
 - takeScreenshot: before
 - tapOn: "Sit with me"
+- tapOn: "Go inside"
 - assertVisible: "Stay a little longer"

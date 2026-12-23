@@ -47,8 +47,8 @@ extension Weather {
   func play(_ weather: Weather?) {
     play(resource: weather?.rawValue, weather: weather)
   }
-  func playEnvironment(_ habitat: Habitat?) {
-    play(resource: habitat?.asset, weather: nil)
+  func playEnvironment(_ habitat: Habitat?, outdoors: Bool = false) {
+    play(resource: outdoors ? habitat?.outdoorAsset : habitat?.asset, weather: nil)
   }
   private func play(resource: String?, weather: Weather?) {
     guard let resource, let url = Bundle.main.url(forResource: resource, withExtension: "wav")

@@ -319,3 +319,20 @@ Rebuild the four synthesised loops with `python3.11 Tools/environments.py` (NumP
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)"
 MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/worldStudy Checks/environments.yaml
 ```
+
+### Sitting outside
+
+Tap Sit with me (or the named invitation) and choose Sit outside or Go inside. Just sit keeps the original walk. Each place opens onto its dock, beach, porch or balcony. These are distinct lighting studies for each environment. Indoor weather, clock and lamp settings are left untouched. The portrait appears only when saved. Tap the glass candle to light it or put it out. Each new outdoor visit starts unlit and silent.
+
+Tap the view to restore faded controls. Choose the speaker for outdoor sound, pause to still the scene, or choose the ellipsis to write, stay or return. Go inside starts the indoor Beside You visit. Leave covers the screen. Phone motion gives a modest turn within the portrait view. Reduce Motion uses a still view. Headphones and physical motion need device review.
+
+Generate the separate 36-second stereo loops with `python3.11 Tools/outdoors.py` (NumPy). Run the isolated UI flow after installing a simulator Debug build with Maestro on PATH.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)" -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/outdoor.yaml
+```
+
+For animated visual inspection replace `-previewReduceMotion` with `-outdoorStudy Dock`, using Dock, Beach, Porch or Balcony. This simulator fixture starts with a lit candle.
+
+Outdoor verification covered 74 passing Swift tests, a Debug simulator build, visual inspection of all four scenes, and the outdoor Maestro flow on iPhone 18 Pro (iOS 27.2 simulator) with Reduce Motion. The unsigned iOS Release build included all four images and audio loops. Physical device motion, performance and headphone listening remain unverified.

@@ -3,17 +3,21 @@ import SwiftUI
 struct TogetherMenu: View {
   let chair: Chair
   let selected: Together?
+  let outside: () -> Void
   let choose: (Together) -> Void
 
   var body: some View {
     if selected == nil {
-      Button {
-        choose(.beside)
+      Menu {
+        Button("Sit outside", systemImage: "sun.horizon", action: outside)
+        Button("Go inside", systemImage: "door.left.hand.open") { choose(.beside) }
       } label: {
         invitation
       }
     } else {
       Menu {
+        Button("Sit outside", systemImage: "sun.horizon", action: outside)
+        Divider()
         ForEach(Together.allCases, id: \.self) { scene in
           Button {
             choose(scene)

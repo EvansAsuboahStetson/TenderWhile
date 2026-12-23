@@ -3,7 +3,7 @@ from pathlib import Path
 from array import array
 import wave
 
-for name in ("Rain", "Thunder", "Mist", "Snow", "Lake", "Ocean", "Forest", "City"):
+for name in ("Rain", "Thunder", "Mist", "Snow", "Lake", "Ocean", "Forest", "City", "Dock", "Beach", "Porch", "Balcony"):
     with wave.open(str(Path("App/Art") / (name + ".wav")), "rb") as track:
         rate = track.getframerate()
         assert rate == 24000 and track.getnframes() == 36 * rate
