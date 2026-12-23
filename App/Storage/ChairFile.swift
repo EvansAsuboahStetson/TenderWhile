@@ -356,3 +356,94 @@ extension ChairFile {
     }
   #endif
 }
+
+#if SWIFT_PACKAGE
+  import ShareCore
+#endif
+
+struct Envelope: Identifiable, Equatable {
+  enum State: String { case sealed, kept, drawer }
+  let id: UUID
+  let date: Date
+  let state: State
+  var name: String { "\(id.uuidString)_\(date.timeIntervalSinceReferenceDate)_\(state.rawValue)" }
+}
+
+extension ChairFile {
+  func markVisited() throws {
+    let url = directory.appendingPathComponent("visited")
+    if !FileManager.default.fileExists(atPath: url.path) { try writeProtected(true, to: url) }
+  }
+
+  func destinations() throws -> [Destination] {
+    let book = try places()
+    let labels = try book.ids.enumerated().compactMap { index, id -> Destination? in
+      let file = place(id)
+      if id == PlaceBook.personal {
+        guard
+          book.last == id || book.opening == .mine
+            || FileManager.default.fileExists(atPath: file.directory.path)
+        else { return nil }
+        return Destination(id: id, label: "Just me")
+      }
+      let name = try file.placeLabel()
+      let fallback =
+        try index == 0 ? file.loadPreferences().environmentName : "Place \(index+1)"
+      return Destination(id: id, label: name.isEmpty ? fallback : name)
+    }
+    return labels.enumerated().map { index, item in
+      guard labels.filter({ $0.label == item.label }).count > 1 else { return item }
+      return Destination(id: item.id, label: "\(item.label) · Place \(index+1)")
+    }
+  }
+
+  private var mail: URL { directory.appendingPathComponent("Envelopes", isDirectory: true) }
+  func envelopes() throws -> [Envelope] {
+    let names: [String]
+    do { names = try FileManager.default.contentsOfDirectory(atPath: mail.path) } catch CocoaError
+      .fileReadNoSuchFile
+    { return [] }
+    return names.compactMap { name -> Envelope? in
+      let parts = name.split(separator: "_")
+      guard parts.count == 3, let id = UUID(uuidString: String(parts[0])),
+        let time = Double(parts[1]), time.isFinite,
+        let state = Envelope.State(rawValue: String(parts[2]))
+      else { return nil }
+      return Envelope(id: id, date: Date(timeIntervalSinceReferenceDate: time), state: state)
+    }.sorted { $0.date > $1.date }
+  }
+
+  // A retry after interruption must never unarchive or duplicate an imported envelope.
+  func receive(_ item: Moment) throws {
+    guard item.content.valid, try places().ids.contains(item.place) else { throw Failure.invalid }
+    let target = place(item.place)
+    if try target.envelopes().contains(where: { $0.id == item.id }) { return }
+    _ = try target.protectedDirectory()
+    let folder = ChairFile(directory: target.mail)
+    let entry = Envelope(id: item.id, date: item.date, state: .sealed)
+    try folder.writeProtected(item, to: target.mail.appendingPathComponent(entry.name))
+  }
+
+  private func entry(_ id: UUID) throws -> Envelope {
+    guard let item = try envelopes().first(where: { $0.id == id }) else {
+      throw Failure.unavailable
+    }
+    return item
+  }
+  func moment(_ id: UUID) throws -> Moment {
+    let data = try Data(contentsOf: mail.appendingPathComponent(entry(id).name))
+    let item = try JSONDecoder().decode(Moment.self, from: data)
+    guard item.id == id, item.content.valid else { throw Failure.invalid }
+    return item
+  }
+  func move(_ id: UUID, to state: Envelope.State) throws {
+    let old = try entry(id)
+    if old.state == state { return }
+    let next = Envelope(id: id, date: old.date, state: state)
+    try FileManager.default.moveItem(
+      at: mail.appendingPathComponent(old.name), to: mail.appendingPathComponent(next.name))
+  }
+  func removeMoment(_ id: UUID) throws {
+    try FileManager.default.removeItem(at: mail.appendingPathComponent(entry(id).name))
+  }
+}

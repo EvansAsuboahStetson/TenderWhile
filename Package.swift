@@ -5,6 +5,7 @@ let package = Package(
   name: "TenderWhile",
   targets: [
     .target(name: "Room", path: "Room"),
-    .target(name: "Storage", dependencies: ["Room"], path: "App/Storage"),
-    .testTarget(name: "RoomTests", dependencies: ["Room", "Storage"], path: "Tests"),
+    .target(name: "ShareCore", path: "ShareCore"),
+    .target(name: "Storage", dependencies: ["Room", "ShareCore"], path: "App/Storage"),
+    .testTarget(name: "RoomTests", dependencies: ["Room", "Storage", "ShareCore"], path: "Tests"),
   ])

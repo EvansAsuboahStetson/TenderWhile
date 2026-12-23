@@ -22,6 +22,7 @@ enum Habitat: String, Codable, CaseIterable, Sendable {
 public struct RoomPreferences: Codable, Equatable, Sendable {
   private var version = 1
   private var habitat: Habitat?
+  public var environmentName: String { environment.rawValue }
   var environment: Habitat {
     get { habitat ?? .lake }
     set { habitat = newValue == .lake ? nil : newValue }
