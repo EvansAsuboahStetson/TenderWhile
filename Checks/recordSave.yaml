@@ -1,0 +1,9 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Our Songs"
+- assertVisible: "Play record"
+- tapOn: "Open sleeve"
+- tapOn: "What does this song bring back?"
+- inputText: "Sample"
+- tapOn: "Save"
+- assertVisible: "Turn the sleeve over"

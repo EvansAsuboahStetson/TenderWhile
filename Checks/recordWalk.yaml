@@ -1,0 +1,30 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn:
+    text: "Our Songs"
+    waitToSettleTimeoutMs: 100
+- tapOn:
+    text: "Play record"
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Pause record"
+- tapOn:
+    text: "Done"
+    waitToSettleTimeoutMs: 100
+- tapOn:
+    text: "Sit with me"
+    waitToSettleTimeoutMs: 100
+- tapOn:
+    text: "Sit outside"
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Pause record"
+- extendedWaitUntil:
+    visible: "Light candle"
+    timeout: 16000
+- tapOn:
+    text: "Our Songs"
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Pause record"
+- takeScreenshot: outdoors
+- tapOn: "Stop record"
+- assertVisible: "Play record"
+- tapOn: "Done"

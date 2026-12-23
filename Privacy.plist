@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSAppleMusicUsageDescription</key>
+  <string>Choose a downloaded song from your Music library to keep a reference in this place.</string>
   <key>NSLocationDefaultAccuracyReduced</key>
   <true/>
 </dict>

@@ -1,5 +1,9 @@
 import Foundation
 
+#if os(iOS)
+  import AVFoundation
+#endif
+
 #if SWIFT_PACKAGE
   import Room
 #endif
@@ -234,4 +238,121 @@ extension ChairFile {
       return try JSONDecoder().decode(LabelRecord.self, from: Data(contentsOf: file)).chair.name
     } catch CocoaError.fileReadNoSuchFile { return "" }
   }
+}
+
+struct RoomSong: Identifiable, Codable, Equatable, Sendable {
+  enum Source: Codable, Equatable, Sendable {
+    case instrumental
+    case file(String)
+    case library(UInt64)
+  }
+  static let included = RoomSong(
+    id: UUID(uuidString: "E11C0A60-304A-456D-88F2-AFEE5F089277")!, title: "After the Rain",
+    source: .instrumental, added: .distantPast)
+  static let formats = ["mp3", "m4a", "wav", "aiff", "aif", "caf", "aac"]
+  static let maxSize = 64 * 1024 * 1024
+  var id = UUID()
+  var title: String
+  let source: Source
+  var added = Date()
+  var note = ""
+  var photo: Data?
+  var valid: Bool {
+    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 120,
+      note.count <= 4000, (photo?.count ?? 0) <= 2_000_000,
+      (id == Self.included.id) == (source == .instrumental)
+    else { return false }
+    switch source {
+    case .file(let ext): return Self.formats.contains(ext)
+    case .library(let persistentID): return persistentID != 0
+    case .instrumental: return true
+    }
+  }
+}
+
+extension ChairFile {
+  private var collection: URL { directory.appendingPathComponent("Records", isDirectory: true) }
+  private func sleeve(_ id: UUID) -> URL {
+    collection.appendingPathComponent(id.uuidString, isDirectory: true)
+  }
+  private func readSong(_ id: UUID) throws -> RoomSong {
+    let url = sleeve(id).appendingPathComponent("sleeve.json")
+    let song = try JSONDecoder().decode(RoomSong.self, from: Data(contentsOf: url))
+    guard song.valid, song.id == id else { throw Failure.invalid }
+    return song
+  }
+  func songs() throws -> [RoomSong] {
+    let paths: [URL]
+    do {
+      paths = try FileManager.default.contentsOfDirectory(
+        at: collection, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+    } catch CocoaError.fileReadNoSuchFile { return [] }
+    return try paths.compactMap { UUID(uuidString: $0.lastPathComponent) }.map(readSong).sorted {
+      $0.added > $1.added
+    }
+  }
+  func audioURL(_ song: RoomSong) throws -> URL {
+    guard song.valid, case .file(let ext) = song.source else { throw Failure.invalid }
+    return sleeve(song.id).appendingPathComponent("track." + ext)
+  }
+  func addSong(_ song: RoomSong, audio: Data?) throws {
+    guard song.valid else { throw Failure.invalid }
+    _ = try protectedDirectory()
+    let fm = FileManager.default
+    try fm.createDirectory(at: collection, withIntermediateDirectories: true)
+    let staging = collection.appendingPathComponent("." + UUID().uuidString, isDirectory: true)
+    try fm.createDirectory(at: staging, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: staging) }
+    if case .file(let ext) = song.source {
+      guard let audio, !audio.isEmpty, audio.count <= RoomSong.maxSize else {
+        throw Failure.invalid
+      }
+      let url = staging.appendingPathComponent("track." + ext)
+      #if os(iOS)
+        try audio.write(to: url, options: [.atomic, .completeFileProtection])
+      #else
+        try audio.write(to: url, options: .atomic)
+      #endif
+    } else if audio != nil {
+      throw Failure.invalid
+    }
+    try writeProtected(song, to: staging.appendingPathComponent("sleeve.json"))
+    try fm.moveItem(at: staging, to: sleeve(song.id))
+  }
+  func saveSleeve(_ song: RoomSong) throws {
+    guard song.valid else { throw Failure.invalid }
+    if song.source == .instrumental && !FileManager.default.fileExists(atPath: sleeve(song.id).path)
+    {
+      try addSong(song, audio: nil)
+      return
+    }
+    guard try readSong(song.id).source == song.source else { throw Failure.invalid }
+    try writeProtected(song, to: sleeve(song.id).appendingPathComponent("sleeve.json"))
+  }
+  func removeSong(_ song: RoomSong) throws {
+    guard try readSong(song.id).source == song.source else { throw Failure.invalid }
+    try FileManager.default.removeItem(at: sleeve(song.id))
+  }
+  #if os(iOS)
+    func importRecording(_ url: URL) async throws -> RoomSong {
+      let granted = url.startAccessingSecurityScopedResource()
+      defer { if granted { url.stopAccessingSecurityScopedResource() } }
+      let ext = url.pathExtension.lowercased()
+      guard RoomSong.formats.contains(ext), url.isFileURL else { throw Failure.invalid }
+      let handle = try FileHandle(forReadingFrom: url)
+      defer { try? handle.close() }
+      guard let bytes = try handle.read(upToCount: RoomSong.maxSize + 1),
+        bytes.count <= RoomSong.maxSize
+      else { throw Failure.invalid }
+      let test = try AVAudioPlayer(data: bytes)
+      guard test.duration.isFinite, test.duration > 0, test.numberOfChannels <= 2 else {
+        throw Failure.invalid
+      }
+      let song = RoomSong(
+        title: String(url.deletingPathExtension().lastPathComponent.prefix(120)), source: .file(ext)
+      )
+      try addSong(song, audio: bytes)
+      return song
+    }
+  #endif
 }

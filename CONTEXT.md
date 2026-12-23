@@ -33,3 +33,7 @@ RoomPreferences stores an optional Habitat. Absence resolves to Lake House and s
 ## Outdoor visits
 
 Visit.Place.outdoor is a temporary seated visit. Visit.Place.outside remains the neutral screen after Leave. Entering the outdoor seat preserves RoomPreferences and clears indoor scene and audio state. The candle is visit-only. OutdoorSeat shares the chair photograph and existing letter editor. OutdoorSurface samples the current environment texture through Outdoors.txt with a pausable SittingClock. The shader adds localized lighting, waves, mist, foliage shadows, pollen, traffic and rain. WeatherAudio places the outdoor stereo channels in the spatial engine used for indoor place sounds.
+
+## Our Songs
+
+VisitView owns one OurSongs transport per place. The player stays alive across the two walking surfaces. ChairFile stores each imported recording and its editable sleeve in a protected UUID directory inside the selected place. It stores a persistent media reference for downloaded Music items. The built-in instrumental has a separate optional sleeve in each place. RecordCollection and Turntable provide the close view, player controls, photo picker and record shelf. Opening the collection, picking an item or returning to the app never starts a track. LocalRecord uses a low-pass filter and gain change at the doorway. The system Music player handles its own playback.

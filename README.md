@@ -352,3 +352,32 @@ Go inside from the outdoor chair begins a guided return of about ten seconds. Th
 To test the round trip in the simulator, launch the isolated Debug room as above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/goInside.yaml`. For an automatic return preview, add `-outdoorStudy Dock -insideStudy` to the isolated launch. Substitute Beach, Porch or Balcony for Dock as needed.
 
 Return verification covered 79 passing Swift tests, the complete round trip and Reduce Motion simulator flows, visual review of all four environments, Metal compilation and an unsigned iPhone Release build. Head movement and sound timing still need a physical iPhone check.
+
+### Our Songs
+
+Tap the walnut player on the shelf below the pendant, or the music note beside the seated controls. Tap the vinyl or Play to start. Tap Done to keep listening in the room. The music note becomes a waveform during playback. Pause lifts the arm and preserves the position for this visit. Stop returns the record to the start. Backgrounding, Help and interruptions pause playback. Leave and switching places stop it. Nothing resumes automatically.
+
+After the Rain is a 68-second original piano piece. Add accepts mono or stereo audio and voice recordings from Files up to 64 MiB each, or a downloaded item selected from the device Music library. Music access is optional. Local recordings and the instrumental use the app’s audio engine and soften through the doorway. The Music app controls availability, library rights and volume for its tracks. The app does not copy protected Music audio. The built-in track and Files playback need no library permission. There is no background playback or automatic next record.
+
+Open a sleeve to edit a title, keep a photograph and write up to 4,000 characters. Notes and photos appear only when the sleeve opens. The collection and sleeves are available to anyone using the unlocked app. Removing a record deletes the local copy or library reference and its sleeve in this place. Clearing the instrumental sleeve keeps the bundled piece. The originals in Files, Photos and Music remain intact.
+
+To regenerate the audio use Python 3.11 with NumPy 2.4.6 and run `python3.11 Tools/record.py`. The walnut base is a generated image. SwiftUI draws the moving vinyl and arm. With the simulator Debug build installed, run each isolated flow with the booted simulator UUID in `id`.
+
+```sh
+for flow in records recordWalk; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)"
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/recordStudy "Checks/$flow.yaml"
+done
+```
+
+For the sleeve relaunch check, keep the same test place for both runs.
+
+```sh
+room="$(uuidgen)"
+for flow in recordSave recordReturn; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$room"
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/recordStudy "Checks/$flow.yaml"
+done
+```
+
+Our Songs verification covered 82 passing Swift tests, formatting and repository checks, the four simulator flows above and an unsigned iOS Release build. The outdoor playback counter advanced to 32 seconds in the simulator. Apple Music authorization and playback, Files and photo pickers, haptics, headset interruptions and audible filter transitions still need device review.

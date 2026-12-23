@@ -6,7 +6,8 @@ struct OutdoorSeat: View {
   let motion: SeatMotion?
   let audio: WeatherAudio
   let active, reduced, writingAvailable: Bool
-  let write, inside: () -> Void
+  let write, inside, songs: () -> Void
+  let playing: Bool
   @Environment(\.accessibilityVoiceOverEnabled) private var spoken
   @State private var visible = true
   @State private var choices = false
@@ -69,6 +70,10 @@ struct OutdoorSeat: View {
 
   private var toolbar: some View {
     HStack(spacing: 16) {
+      Button(action: songs) {
+        Image(systemName: playing ? "waveform" : "music.note").frame(width: 46, height: 46)
+          .contentShape(Rectangle())
+      }.accessibilityLabel("Our Songs")
       Button {
         visit.send(.toggleEnvironmentSound)
       } label: {

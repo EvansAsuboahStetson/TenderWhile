@@ -7,6 +7,9 @@ test -s App/Relight.txt
 test -s App/Art/Steps.wav
 test -s App/Art/Paper.wav
 test -s App/Art/Tick.wav
+test -s App/Art/AfterRain.wav
+test -s App/Art/Needle.wav
+test -s App/Art/Turntable.png
 test -s App/Art/Mantel.png
 test -s App/Outdoors.txt
 for place in Dock Beach Porch Balcony; do test -s "App/Art/$place.png"; done

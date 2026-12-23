@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 @main struct TenderWhileApp: App {
@@ -25,7 +26,8 @@ struct VisitView: View {
   private enum SceneControls { case visible, hidden, choices }
   @State private var controls = SceneControls.visible
   private var inScene: Bool {
-    departure == nil && visit.scene != nil && visit.place == .chair && !visit.showingHelp
+    !showingSongs && departure == nil && visit.scene != nil && visit.place == .chair
+      && !visit.showingHelp
       && !editing && paper == nil
       && !bringing && !privacy && !inspectingClock && places.panel == nil
       && phase == .active
@@ -46,6 +48,8 @@ struct VisitView: View {
   @State private var preparingPictures = false
 
   private func resetVisitControls() {
+    records.stop()
+    showingSongs = false
     stoneSound = false
     slideSound = false
     audible = false
@@ -68,6 +72,7 @@ struct VisitView: View {
 
   private func changePhase(_ next: ScenePhase) {
     if next != .active {
+      records.pause()
       finishDeparture()
       saveRoom()
       printFeedback.silence()
@@ -137,11 +142,14 @@ struct VisitView: View {
   let places: Places
   let file: ChairFile
   @State private var companion: Companion
+  @State private var records: OurSongs
+  @State private var showingSongs = false
 
   init(places: Places, id: UUID) {
     self.places = places
     let scoped = places.root.place(id)
     self.file = scoped
+    _records = State(initialValue: OurSongs(file: scoped))
     _companion = State(initialValue: Companion(store: scoped, placeID: id))
   }
   private enum Paper: String, Identifiable {
@@ -348,6 +356,7 @@ struct VisitView: View {
       restoreRoom()
       try? file.clearCapture()
       companion.load()
+      records.load()
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA"), CommandLine.arguments.contains("-placesQA"),
           let index = CommandLine.arguments.firstIndex(of: "-outdoorStudy"),
@@ -488,6 +497,41 @@ struct VisitView: View {
       surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
     }
     .task(id: departure) {
+      guard let route = departure else {
+        records.distance(visit.place == .outdoor)
+        return
+      }
+      do {
+        try await Task.sleep(
+          for: .seconds(max(0, route.start + route.delay + 1.1 - CACurrentMediaTime())))
+        try Task.checkCancellation()
+        if departure == route { records.distance(!route.inward) }
+      } catch { return }
+    }
+    .onChange(of: visit.place) { _, place in
+      if departure == nil { records.distance(place == .outdoor) }
+      if place == .stone { records.pause() }
+    }
+    .onChange(of: visit.showingHelp || places.panel != nil || visit.motionPaused) { _, pause in
+      if pause { records.pause() }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
+      event in
+      if event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        == AVAudioSession.InterruptionType.began.rawValue
+      {
+        records.pause()
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) {
+      event in
+      if event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+        == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+      {
+        records.pause()
+      }
+    }
+    .task(id: departure) {
       guard let walk = departure else { return }
       do {
         // If Metal is unavailable, the existing still room is the fallback.
@@ -519,6 +563,7 @@ struct VisitView: View {
     }
     .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
     .onDisappear {
+      records.stop()
       weatherAudio.stop()
       surroundings.stop()
       footsteps.stop()
@@ -534,6 +579,15 @@ struct VisitView: View {
         } label: {
           Image(systemName: "questionmark.circle").font(.title2).frame(width: 48, height: 48)
         }.accessibilityLabel("Help")
+        if visit.place == .chair {
+          Button {
+            showingSongs = true
+          } label: {
+            Image(systemName: records.playing ? "waveform" : "music.note").frame(
+              width: 44, height: 48
+            ).contentShape(Rectangle())
+          }.accessibilityLabel("Our Songs")
+        }
         Spacer()
         Menu {
           Button("Switch places") {
@@ -542,6 +596,7 @@ struct VisitView: View {
             visit.interrupt()
             printFeedback.silence()
             places.paused = visit.motionPaused
+            records.stop()
             places.browse()
           }
           Menu("Room settings") {
@@ -758,6 +813,7 @@ struct VisitView: View {
           hint: !foundDrawer, sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer
         )
         .ignoresSafeArea()
+        PlayerShelf(player: records, light: light, still: still) { showingSongs = true }
       } else if visit.place == .chair {
         GeometryReader { proxy in
           Menu {
@@ -920,6 +976,13 @@ struct VisitView: View {
           }
           Spacer()
           Button("Skip walk") { finishDeparture() }.frame(minHeight: 44)
+          if records.playing {
+            Button {
+              records.pause()
+            } label: {
+              Image(systemName: "pause.fill").frame(width: 44, height: 44)
+            }.accessibilityLabel("Pause record")
+          }
           Spacer()
           Button("Leave") {
             waitingOutside = nil
@@ -950,7 +1013,8 @@ struct VisitView: View {
           motion: motion, audio: surroundings,
           active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
           reduced: reduced, writingAvailable: !companion.unavailable,
-          write: { paper = .write }, inside: goInside
+          write: { paper = .write }, inside: goInside, songs: { showingSongs = true },
+          playing: records.playing
         )
         .allowsHitTesting(waitingOutside == nil)
         .accessibilityHidden(waitingOutside != nil)
@@ -961,6 +1025,9 @@ struct VisitView: View {
       still || waitingOutside != nil ? nil : .easeInOut(duration: 0.85),
       value: visit.place == .outdoor
     )
+    .sheet(isPresented: $showingSongs) {
+      RecordCollection(player: records, still: still)
+    }
     .fullScreenCover(item: $paper) { action in
       if action == .write {
         WordPage(model: companion, start: "") { paper = nil }
@@ -978,7 +1045,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Places keep separate chairs, memories, stone notes, dates and room settings on this device. Anyone using the unlocked app can see place names and open each place."
+            "Places keep separate chairs, records, memories, stone notes, dates and room settings on this device. Our Songs stores imported copies, sleeve writing and pictures here. Apple Music plays through Apple’s player using a saved library reference. Anyone using the unlocked app can see place names and open each place."
           )
           Text(
             "Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
@@ -1035,7 +1102,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Choose Sit with me, then Sit outside or Go inside. Go inside walks you back to the indoor chair. Skip walk takes you straight to your seat in either direction. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+            "Tap the record player beneath the lamp, or the music note while seated, to open Our Songs. Tap the record to play or pause. Done keeps music playing during the visit. Choose Sit with me, then Sit outside or Go inside. Go inside walks you back to the indoor chair. Skip walk takes you straight to your seat in either direction. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."
