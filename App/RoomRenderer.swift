@@ -23,7 +23,12 @@ final class RoomRenderer {
     else { return nil }
     self.gpu = gpu
     self.queue = queue
-    let source = try String(contentsOf: url, encoding: .utf8)
+    guard let outside = Bundle.main.url(forResource: "Outdoors", withExtension: "txt") else {
+      return nil
+    }
+    let source =
+      try String(contentsOf: outside, encoding: .utf8) + "\n"
+      + String(contentsOf: url, encoding: .utf8)
     let library = try await gpu.makeLibrary(source: source, options: nil)
     let desc = MTLRenderPipelineDescriptor()
     desc.vertexFunction = library.makeFunction(name: "fullscreen")
@@ -62,19 +67,22 @@ final class RoomRenderer {
     else { return }
     let size = view.bounds.size
     let layout = RoomLayout(width: size.width, height: size.height)
+    let exit = view.departure?.pose(at: CACurrentMediaTime())
     let path = view.arrival
     let pose = path == nil ? view.pose : Approach(seconds: 0)
     let lighting = view.lighting
     let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
     view.weatherAudio?.orient(gaze)
     view.surroundings?.orient(gaze)
-    let heading = path.map { Double.pi + $0.turn + $0.sway } ?? pose.yaw
+    let heading = exit?.heading ?? path.map { Double.pi + $0.turn + $0.sway } ?? pose.yaw
     let values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
       lighting,
       SIMD4(Float(pose.right), Float(pose.down), Float(pose.forward), Float(pose.roll)),
-      SIMD4(Float(heading), Float(gaze.yaw), Float(path?.pitch ?? gaze.pitch), view.stormPhase),
+      SIMD4(
+        Float(heading), Float(gaze.yaw), Float(exit?.pitch ?? path?.pitch ?? gaze.pitch),
+        view.stormPhase),
       view.sky,
       SIMD4<Float>(
         view.closeTexture == nil ? 0 : 1, view.transition, view.framed ? 1 : 0,
@@ -83,6 +91,12 @@ final class RoomRenderer {
         Float(path?.rise ?? 0), Float(path?.progress ?? 1),
         Float(path?.reveal ?? 1), path == nil ? 0 : 1),
       view.twilight, view.habitat,
+      SIMD4<Float>(
+        Float(exit?.advance ?? 0), Float(exit?.height ?? 0), Float(exit?.sway ?? 0),
+        Float(exit?.roll ?? 0)),
+      SIMD4<Float>(
+        Float(exit?.look ?? 0), Float(exit?.opening ?? 0),
+        exit == nil || view.destination == nil ? 0 : 1, view.seatedOrigin ? 1 : 0),
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -95,11 +109,12 @@ final class RoomRenderer {
     encoder.setFragmentTexture(view.closeTexture ?? companion, index: 6)
     encoder.setFragmentTexture(view.previous ?? companion, index: 7)
     for (i, image) in habitats.enumerated() { encoder.setFragmentTexture(image, index: 8 + i) }
+    encoder.setFragmentTexture(view.destination ?? outlook, index: 12)
     values.withUnsafeBytes { buffer in
       encoder.setFragmentBytes(buffer.baseAddress!, length: buffer.count, index: 0)
     }
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-    if view.mode != .off {
+    if view.mode != .off && exit == nil {
       encoder.setRenderPipelineState(dust)
       values.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
       encoder.drawPrimitives(
@@ -209,6 +224,19 @@ final class RoomSurface: MTKView {
   var returning = false
   var fromSeat = false
   var framed = false
+  var departure: OutdoorWalk?
+  var seatedOrigin: Bool { departure?.seated == true }
+  private(set) var destination: MTLTexture?
+  var destinationName: String? {
+    didSet {
+      guard oldValue != destinationName else { return }
+      destination = nil
+      if let destinationName, let device, let image = UIImage(named: destinationName)?.cgImage {
+        destination = try? MTKTextureLoader(device: device).newTexture(
+          cgImage: image, options: [.SRGB: false])
+      }
+    }
+  }
   var arrival: Arrival? {
     guard !returning, scene != nil, let start else { return nil }
     return Arrival(seconds: CACurrentMediaTime() - start)
@@ -227,13 +255,13 @@ final class RoomSurface: MTKView {
   func configure(_ next: Ambience, walkStart: Double?, atChair: Bool) {
     start = walkStart
     seated = atChair
-    let moving = next == .playing || start != nil
+    let moving = next == .playing || start != nil || departure != nil
     if moving != continuous {
       continuous = moving
       isPaused = !moving
       enableSetNeedsDisplay = !moving
     }
-    preferredFramesPerSecond = start == nil && motion == nil ? 24 : 60
+    preferredFramesPerSecond = start == nil && motion == nil && departure == nil ? 24 : 60
     if next != mode {
       clock.update(next, at: CACurrentMediaTime())
       mode = next
@@ -256,6 +284,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let closeArt: UIImage?
   let furniture: UIImage
   let walkStart: Double?
+  let departure: OutdoorWalk?
+  let destinationName: String?
   let seated: Bool
   let ambience: Ambience
   var morning, amber, dusk, midnight, lamp, sun, gold, blue: Double
@@ -269,7 +299,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     weather: Weather?,
     weatherAudio: WeatherAudio, habitat: Habitat, surroundings: WeatherAudio?,
     furniture: UIImage, motion: SeatMotion?,
-    renderer: RoomRenderer, walkStart: Double?,
+    renderer: RoomRenderer, walkStart: Double?, departure: OutdoorWalk?,
     seated: Bool,
     ambience: Ambience, illumination: Illumination
   ) {
@@ -292,6 +322,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     self.renderer = renderer
     self.ambience = ambience
     self.walkStart = walkStart
+    self.departure = departure
+    destinationName = departure == nil ? nil : habitat.outdoorAsset
     self.seated = seated
     morning = illumination.weights.x
     amber = illumination.weights.y
@@ -349,6 +381,8 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   }
 
   @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
+    view.departure = departure
+    view.destinationName = destinationName
     view.weatherAudio = weatherAudio
     view.surroundings = surroundings
     view.habitat = SIMD4(Float(ocean), Float(forest), Float(city), 0)
@@ -367,6 +401,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   }
 
   @MainActor static func dismantleUIView(_ view: RoomSurface, coordinator: ()) {
+    view.departure = nil
     view.configure(.off, walkStart: nil, atChair: false)
   }
 }

@@ -67,6 +67,7 @@ struct VisitView: View {
 
   private func changePhase(_ next: ScenePhase) {
     if next != .active {
+      finishDeparture()
       saveRoom()
       printFeedback.silence()
       weatherAudio.stop()
@@ -238,10 +239,25 @@ struct VisitView: View {
   @State private var started = 0.0
   private var walking: Bool { visit.place == .walking }
 
+  @State private var departure: OutdoorWalk?
+  private func finishDeparture() {
+    guard departure != nil else { return }
+    footsteps.stop()
+    departure = nil
+    visit.send(.sitOutside)
+  }
+
   private func sitOutside() {
     editing = false
-    tracker.center()
-    visit.send(.sitOutside)
+    guard departure == nil else { return }
+    if still {
+      visit.send(.sitOutside)
+      return
+    }
+    let walk = OutdoorWalk(
+      start: CACurrentMediaTime(), seated: visit.place == .chair, initialGaze: tracker.gaze)
+    departure = walk
+    if audible { footsteps.start(outdoor: walk) }
   }
 
   private func together(_ scene: Together) {
@@ -314,8 +330,16 @@ struct VisitView: View {
           let world = Habitat.allCases.first(where: { $0.outdoorAsset == label })
         {
           visit.send(.environment(world))
-          visit.send(.sitOutside)
-          visit.send(.toggleCandle)
+          if CommandLine.arguments.contains("-walkStudy") {
+            if CommandLine.arguments.contains("-fromChair") { visit.send(.sit) }
+            Task { @MainActor in
+              try? await Task.sleep(for: .seconds(2))
+              sitOutside()
+            }
+          } else {
+            visit.send(.sitOutside)
+            visit.send(.toggleCandle)
+          }
         }
         if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-memoryQA")
         {
@@ -432,6 +456,14 @@ struct VisitView: View {
     ) { _, choice in
       surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
     }
+    .task(id: departure) {
+      guard let walk = departure else { return }
+      do {
+        try await Task.sleep(for: .seconds(max(0, walk.end - CACurrentMediaTime())))
+        try Task.checkCancellation()
+        if departure == walk { finishDeparture() }
+      } catch { return }
+    }
     .task(id: walking) {
       guard walking else {
         footsteps.stop()
@@ -449,6 +481,7 @@ struct VisitView: View {
     .onChange(of: reduced) { _, value in
       if value && visit.motionPaused && visit.place == .chair { visit.send(.toggleMotion) }
       if value && walking { arrive() }
+      if value { finishDeparture() }
       if value { visit.send(.finishLanding) }
     }
     .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
@@ -673,24 +706,6 @@ struct VisitView: View {
       Text(companion.tray.deletionWarning())
     }
     .alert("Couldn’t change the tray.", isPresented: $failed) { Button("Back", role: .cancel) {} }
-    .background {
-      Atmosphere(
-        scene: visit.scene, returning: visit.returning, fromSeat: visit.fromSeat,
-        framed: companion.framed,
-        weather: visit.weather, weatherAudio: weatherAudio, habitat: visit.preferences.environment,
-        surroundings: surroundings,
-        furniture: companion.art, closeArt: companion.closeArt,
-        motion: motion,
-        light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
-        seated: visit.place == .chair,
-        ambience: visit.ambience(
-          active: phase == .active && places.panel == nil && !editing && !inspectingClock
-            && paper == nil && !bringing
-            && openedPrint == nil,
-          reduced: reduced),
-        illumination: illumination
-      )
-    }
     .accessibilityHidden(quiet)
     .allowsHitTesting(!quiet)
     .overlay {
@@ -841,6 +856,50 @@ struct VisitView: View {
       .animation(
         still ? nil : .easeInOut(duration: 0.26).delay(drawerOpen ? 0.78 : 0), value: drawerOpen)
     }
+    .opacity(departure == nil ? 1 : 0)
+    .allowsHitTesting(departure == nil)
+    .accessibilityHidden(departure != nil)
+    .background {
+      Atmosphere(
+        scene: visit.scene, returning: visit.returning, fromSeat: visit.fromSeat,
+        framed: companion.framed,
+        weather: visit.weather, weatherAudio: weatherAudio, habitat: visit.preferences.environment,
+        surroundings: surroundings,
+        furniture: companion.art, closeArt: companion.closeArt,
+        motion: departure == nil ? motion : nil,
+        light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
+        seated: visit.place == .chair,
+        ambience: visit.ambience(
+          active: phase == .active && places.panel == nil && !editing && !inspectingClock
+            && paper == nil && !bringing
+            && openedPrint == nil,
+          reduced: reduced),
+        illumination: illumination, departure: departure
+      )
+    }
+    .overlay(alignment: .top) {
+      if departure != nil {
+        HStack {
+          Button("Help") {
+            finishDeparture()
+            visit.send(.help)
+          }
+          Spacer()
+          Button("Skip walk") { finishDeparture() }.frame(minHeight: 44)
+          Spacer()
+          Button("Leave") {
+            departure = nil
+            footsteps.stop()
+            visit.send(.leave)
+          }
+        }.padding(.horizontal, 24).frame(minHeight: 48)
+          .foregroundStyle(.white).shadow(color: .black, radius: 3)
+          .background(
+            LinearGradient(
+              colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom
+            ).ignoresSafeArea())
+      }
+    }
     .animation(reduced ? nil : .easeInOut(duration: 0.4), value: visit.place)
     .animation(reduced ? nil : .easeInOut(duration: 0.85), value: light)
   }
@@ -934,7 +993,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Choose Sit with me, then Sit outside or Go inside. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+            "Choose Sit with me, then Sit outside or Go inside. Skip walk takes you straight to the outdoor chair. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."

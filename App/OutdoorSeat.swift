@@ -10,7 +10,6 @@ struct OutdoorSeat: View {
   @Environment(\.accessibilityVoiceOverEnabled) private var spoken
   @State private var visible = true
   @State private var choices = false
-  @State private var arrived = false
   @State private var portrait: UIImage?
   private var world: Habitat { visit.preferences.environment }
   private var mode: Ambience { visit.ambience(active: active, reduced: reduced) }
@@ -58,7 +57,6 @@ struct OutdoorSeat: View {
       .animation(reduced ? nil : .easeInOut(duration: 0.46), value: visible)
       .onAppear {
         portrait = photo.flatMap { UIImage(data: $0) }
-        withAnimation(mode != .playing ? nil : .easeOut(duration: 1.75)) { arrived = true }
       }
       .onChange(of: spoken) { _, enabled in if enabled { visible = true } }
       .onChange(of: mode) { _, next in if next != .playing { visible = true } }
@@ -137,7 +135,6 @@ struct OutdoorSeat: View {
         .accessibilityLabel(visit.candle ? "Put out candle" : "Light candle")
         .position(x: w * candleX, y: level - w * 0.041)
       }.frame(width: w, height: h)
-        .scaleEffect(arrived || mode != .playing ? 1 : 1.065, anchor: .center)
         .position(x: x, y: y)
     }.clipped()
   }

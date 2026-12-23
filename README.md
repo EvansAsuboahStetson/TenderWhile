@@ -336,3 +336,11 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 For animated visual inspection replace `-previewReduceMotion` with `-outdoorStudy Dock`, using Dock, Beach, Porch or Balcony. This simulator fixture starts with a lit candle.
 
 Outdoor verification covered 74 passing Swift tests, a Debug simulator build, visual inspection of all four scenes, and the outdoor Maestro flow on iPhone 18 Pro (iOS 27.2 simulator) with Reduce Motion. The unsigned iOS Release build included all four images and audio loops. Physical device motion, performance and headphone listening remain unverified.
+
+### Walking outside
+
+Sit outside turns from the entrance or rises from the current seat, passes through the opening and settles beside the outdoor chair. The trip takes about seven seconds from the entrance and under six from the chair. Footsteps follows the existing sound switch. Skip walk goes straight to the chair. Reduce Motion and paused motion bypass the walk. The indoor and outdoor views use the same Metal landscape function during the crossing. This is a guided camera path through projected artwork with a fixed outdoor lighting study for each place.
+
+For an isolated simulator walk, use the Debug launch above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/outdoorWalk.yaml`. Relaunch the isolated test room and run the same command with `Checks/outdoorSkip.yaml` to verify skipping. For automatic visual inspection add `-outdoorStudy Dock -walkStudy` to the simulator launch. Add `-fromChair` to begin seated, or substitute Beach, Porch or Balcony for Dock.
+
+Walk verification covered 77 passing Swift tests, the three outdoor simulator flows on iOS 27.2, visual checks of all four routes and an unsigned iOS Release build. Physical iPhone motion, frame pacing and footstep timing still need a listening and movement check.

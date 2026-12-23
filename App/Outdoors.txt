@@ -27,10 +27,8 @@ float shower(float2 p,float scale,float t) {
     float2 d=fract(q)-float2(.18+.64*r,.5);
     return (1.-smoothstep(.0,.054,abs(d.x)))*span(d.y,-.26,.26,.19)*smoothstep(.54,.98,r);
 }
-fragment float4 landscape(Vertex in [[stage_in]],texture2d<float> photo [[texture(0)]],
-                         constant float4 &params [[buffer(0)]]) {
+float4 outdoorColor(float2 p, texture2d<float> photo, float4 params) {
     constexpr sampler linearSample(coord::normalized,address::clamp_to_edge,filter::linear);
-    float2 p=in.uv;
     float t=params.x;
     int kind=int(params.y);
     float3 c=photo.sample(linearSample,p).rgb;
@@ -87,4 +85,9 @@ fragment float4 landscape(Vertex in [[stage_in]],texture2d<float> photo [[textur
     float2 hearth=(p-float2(params.z,.69))*float2(6.,14.);
     c+=params.w*float3(.27,.119,.027)*exp(-dot(hearth,hearth))*(.91+.09*sin(t*8.));
     return float4(saturate(c),1);
+}
+
+fragment float4 landscape(Vertex in [[stage_in]],texture2d<float> photo [[texture(0)]],
+                         constant float4 &params [[buffer(0)]]) {
+    return outdoorColor(in.uv,photo,params);
 }

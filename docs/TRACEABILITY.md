@@ -38,3 +38,4 @@
 | TW-34 | Select, create and reopen Lake Houses with independent room records, preferences and reminders | Tests/PlacesTests.swift, Checks/places.yaml, on-device motion and notification review pending |
 | TW-35 | Change environment in place without resetting keepsakes, light, weather or lamp. Sound is optional. | Tests/PlacesTests.swift, Checks/environments.yaml, Checks/weather.py, physical headphone review pending |
 | TW-36 | Choose a quiet outdoor visit or the existing indoor arrival, preserve chair and settings, respect silence and motion | Tests/OutdoorTests.swift, Checks/outdoor.yaml, Checks/weather.py, physical headphone and motion review pending |
+| TW-37 | Turn or rise from the current view, walk through the opening, then settle beside the outdoor chair. Allow Skip walk and respect Reduce Motion. | Tests/OutdoorWalkTests.swift, Checks/outdoorWalk.yaml, Checks/outdoorSkip.yaml, Checks/outdoor.yaml |
