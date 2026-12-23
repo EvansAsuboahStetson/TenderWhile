@@ -3,13 +3,15 @@ import AVFoundation
 /// Walks share the same footfall cadence. Ambient respects silent mode.
 @MainActor final class Footsteps {
   private var player: AVAudioPlayer?
-  func start(beside: Bool = false, returning: Bool = false) {
+  func start(beside: Bool = false, returning: Bool = false, outdoor: OutdoorWalk? = nil) {
     stop()
     guard let url = Bundle.main.url(forResource: "Steps", withExtension: "wav") else { return }
     do {
       try AVAudioSession.sharedInstance().setCategory(.ambient)
       player = try AVAudioPlayer(contentsOf: url)
-      if returning, let player {
+      if let outdoor, let player {
+        player.play(atTime: player.deviceCurrentTime + outdoor.delay)
+      } else if returning, let player {
         // First recorded heel at 0.44 s meets the final outbound contact at 2.60 s.
         player.play(atTime: player.deviceCurrentTime + Approach.duration - 2.60 - 0.44)
       } else if beside, let player {

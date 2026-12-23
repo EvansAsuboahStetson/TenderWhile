@@ -25,3 +25,17 @@ MeaningfulDay stores a single civil date on the chair. DayView coordinates expli
 ## Their Places
 
 PlacesHome owns selection and recreates VisitView by stable place UUID. PlaceBook holds the opening choice and IDs. ChairFile keeps the existing Lake House files in place and scopes each other room to its own protected directory. A name is read from the chair, never used as a storage key. The original reminder keeps its existing identifier. New rooms receive distinct identifiers. Gallery windows use the bundled lake artwork and the creation preview uses empty furniture. Personal pictures and writing stay inside the room.
+
+## Environments
+
+RoomPreferences stores an optional Habitat. Absence resolves to Lake House and selecting Lake House clears only that field. Changing scenery leaves the PlaceBook, reminder identifiers and chair record untouched. RoomRenderer interpolates linear-light weights across the four seated views. The additional textures use the dressing and drawer coordinates of ChairArt. The familiar entrance and side walls receive reflected colour. Place sound uses a separate pair of window-anchored spatial sources and stops on interruption.
+
+## Outdoor visits
+
+Visit.Place.outdoor is a temporary seated visit. Visit.Place.outside remains the neutral screen after Leave. Entering the outdoor seat preserves RoomPreferences and clears indoor scene and audio state. The candle is visit-only. OutdoorSeat shares the chair photograph and existing letter editor. OutdoorSurface samples the current environment texture through Outdoors.txt with a pausable SittingClock. The shader adds localized lighting, waves, mist, foliage shadows, pollen, traffic and rain. WeatherAudio places the outdoor stereo channels in the spatial engine used for indoor place sounds.
+
+## Our Songs
+
+VisitView owns one OurSongs transport per place. The player stays alive across the two walking surfaces. ChairFile stores each imported recording and its editable sleeve in a protected UUID directory inside the selected place. It stores a persistent media reference for downloaded Music items. The built-in instrumental has a separate optional sleeve in each place. RecordCollection and Turntable provide the close view, player controls, photo picker and record shelf. Opening the collection, picking an item or returning to the app never starts a track. LocalRecord uses a low-pass filter and gain change at the doorway. The system Music player handles its own playback.
+
+The outdoor table has a second view of the same OurSongs transport. Tapping the vinyl starts or pauses the current selection without opening a sheet. The Our Songs button is the collection. RecordPosition remembers which turntable started local sound for the duration of playback and softens it across the doorway.

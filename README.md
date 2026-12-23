@@ -4,7 +4,7 @@ You’re free to miss them here.
 
 An offline iPhone prototype. Tap Tenderwhile → Room settings to choose a room light or follow local time. Leave returns to a neutral screen. Reopening starts at the entrance with the saved light, weather, lamp and keepsakes.
 
-Choose Tenderwhile → Switch places to open another Lake House, visit Just me or create a place. A name is optional. Pick light and weather in the live preview. Their Places shows the windows and the opening preference below them. By default the last place opens at the entrance. You can ask to choose each time or always open Just me. Selecting another place ends the current visit. Skip or Reduce Motion bypasses the window transition.
+Choose Tenderwhile → Switch places to open another place, visit Just me or create a place. A name is optional. Pick an environment, light and weather in the live preview. Their Places shows the windows and the opening preference below them. By default the last place opens at the entrance. You can ask to choose each time or always open Just me. Selecting another place ends the current visit. Skip or Reduce Motion bypasses the window transition.
 
 The original room keeps its existing files. Each additional place has separate chair details, pictures, letters, stone notes and recordings, date, reminder, weather, lamp and light. Anyone using the unlocked app can see the names and visit each place. Removing chair details does not delete the place. Sound stays opt-in.
 
@@ -308,3 +308,84 @@ The iPhone 18 Pro simulator restored Midnight Snow with the lamp off after relau
 The iPhone 18 Pro simulator preserved a seat and sample draft across Home and warm launch, then returned directly to the entrance after Leave and Home. The 63 Swift tests, repository checks and unsigned Release build passed. The five-minute boundary was tested with injected elapsed time. Physical device audio and lock-screen review remain pending.
 
 The chair panel update passed 63 Swift tests, the repository checks and the unsigned iOS Release build. Simulator walkthroughs covered an unset chair, the unnamed choice, naming, long-press editing, opening the drawer, explicit seating, and saving, reopening and deleting a sample letter. Physical touch and VoiceOver review remain pending.
+
+### Environments
+
+Choose Environment while creating a place or change it later in Tenderwhile → Room settings → Environment. While seated, tap the window to choose Lake House, Ocean House, Forest Cabin or City Apartment. Place sound is available there separately from Weather sound. Both start off. Leaving a visit or switching places silences them. Each place keeps its own scenery. The entrance and side walls share the same furniture layout, with light from the chosen environment. The views use photographic plates and procedural Metal effects.
+
+Rebuild the four synthesised loops with `python3.11 Tools/environments.py` (NumPy). Check the stereo assets with `python3 Checks/weather.py`. After installing a simulator Debug build, use a fresh test directory and run the following with Maestro on PATH.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)"
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/worldStudy Checks/environments.yaml
+```
+
+### Sitting outside
+
+Tap Sit with me (or the named invitation) and choose Sit outside or Go inside. Just sit keeps the original walk. Each place opens onto its dock, beach, porch or balcony. These are distinct lighting studies for each environment. Indoor weather, clock and lamp settings are left untouched. The portrait appears only when saved. Tap the glass candle to light it or put it out. Each new outdoor visit starts unlit and silent.
+
+Tap the view to restore faded controls. Choose the speaker for outdoor sound, pause to still the scene, or choose the ellipsis to write, stay or return. Go inside starts the indoor Beside You visit. Leave covers the screen. Phone motion gives a modest turn within the portrait view. Reduce Motion uses a still view. Headphones and physical motion need device review.
+
+Generate the separate 36-second stereo loops with `python3.11 Tools/outdoors.py` (NumPy). Run the isolated UI flow after installing a simulator Debug build with Maestro on PATH.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)" -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/outdoor.yaml
+```
+
+For animated visual inspection replace `-previewReduceMotion` with `-outdoorStudy Dock`, using Dock, Beach, Porch or Balcony. This simulator fixture starts with a lit candle.
+
+Outdoor verification covered 74 passing Swift tests, a Debug simulator build, visual inspection of all four scenes, and the outdoor Maestro flow on iPhone 18 Pro (iOS 27.2 simulator) with Reduce Motion. The unsigned iOS Release build included all four images and audio loops. Physical device motion, performance and headphone listening remain unverified.
+
+### Walking outside
+
+Sit outside turns from the entrance or rises from the current seat, passes through the opening and settles beside the outdoor chair. The trip takes about seven seconds from the entrance and under six from the chair. Footsteps follows the existing sound switch. Skip walk goes straight to the chair. Reduce Motion and paused motion bypass the walk. The indoor and outdoor views use the same Metal landscape function during the crossing. This is a guided camera path through projected artwork with a fixed outdoor lighting study for each place.
+
+For an isolated simulator walk, use the Debug launch above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/outdoorWalk.yaml`. Relaunch the isolated test room and run the same command with `Checks/outdoorSkip.yaml` to verify skipping. For automatic visual inspection add `-outdoorStudy Dock -walkStudy` to the simulator launch. Add `-fromChair` to begin seated, or substitute Beach, Porch or Balcony for Dock.
+
+Walk verification covered 77 passing Swift tests, the three outdoor simulator flows on iOS 27.2, visual checks of all four routes and an unsigned iOS Release build. Physical iPhone motion, frame pacing and footstep timing still need a listening and movement check.
+
+### Walking back inside
+
+Go inside from the outdoor chair begins a guided return of about ten seconds. The view stays outdoors while the room prepares its first frame. The visitor rises, turns toward the doorway, walks through it, then turns to face the window and sits beside the companion chair. The return reuses the four recorded footfalls when Footsteps is enabled. Skip walk, Help and Leave remain available. Reduced or paused motion goes straight to Beside You. The initial Go inside invitation from the main room keeps the existing indoor arrival.
+
+To test the round trip in the simulator, launch the isolated Debug room as above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/goInside.yaml`. For an automatic return preview, add `-outdoorStudy Dock -insideStudy` to the isolated launch. Substitute Beach, Porch or Balcony for Dock as needed.
+
+Return verification covered 79 passing Swift tests, the complete round trip and Reduce Motion simulator flows, visual review of all four environments, Metal compilation and an unsigned iPhone Release build. Head movement and sound timing still need a physical iPhone check.
+
+### Our Songs
+
+Tap the music note while seated inside or Our Songs outside to open the collection. Returning to the main room pauses playback. Tap the vinyl or Play to start. Tap Done to keep listening while seated. The music note becomes a waveform during playback. Pause lifts the arm and preserves the position for this visit. Stop returns the record to the start. Backgrounding, Help and interruptions pause playback. Leave and switching places stop it. Nothing resumes automatically.
+
+After the Rain is a 68-second original piano piece. Add accepts mono or stereo audio and voice recordings from Files up to 64 MiB each, or a downloaded item selected from the device Music library. Music access is optional. Local recordings and the instrumental sound close where you press Play and soften when you walk through the doorway. Resuming places the music at your current seat. The Music app controls availability, library rights and volume for its tracks. The app does not copy protected Music audio. The built-in track and Files playback need no library permission. There is no background playback or automatic next record.
+
+Open a sleeve to edit a title, keep a photograph and write up to 4,000 characters. Notes and photos appear only when the sleeve opens. The collection and sleeves are available to anyone using the unlocked app. Removing a record deletes the local copy or library reference and its sleeve in this place. Clearing the instrumental sleeve keeps the bundled piece. The originals in Files, Photos and Music remain intact.
+
+To regenerate the audio use Python 3.11 with NumPy 2.4.6 and run `python3.11 Tools/record.py`. The walnut base is a generated image. SwiftUI draws the moving vinyl and arm. With the simulator Debug build installed, run each isolated flow with the booted simulator UUID in `id`.
+
+```sh
+for flow in records recordWalk; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)"
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/recordStudy "Checks/$flow.yaml"
+done
+```
+
+For the sleeve relaunch check, keep the same test place for both runs.
+
+```sh
+room="$(uuidgen)"
+for flow in recordSave recordReturn; do
+  xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$room"
+  MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/recordStudy "Checks/$flow.yaml"
+done
+```
+
+Our Songs verification covered 82 passing Swift tests, formatting and repository checks, the four simulator flows above and an unsigned iOS Release build. The outdoor playback counter advanced to 32 seconds in the simulator. Apple Music authorization and playback, Files and photo pickers, haptics, headset interruptions and audible filter transitions still need device review.
+
+### Playing a record together outside
+
+Choose Sit with me (or the named invitation) and Sit outside. Tap the vinyl on the table to play or pause the current selection. It stays tappable after the controls fade. Tap the landscape to reveal Our Songs and choose or import another record. The same place collection is available at either seat. The candle has its own control.
+
+Run `Checks/outdoorPlayer.yaml` using the isolated records command above with `flow=outdoorPlayer`. For an isolated visual check with a sample frame, add `-outdoorStudy Dock -outdoorPortrait` to the Debug simulator launch.
+
+Verified with 83 Swift tests, an unsigned iPhone Release build and visual checks of all four places. The outdoor simulator flow played and paused the vinyl while keeping the candle independent. Physical device sound and haptics remain unchecked.

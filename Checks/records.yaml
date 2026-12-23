@@ -1,0 +1,28 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- assertNotVisible: "Our Songs"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Our Songs"
+    timeout: 15000
+- tapOn: "Our Songs"
+- assertVisible: "Play record"
+- takeScreenshot: deck
+- tapOn: "Play record"
+- assertVisible: "Pause record"
+- takeScreenshot: playing
+- tapOn: "Done"
+- tapOn: "Our Songs"
+- assertVisible: "Pause record"
+- tapOn: "Pause record"
+- assertVisible: "Play record"
+- tapOn: "Open sleeve"
+- takeScreenshot: sleeve
+- tapOn: "What does this song bring back?"
+- inputText: "Sample"
+- tapOn: "Save"
+- assertVisible: "Turn the sleeve over"
+- tapOn: "Done"
+- tapOn: "Leave"
+- assertVisible: "Enter Tenderwhile"

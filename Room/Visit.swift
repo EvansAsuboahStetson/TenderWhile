@@ -4,8 +4,28 @@ enum Light: String, CaseIterable, Codable, Sendable {
   case morning, amber, dusk, midnight
 }
 
+enum Habitat: String, Codable, CaseIterable, Sendable {
+  case lake = "Lake House"
+  case ocean = "Ocean House"
+  case forest = "Forest Cabin"
+  case city = "City Apartment"
+  var asset: String {
+    switch self {
+    case .lake: "Lake"
+    case .ocean: "Ocean"
+    case .forest: "Forest"
+    case .city: "City"
+    }
+  }
+}
+
 public struct RoomPreferences: Codable, Equatable, Sendable {
   private var version = 1
+  private var habitat: Habitat?
+  var environment: Habitat {
+    get { habitat ?? .lake }
+    set { habitat = newValue == .lake ? nil : newValue }
+  }
   var light: Light?
   var weather: Weather?
   var weatherLight: Light?
@@ -21,7 +41,7 @@ struct Visit: Equatable {
   init(preferences: RoomPreferences = RoomPreferences()) {
     self.preferences = preferences.valid ? preferences : RoomPreferences()
   }
-  enum Place { case room, walking, chair, stone, outside }
+  enum Place { case room, walking, chair, stone, outdoor, outside }
   enum Landing: Equatable {
     case stay, returnToRoom
     case glide(Double)
@@ -36,6 +56,9 @@ struct Visit: Equatable {
     case lighting(Light?)
     case weather(Weather?)
     case together(Together, reduced: Bool)
+    case environment(Habitat)
+    case sitOutside, toggleCandle
+    case toggleEnvironmentSound
     case toggleWeatherAudio
     case dim(Double)
     case automaticLamp
@@ -61,6 +84,14 @@ struct Visit: Equatable {
     fromSeat = false
     sceneDimmer = nil
   }
+  private(set) var candle = false
+  private(set) var environmentAudio = false
+  func environmentSound(active: Bool) -> Habitat? {
+    guard active, environmentAudio, place == .chair || place == .outdoor, !showingHelp,
+      !motionPaused
+    else { return nil }
+    return preferences.environment
+  }
   private(set) var weatherAudio = false
   func soundscape(active: Bool) -> Weather? {
     guard active, weatherAudio, place == .chair, !showingHelp, !motionPaused else { return nil }
@@ -69,7 +100,8 @@ struct Visit: Equatable {
   private(set) var motionPaused = false
 
   func ambience(active: Bool, reduced: Bool) -> Ambience {
-    guard place == .chair || (place == .walking && scene != nil), !reduced else { return .off }
+    guard place == .chair || place == .outdoor || (place == .walking && scene != nil), !reduced
+    else { return .off }
     return active && !showingHelp && !motionPaused ? .playing : .paused
   }
 
@@ -88,6 +120,7 @@ struct Visit: Equatable {
 
   // Losing focus silences playback, but isn't itself a new visit.
   mutating func interrupt() {
+    environmentAudio = false
     weatherAudio = false
     if place == .walking { send(.arrive) }
     landing = nil
@@ -115,6 +148,10 @@ struct Visit: Equatable {
       if showingHelp {
         showingHelp = false
       } else {
+        if place == .outdoor {
+          self = Visit(preferences: preferences)
+          return
+        }
         landing = nil
         holdingStone = false
         place = fromChair ? .chair : .room
@@ -128,7 +165,14 @@ struct Visit: Equatable {
     default:
       guard !showingHelp else { return }
       switch action {
-      case .toggleMotion: if place == .chair { motionPaused.toggle() }
+      case .sitOutside:
+        guard place == .room || place == .chair else { return }
+        let paused = motionPaused
+        self = Visit(preferences: preferences)
+        place = .outdoor
+        motionPaused = paused
+      case .toggleCandle: if place == .outdoor { candle.toggle() }
+      case .toggleMotion: if place == .chair || place == .outdoor { motionPaused.toggle() }
       case .approach(let reduced): if place == .room { place = reduced ? .chair : .walking }
       case .walkBack(let reduced):
         guard place == .chair, scene != nil else { return }
@@ -171,8 +215,15 @@ struct Visit: Equatable {
         landing = nil
         if destination == .returnToRoom { send(.back) }
       case .interruptLanding: landing = nil
+      case .environment(let selection): preferences.environment = selection
+      case .toggleEnvironmentSound: environmentAudio.toggle()
       case .toggleWeatherAudio: weatherAudio.toggle()
       case .together(let choice, let reduced):
+        if place == .outdoor {
+          let paused = motionPaused
+          self = Visit(preferences: preferences)
+          motionPaused = paused
+        }
         guard place == .room || place == .chair else { return }
         if scene == nil {
           fromSeat = place == .chair

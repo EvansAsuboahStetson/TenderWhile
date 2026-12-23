@@ -1,0 +1,11 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Sit with me"
+- tapOn:
+    text: "Sit outside"
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Skip walk"
+- extendedWaitUntil:
+    visible: "Light candle"
+    timeout: 18000
+- assertNotVisible: "Skip walk"

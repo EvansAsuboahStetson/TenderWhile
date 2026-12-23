@@ -24,7 +24,10 @@ extension Weather {
   private var current: Weather?
   private var fading: WindowSound?
   private var fadeTask: Task<Void, Never>?
-  func orient(_ gaze: Gaze) { player?.orient(gaze) }
+  func orient(_ gaze: Gaze) {
+    player?.orient(gaze)
+    fading?.orient(gaze)
+  }
   private func finishFade() {
     fadeTask?.cancel()
     fadeTask = nil
@@ -42,11 +45,14 @@ extension Weather {
     current = nil
   }
   func play(_ weather: Weather?) {
-    guard let weather else {
-      stop()
-      return
-    }
-    guard let url = Bundle.main.url(forResource: weather.rawValue, withExtension: "wav") else {
+    play(resource: weather?.rawValue, weather: weather)
+  }
+  func playEnvironment(_ habitat: Habitat?, outdoors: Bool = false) {
+    play(resource: outdoors ? habitat?.outdoorAsset : habitat?.asset, weather: nil)
+  }
+  private func play(resource: String?, weather: Weather?) {
+    guard let resource, let url = Bundle.main.url(forResource: resource, withExtension: "wav")
+    else {
       stop()
       return
     }
@@ -72,7 +78,7 @@ extension Weather {
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-testSpatial") { return }
       #endif
-      next.setVolume(0.52, fadeDuration: 1.35)
+      next.setVolume(weather == nil ? 0.40 : 0.52, fadeDuration: 1.35)
     } catch { stop() }
   }
 }

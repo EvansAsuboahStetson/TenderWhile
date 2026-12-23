@@ -20,3 +20,14 @@ extension Chair {
     return label.isEmpty ? "Sit with me" : "Sit with \(label)"
   }
 }
+
+extension Habitat {
+  var outdoorAsset: String {
+    switch self {
+    case .lake: "Dock"
+    case .ocean: "Beach"
+    case .forest: "Porch"
+    case .city: "Balcony"
+    }
+  }
+}

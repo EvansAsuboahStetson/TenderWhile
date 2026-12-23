@@ -3,6 +3,7 @@ import SwiftUI
 struct ChairMenu: View {
   let model: Companion
   let selected: Together?
+  let outside: () -> Void
   let choose: (Together) -> Void
   let write, memory, about: () -> Void
   @Environment(\.dismiss) private var dismiss
@@ -13,7 +14,7 @@ struct ChairMenu: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 4) {
-          TogetherMenu(chair: model.chair, selected: selected, choose: choose)
+          TogetherMenu(chair: model.chair, selected: selected, outside: outside, choose: choose)
             .font(.system(.title3, design: .serif))
           Divider().padding(.vertical, 5)
           row("Leave some words", "pencil.line", action: write)

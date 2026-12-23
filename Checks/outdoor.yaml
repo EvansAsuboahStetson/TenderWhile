@@ -1,0 +1,26 @@
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- tapOn: "Sit with me"
+- assertVisible: "Go inside"
+- takeScreenshot: invitation
+- tapOn: "Sit outside"
+- assertVisible: "Light candle"
+- tapOn: "Light candle"
+- assertVisible: "Put out candle"
+- takeScreenshot: dock
+- tapOn: "Show choices"
+- tapOn: "Leave some words"
+- assertVisible: "Leave here"
+- tapOn: "Cancel"
+- tapOn: "I’m ready to go"
+- assertVisible: "Just sit"
+- tapOn: "Sit with me"
+- tapOn: "Sit outside"
+- assertVisible: "Light candle"
+- tapOn: "Play outdoor sound"
+- assertVisible: "Mute outdoor sound"
+- tapOn: "Go inside"
+- assertVisible: "Stay a little longer"
+- tapOn: "I’m ready to go"
+- assertVisible: "Just sit"

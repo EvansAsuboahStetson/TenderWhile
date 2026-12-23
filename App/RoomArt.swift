@@ -122,6 +122,16 @@ extension Light {
   }
 }
 
+extension Habitat {
+  static let tabletop: UIImage? = {
+    guard
+      let tile = UIImage(named: "Beside")?.cgImage?.cropping(
+        to: CGRect(x: 670, y: 93, width: 534, height: 490))
+    else { return nil }
+    return UIImage(cgImage: tile)
+  }()
+  var picture: UIImage? { self == .lake ? nil : UIImage(named: asset) }
+}
 struct Atmosphere: View {
   let scene: Together?
   let returning: Bool
@@ -129,6 +139,8 @@ struct Atmosphere: View {
   let framed: Bool
   let weather: Weather?
   let weatherAudio: WeatherAudio
+  let habitat: Habitat
+  var surroundings: WeatherAudio? = nil
   let furniture: UIImage
   let closeArt: UIImage?
   let motion: SeatMotion?
@@ -138,6 +150,8 @@ struct Atmosphere: View {
   let seated: Bool
   let ambience: Ambience
   let illumination: Illumination
+  var departure: OutdoorWalk? = nil
+  var returnReady: (@MainActor @Sendable (OutdoorWalk) -> Void)? = nil
   private var brightness: Double { illumination.lamp }
   @State private var renderer: RoomRenderer?
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -148,9 +162,9 @@ struct Atmosphere: View {
         LitRoom(
           scene: scene, returning: returning, fromSeat: fromSeat, framed: framed,
           closeArt: closeArt, weather: weather,
-          weatherAudio: weatherAudio,
+          weatherAudio: weatherAudio, habitat: habitat, surroundings: surroundings,
           furniture: furniture, motion: motion,
-          renderer: renderer, walkStart: walkStart,
+          renderer: renderer, walkStart: walkStart, departure: departure, returnReady: returnReady,
           seated: seated,
           ambience: ambience,
           illumination: illumination
@@ -158,8 +172,15 @@ struct Atmosphere: View {
         .animation(reduced ? nil : .easeInOut(duration: 4), value: illumination.sun)
         .animation(reduced ? nil : .easeInOut(duration: 4), value: illumination.weights)
       } else {
-        if seated, let picture = Light.outlook[light] {
+        if seated, let picture = habitat.picture ?? Light.outlook[light] {
           Image(uiImage: picture).resizable().overlay {
+            if habitat != .lake, closeArt == nil, let table = Habitat.tabletop {
+              GeometryReader { geo in
+                Image(uiImage: table).resizable().frame(
+                  width: geo.size.width * 0.414, height: geo.size.height * 0.296
+                ).position(x: geo.size.width * 0.848, y: geo.size.height * 0.741)
+              }.clipped()
+            }
             Image(uiImage: closeArt ?? furniture).resizable().brightness(light.dark ? -0.28 : 0)
           }.brightness((brightness - light.pendant) * 0.19)
             .overlay(
@@ -173,7 +194,7 @@ struct Atmosphere: View {
       ZStack {
         if stone {
           Color(red: 0.057, green: 0.036, blue: 0.028)
-          if let lake = Light.outlook[light] {
+          if let lake = habitat.picture ?? Light.outlook[light] {
             Image(uiImage: lake).resizable().blur(radius: 10)
               .overlay(
                 LinearGradient(
@@ -185,6 +206,7 @@ struct Atmosphere: View {
         }
       }.opacity(stone ? 1 : 0)
     }
+    .animation(reduced || ambience == .paused ? nil : .easeInOut(duration: 1.4), value: habitat)
     .animation(reduced ? nil : .easeInOut(duration: 1.35), value: weather)
     .animation(reduced ? nil : .easeInOut(duration: 1.35), value: light)
     .animation(reduced ? nil : .easeInOut(duration: 0.48), value: stone)

@@ -138,6 +138,7 @@ enum ChairPhoto {
 }
 
 struct ChairEditor: View {
+  let habitat: Habitat
   let light: Illumination
   let still: Bool
   @State private var dayOpen = false
@@ -152,7 +153,8 @@ struct ChairEditor: View {
   @State private var eraseAll = false
   @FocusState private var focus: Bool
 
-  init(model: Companion, light: Illumination, still: Bool) {
+  init(model: Companion, habitat: Habitat, light: Illumination, still: Bool) {
+    self.habitat = habitat
     self.light = light
     self.still = still
     self.model = model
@@ -250,7 +252,7 @@ struct ChairEditor: View {
         }
     }
     .fullScreenCover(isPresented: $dayOpen) {
-      DayView(model: model, light: light, still: still)
+      DayView(model: model, habitat: habitat, light: light, still: still)
     }
     .alert(
       "Permanently delete the date, reminder, name, photograph, prints, writing on their backs, words and voice notes on this chair? Everything with the stone will stay.",

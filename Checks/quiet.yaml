@@ -1,6 +1,7 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - tapOn: "Sit with me"
+- tapOn: "Go inside"
 - extendedWaitUntil:
     visible:
       id: "restingScene"

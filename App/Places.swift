@@ -42,10 +42,11 @@ struct PlaceCard: Identifiable {
     cards = book.ids.enumerated().map { index, id in
       let file = root.place(id)
       let name = (try? file.placeLabel()) ?? ""
-      let fallback = index == 0 ? "Lake House" : "Lake House \(index+1)"
+      let settings = (try? file.loadPreferences()) ?? RoomPreferences()
+      let fallback = index == 0 ? settings.environment.rawValue : "Place \(index+1)"
       let label = id == PlaceBook.personal ? "Just me" : (name.isEmpty ? fallback : name)
       return PlaceCard(
-        id: id, label: label, settings: (try? file.loadPreferences()) ?? RoomPreferences())
+        id: id, label: label, settings: settings)
     }
     withAnimation(next == .quick && !still ? .easeOut(duration: 0.33) : nil) { panel = next }
   }
@@ -153,9 +154,10 @@ private struct WindowArch: Shape {
   }
 }
 
-// Use the actual lake tiles. A small, silent layer keeps the gallery independent
+// Use the actual room artwork. A small, silent layer keeps the gallery independent
 // of the live room's camera, sound and personal furniture textures.
-private struct LakeWindow: View {
+private struct PlaceWindow: View {
+  let habitat: Habitat
   let light: Light
   let weather: Weather?
   let still: Bool
@@ -174,7 +176,13 @@ private struct LakeWindow: View {
     GeometryReader { proxy in
       ZStack {
         light.wall
-        if let sky = weather, let image = Self.skies[sky] {
+        if let image = habitat.picture {
+          Image(uiImage: image).resizable().scaledToFill().frame(
+            width: proxy.size.width, height: proxy.size.height
+          )
+          .scaleEffect(1.52, anchor: UnitPoint(x: 0.5, y: 0.26)).brightness(
+            light == .midnight ? -0.22 : light == .morning ? 0.06 : 0)
+        } else if let sky = weather, let image = Self.skies[sky] {
           Image(uiImage: image).resizable().scaledToFill()
             .frame(width: proxy.size.width, height: proxy.size.height)
         } else if let image = Light.outlook[light] {
@@ -209,7 +217,7 @@ private struct LakeWindow: View {
                   Gradient(colors: [.white.opacity(0.55), .clear]), center: center, startRadius: 0,
                   endRadius: size.width * 0.79))
             }
-            for i in 0..<18 {
+            for i in 0..<(habitat == .lake ? 18 : 0) {
               let n = Double(i)
               let x = size.width * (0.52 + sin(n * 12.1 + time * 0.6) * 0.26)
               let y = size.height * (0.61 + n * 0.012)
@@ -234,13 +242,16 @@ private struct PlaceArrival: View {
       GeometryReader { proxy in
         ZStack {
           Color(red: 0.11, green: 0.065, blue: 0.038)
-          LakeWindow(light: card.light, weather: card.settings.weather, still: false)
-            .clipShape(WindowArch())
-            .overlay(WindowArch().stroke(.brown.gradient, lineWidth: 7))
-            .frame(width: proxy.size.width * 0.78, height: proxy.size.height * 0.68)
-            .shadow(color: .black, radius: 18, y: 8)
-            .scaleEffect(moving ? 2.12 : 1)
-            .animation(.timingCurve(0.35, 0.02, 0.22, 1, duration: 1.65), value: moving)
+          PlaceWindow(
+            habitat: card.settings.environment, light: card.light, weather: card.settings.weather,
+            still: false
+          )
+          .clipShape(WindowArch())
+          .overlay(WindowArch().stroke(.brown.gradient, lineWidth: 7))
+          .frame(width: proxy.size.width * 0.78, height: proxy.size.height * 0.68)
+          .shadow(color: .black, radius: 18, y: 8)
+          .scaleEffect(moving ? 2.12 : 1)
+          .animation(.timingCurve(0.35, 0.02, 0.22, 1, duration: 1.65), value: moving)
         }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
       }.ignoresSafeArea()
         .opacity(moving ? 0 : 1)
@@ -264,6 +275,7 @@ private struct PlaceBrowser: View {
   let panel: Places.Panel
   @Environment(\.dynamicTypeSize) private var type
   @State private var name = ""
+  @State private var habitat = Habitat.lake
   @State private var light = Light.morning
   @State private var weather: Weather?
   @State private var previous = Places.Panel.gallery
@@ -273,6 +285,7 @@ private struct PlaceBrowser: View {
     if next == .create {
       previous = panel
       name = ""
+      habitat = .lake
       light = .morning
       weather = nil
     }
@@ -289,6 +302,7 @@ private struct PlaceBrowser: View {
   }
   private var preferences: RoomPreferences {
     var value = RoomPreferences()
+    value.environment = habitat
     value.light = light
     value.weather = weather
     if weather != nil { value.weatherLight = light }
@@ -348,9 +362,12 @@ private struct PlaceBrowser: View {
               places.select(card)
             } label: {
               HStack(spacing: 16) {
-                LakeWindow(light: card.light, weather: card.settings.weather, still: true)
-                  .clipShape(WindowArch()).frame(width: 35, height: 46)
-                  .overlay(WindowArch().stroke(brass.opacity(0.72)))
+                PlaceWindow(
+                  habitat: card.settings.environment, light: card.light,
+                  weather: card.settings.weather, still: true
+                )
+                .clipShape(WindowArch()).frame(width: 35, height: 46)
+                .overlay(WindowArch().stroke(brass.opacity(0.72)))
                 Text(card.label).font(.system(.title3, design: .serif))
                 Spacer()
                 if places.current == card.id {
@@ -410,7 +427,9 @@ private struct PlaceBrowser: View {
             } label: {
               Color.clear.aspectRatio(0.72, contentMode: .fit)
                 .overlay {
-                  LakeWindow(light: card.light, weather: card.settings.weather, still: places.still)
+                  PlaceWindow(
+                    habitat: card.settings.environment, light: card.light,
+                    weather: card.settings.weather, still: places.still)
                 }
                 .overlay(
                   LinearGradient(
@@ -455,7 +474,7 @@ private struct PlaceBrowser: View {
       VStack(alignment: .leading, spacing: 16) {
         Button("Cancel", action: close).frame(minHeight: 44)
         Text("Create a place").font(.system(.largeTitle, design: .serif))
-        Color.clear.aspectRatio(1.24, contentMode: .fit)
+        Color.clear.aspectRatio(1.36, contentMode: .fit)
           .overlay { PlacePreview(settings: preferences, still: places.still) }
           .clipShape(RoundedRectangle(cornerRadius: 22))
           .overlay(RoundedRectangle(cornerRadius: 22).stroke(ivory.opacity(0.26)))
@@ -464,6 +483,13 @@ private struct PlaceBrowser: View {
           .autocorrectionDisabled().submitLabel(.done)
           .onChange(of: name) { _, value in name = String(value.prefix(40)) }
           .padding(16).overlay(RoundedRectangle(cornerRadius: 14).stroke(ivory.opacity(0.65)))
+        Menu {
+          ForEach(Habitat.allCases, id: \.self) { choice in
+            Button(choice.rawValue) { habitat = choice }
+          }
+        } label: {
+          row("Environment", habitat.rawValue)
+        }
         Menu {
           ForEach(Light.allCases, id: \.self) { choice in
             Button(choice.rawValue.capitalized) { light = choice }
@@ -514,7 +540,8 @@ private struct PlacePreview: View {
     GeometryReader { proxy in
       Atmosphere(
         scene: nil, returning: false, fromSeat: false, framed: false, weather: settings.weather,
-        weatherAudio: audio, furniture: furniture, closeArt: nil, motion: nil, light: light.light,
+        weatherAudio: audio, habitat: settings.environment, furniture: furniture, closeArt: nil,
+        motion: nil, light: light.light,
         stone: false, walkStart: nil, seated: true, ambience: still ? .paused : .playing,
         illumination: light
       )
