@@ -25,7 +25,8 @@ struct VisitView: View {
   private enum SceneControls { case visible, hidden, choices }
   @State private var controls = SceneControls.visible
   private var inScene: Bool {
-    visit.scene != nil && visit.place == .chair && !visit.showingHelp && !editing && paper == nil
+    departure == nil && visit.scene != nil && visit.place == .chair && !visit.showingHelp
+      && !editing && paper == nil
       && !bringing && !privacy && !inspectingClock && places.panel == nil
       && phase == .active
   }
@@ -240,11 +241,23 @@ struct VisitView: View {
   private var walking: Bool { visit.place == .walking }
 
   @State private var departure: OutdoorWalk?
+  @State private var waitingOutside: Visit?
+
+  private func beginReturn(_ pending: OutdoorWalk) {
+    guard waitingOutside != nil, departure == pending else { return }
+    let walk = OutdoorWalk(
+      start: CACurrentMediaTime(), seated: true, initialGaze: pending.initialGaze, inward: true)
+    departure = walk
+    withAnimation(.easeOut(duration: 0.24)) { waitingOutside = nil }
+    if audible { footsteps.start(outdoor: walk) }
+  }
+
   private func finishDeparture() {
-    guard departure != nil else { return }
+    guard let walk = departure else { return }
     footsteps.stop()
+    waitingOutside = nil
     departure = nil
-    visit.send(.sitOutside)
+    if !walk.inward { visit.send(.sitOutside) }
   }
 
   private func sitOutside() {
@@ -258,6 +271,18 @@ struct VisitView: View {
       start: CACurrentMediaTime(), seated: visit.place == .chair, initialGaze: tracker.gaze)
     departure = walk
     if audible { footsteps.start(outdoor: walk) }
+  }
+
+  private func goInside() {
+    guard visit.place == .outdoor, departure == nil else { return }
+    if !still {
+      waitingOutside = visit
+      departure = OutdoorWalk(
+        start: CACurrentMediaTime(), seated: true, initialGaze: tracker.gaze, inward: true)
+    }
+    // Prepare the destination now so the doorway looks into the actual visit.
+    // The outdoor walk owns the camera until the seat comes to rest.
+    visit.send(.together(.beside, reduced: true))
   }
 
   private func together(_ scene: Together) {
@@ -339,6 +364,12 @@ struct VisitView: View {
           } else {
             visit.send(.sitOutside)
             visit.send(.toggleCandle)
+            if CommandLine.arguments.contains("-insideStudy") {
+              Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.5))
+                goInside()
+              }
+            }
           }
         }
         if CommandLine.arguments.contains("-chairQA") && CommandLine.arguments.contains("-memoryQA")
@@ -459,7 +490,9 @@ struct VisitView: View {
     .task(id: departure) {
       guard let walk = departure else { return }
       do {
-        try await Task.sleep(for: .seconds(max(0, walk.end - CACurrentMediaTime())))
+        // If Metal is unavailable, the existing still room is the fallback.
+        let deadline = waitingOutside == nil ? walk.end : walk.start + 3
+        try await Task.sleep(for: .seconds(max(0, deadline - CACurrentMediaTime())))
         try Task.checkCancellation()
         if departure == walk { finishDeparture() }
       } catch { return }
@@ -874,7 +907,8 @@ struct VisitView: View {
             && paper == nil && !bringing
             && openedPrint == nil,
           reduced: reduced),
-        illumination: illumination, departure: departure
+        illumination: illumination, departure: departure,
+        returnReady: waitingOutside == nil ? nil : beginReturn
       )
     }
     .overlay(alignment: .top) {
@@ -888,6 +922,7 @@ struct VisitView: View {
           Button("Skip walk") { finishDeparture() }.frame(minHeight: 44)
           Spacer()
           Button("Leave") {
+            waitingOutside = nil
             departure = nil
             footsteps.stop()
             visit.send(.leave)
@@ -906,19 +941,26 @@ struct VisitView: View {
 
   private func room(_ light: Light, illumination: Illumination) -> some View {
     ZStack {
-      if visit.place == .outdoor {
-        OutdoorSeat(
-          visit: $visit, photo: companion.chair.photo, motion: motion, audio: surroundings,
-          active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
-          reduced: reduced, writingAvailable: !companion.unavailable,
-          write: { paper = .write }, inside: { together(.beside) }
-        )
-        .transition(.opacity)
-      } else {
+      if visit.place != .outdoor {
         indoor(light, illumination: illumination)
       }
+      if visit.place == .outdoor || waitingOutside != nil {
+        OutdoorSeat(
+          visit: waitingOutside.map { .constant($0) } ?? $visit, photo: companion.chair.photo,
+          motion: motion, audio: surroundings,
+          active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
+          reduced: reduced, writingAvailable: !companion.unavailable,
+          write: { paper = .write }, inside: goInside
+        )
+        .allowsHitTesting(waitingOutside == nil)
+        .accessibilityHidden(waitingOutside != nil)
+        .transition(.opacity)
+      }
     }
-    .animation(still ? nil : .easeInOut(duration: 0.85), value: visit.place == .outdoor)
+    .animation(
+      still || waitingOutside != nil ? nil : .easeInOut(duration: 0.85),
+      value: visit.place == .outdoor
+    )
     .fullScreenCover(item: $paper) { action in
       if action == .write {
         WordPage(model: companion, start: "") { paper = nil }
@@ -993,7 +1035,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Choose Sit with me, then Sit outside or Go inside. Skip walk takes you straight to the outdoor chair. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+            "Choose Sit with me, then Sit outside or Go inside. Go inside walks you back to the indoor chair. Skip walk takes you straight to your seat in either direction. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."

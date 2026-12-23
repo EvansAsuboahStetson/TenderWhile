@@ -67,9 +67,18 @@ final class RoomRenderer {
     else { return }
     let size = view.bounds.size
     let layout = RoomLayout(width: size.width, height: size.height)
-    let exit = view.departure?.pose(at: CACurrentMediaTime())
+    let now =
+      view.returnReady == nil
+      ? CACurrentMediaTime() : (view.departure?.start ?? CACurrentMediaTime())
+    let exit = view.departure?.pose(at: now)
+    let inward = view.departure?.inward == true
     let path = view.arrival
-    let pose = path == nil ? view.pose : Approach(seconds: 0)
+    let pose: Approach
+    if let walk = view.departure, inward {
+      pose = Approach(seconds: now - (walk.start + walk.delay))
+    } else {
+      pose = path == nil ? view.pose : Approach(seconds: 0)
+    }
     let lighting = view.lighting
     let gaze = view.motion?.sample(elapsed: Double(lighting.z)) ?? Gaze()
     view.weatherAudio?.orient(gaze)
@@ -96,7 +105,10 @@ final class RoomRenderer {
         Float(exit?.roll ?? 0)),
       SIMD4<Float>(
         Float(exit?.look ?? 0), Float(exit?.opening ?? 0),
-        exit == nil || view.destination == nil ? 0 : 1, view.seatedOrigin ? 1 : 0),
+        exit == nil || view.destination == nil ? 0 : (inward ? -1 : 1), view.seatedOrigin ? 1 : 0),
+      SIMD4<Float>(
+        Float(view.departure?.initialGaze.yaw ?? 0), Float(view.departure?.initialGaze.pitch ?? 0),
+        0, 0),
 
     ]
     encoder.setRenderPipelineState(pipeline)
@@ -121,6 +133,15 @@ final class RoomRenderer {
         type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 72)
     }
     encoder.endEncoding()
+    // Keep the outdoor view visible through shader and texture preparation.
+    if let ready = view.returnReady, let walk = view.departure, view.destination != nil,
+      view.signalled != walk
+    {
+      view.signalled = walk
+      command.addCompletedHandler { buffer in
+        if buffer.status == .completed { Task { @MainActor in ready(walk) } }
+      }
+    }
     command.present(drawable)
     command.commit()
   }
@@ -225,6 +246,8 @@ final class RoomSurface: MTKView {
   var fromSeat = false
   var framed = false
   var departure: OutdoorWalk?
+  var signalled: OutdoorWalk?
+  var returnReady: (@MainActor @Sendable (OutdoorWalk) -> Void)?
   var seatedOrigin: Bool { departure?.seated == true }
   private(set) var destination: MTLTexture?
   var destinationName: String? {
@@ -285,6 +308,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let furniture: UIImage
   let walkStart: Double?
   let departure: OutdoorWalk?
+  let returnReady: (@MainActor @Sendable (OutdoorWalk) -> Void)?
   let destinationName: String?
   let seated: Bool
   let ambience: Ambience
@@ -300,6 +324,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     weatherAudio: WeatherAudio, habitat: Habitat, surroundings: WeatherAudio?,
     furniture: UIImage, motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?, departure: OutdoorWalk?,
+    returnReady: (@MainActor @Sendable (OutdoorWalk) -> Void)?,
     seated: Bool,
     ambience: Ambience, illumination: Illumination
   ) {
@@ -323,6 +348,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     self.ambience = ambience
     self.walkStart = walkStart
     self.departure = departure
+    self.returnReady = returnReady
     destinationName = departure == nil ? nil : habitat.outdoorAsset
     self.seated = seated
     morning = illumination.weights.x
@@ -382,6 +408,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
 
   @MainActor func updateUIView(_ view: RoomSurface, context: Context) {
     view.departure = departure
+    view.returnReady = returnReady
     view.destinationName = destinationName
     view.weatherAudio = weatherAudio
     view.surroundings = surroundings

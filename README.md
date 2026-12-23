@@ -344,3 +344,11 @@ Sit outside turns from the entrance or rises from the current seat, passes throu
 For an isolated simulator walk, use the Debug launch above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/outdoorWalk.yaml`. Relaunch the isolated test room and run the same command with `Checks/outdoorSkip.yaml` to verify skipping. For automatic visual inspection add `-outdoorStudy Dock -walkStudy` to the simulator launch. Add `-fromChair` to begin seated, or substitute Beach, Porch or Balcony for Dock.
 
 Walk verification covered 77 passing Swift tests, the three outdoor simulator flows on iOS 27.2, visual checks of all four routes and an unsigned iOS Release build. Physical iPhone motion, frame pacing and footstep timing still need a listening and movement check.
+
+### Walking back inside
+
+Go inside from the outdoor chair begins a guided return of about ten seconds. The view stays outdoors while the room prepares its first frame. The visitor rises, turns toward the doorway, walks through it, then turns to face the window and sits beside the companion chair. The return reuses the four recorded footfalls when Footsteps is enabled. Skip walk, Help and Leave remain available. Reduced or paused motion goes straight to Beside You. The initial Go inside invitation from the main room keeps the existing indoor arrival.
+
+To test the round trip in the simulator, launch the isolated Debug room as above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/goInside.yaml`. For an automatic return preview, add `-outdoorStudy Dock -insideStudy` to the isolated launch. Substitute Beach, Porch or Balcony for Dock as needed.
+
+Return verification covered 79 passing Swift tests, the complete round trip and Reduce Motion simulator flows, visual review of all four environments, Metal compilation and an unsigned iPhone Release build. Head movement and sound timing still need a physical iPhone check.

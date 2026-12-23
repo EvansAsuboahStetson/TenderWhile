@@ -151,6 +151,7 @@ struct Atmosphere: View {
   let ambience: Ambience
   let illumination: Illumination
   var departure: OutdoorWalk? = nil
+  var returnReady: (@MainActor @Sendable (OutdoorWalk) -> Void)? = nil
   private var brightness: Double { illumination.lamp }
   @State private var renderer: RoomRenderer?
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -163,7 +164,7 @@ struct Atmosphere: View {
           closeArt: closeArt, weather: weather,
           weatherAudio: weatherAudio, habitat: habitat, surroundings: surroundings,
           furniture: furniture, motion: motion,
-          renderer: renderer, walkStart: walkStart, departure: departure,
+          renderer: renderer, walkStart: walkStart, departure: departure, returnReady: returnReady,
           seated: seated,
           ambience: ambience,
           illumination: illumination

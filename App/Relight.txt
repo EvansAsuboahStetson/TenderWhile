@@ -534,6 +534,93 @@ float doorway(float2 uv,float3 worlds,float open) {
     return pane(uv)*open;
 }
 
+// The near face of the doorway and its recessed jamb are at different depths.
+// Walk past the sill before handing the camera to the usual indoor turn.
+float3 inwardView(float2 screen, float yaw, texture2d<float> destination,
+                  texture2d<float> atlas, texture2d<float> companion,
+                  texture2d<float> olive, constant float4 *params) {
+    float4 walk=params[10];
+    float2 frame=params[1].xy;
+    float phi=atan((screen.x-.5)/.94);
+    float angle=yaw+phi;
+    float vertical=(screen.y-.5)*cos(phi);
+    float3 worlds=params[9].xyz;
+    float3 outside=0.;
+    float turn=angle+M_PI_F;
+    if(turn<.50) {
+        // The first frame matches the outdoor seat, including the last phone tilt.
+        float w=max(frame.x*1.09,frame.y*.54);
+        float h=max(frame.y*1.055,w*1.72);
+        float2 ratio=frame/float2(w,h);
+        float2 shift=.43*(1.-ratio)*tanh(params[12].xy*float2(1.4,8.))*params[11].x;
+        float2 ray=float2(.94*tan(turn),vertical/cos(turn));
+        float2 uv=.5+ratio*ray+shift;
+        uv.y-=.119*walk.y*smoothstep(.22,.65,uv.y);
+        outside=outdoorColor(uv,destination,float4(params[2].z,dot(worlds,float3(1,2,3)),0.,0.)).rgb;
+        if(turn<.438) return outside;
+    }
+    float3 wall=0.;
+    if(angle<-.72) {
+        // The sheltered side of the terrace passes close to the shoulder.
+        float2 uv=float2(.5+.48*(angle+1.62),.46+.88*vertical);
+        wall=sqrt(saturate(panel(olive,uv,params[0])));
+        wall*=1.+worlds.x*float3(.12,.04,-.03)+worlds.y*float3(-.16,-.08,-.26)
+                  +worlds.z*float3(-.29,-.14,.27);
+        // A timber corner covers the edge of the panorama during the pivot.
+        if(turn<.56) {
+            float grain=canopy(float2(590.*turn,13.*vertical));
+            float3 post=mix(float3(.32,.178,.084),float3(.09,.095,.119),worlds.z);
+            post*= (.62+.41*grain)*(1.-.49*smoothstep(.49,.498,turn));
+            post+=float3(.28,.17,.081)*exp(-abs(turn-.447)*285.);
+            post+=float3(.12,.075,.043)*exp(-abs(turn-.491)*420.);
+            wall=mix(mix(outside,post,smoothstep(.438,.447,turn)),wall,smoothstep(.547,.56,turn));
+        }
+        if(angle< -1.03) return wall;
+    }
+    float2 ray=float2(.94*tan(angle),vertical/cos(angle));
+    ray+=float2(-ray.y,ray.x)*walk.w;
+    float distance=1.-walk.x/.59;
+    float2 eye=float2(walk.z,.066*(1.-walk.y));
+    float2 front=eye+ray*distance;
+    float2 back=eye+ray*(distance+.079);
+    float width=.302+.032*worlds.x;
+    float top=.347;
+    float sill=.345;
+    float arch=1.-dot(worlds,float3(1.));
+    float2 edge=max(abs(front),abs(back));
+    float cut=max(edge.x-width,max(max(front.y,back.y)-sill,-min(front.y,back.y)-top));
+    float crown=length(float2(edge.x,min(0.,min(front.y,back.y)+.156)*1.55))-width;
+    cut=max(cut,crown-(1.-arch));
+    float3 room=0.;
+    if(cut<.006) {
+        room=entrance(.5+ray,atlas,companion,params).rgb;
+        if(cut<-.004) return room;
+    }
+    float3 oak=mix(float3(.34,.202,.116),float3(.105,.116,.14),worlds.z);
+    float3 spill=float3(1.,.65,.32)*(.19+.53*params[2].x);
+    float2 board=front;
+    bool floorHit=front.y>sill;
+    if(floorHit) {
+        float depth=(sill-eye.y)/max(.001,ray.y);
+        board=float2(eye.x+ray.x*depth,distance-depth);
+    }
+    float grain=canopy(board*float2(310.,9.))*.23+canopy(board*float2(62.,3.))*.25;
+    float seam=abs(fract(board.x*8.)-.5);
+    float3 timber=oak*(.63+grain)*(.42+.58*smoothstep(.003,.029,seam));
+    timber*=1.-.34*smoothstep(.35,.95,abs(front.x));
+    if(floorHit) {
+        float beam=1.-smoothstep(width-.03,width+.08+board.y*.36,abs(board.x));
+        timber+=spill*beam*.5*exp(-board.y*3.);
+        timber+=spill*.36*exp(-board.y*94.);
+    } else {
+        float trim=1.-smoothstep(.056,.06,cut);
+        timber=mix(timber,oak*(.38+grain)+spill*.125,trim);
+        timber+=spill*(.42*exp(-abs(cut)*72.)+.19*exp(-abs(cut-.052)*390.));
+    }
+    float3 threshold=mix(room,timber,smoothstep(-.003,.003,cut));
+    return mix(wall,threshold,smoothstep(-1.03,-.72,angle));
+}
+
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
                          texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
                          texture2d<float> companion [[texture(4)]], texture2d<float> scenery [[texture(5)]],
@@ -544,6 +631,8 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
                          constant float4 *params [[buffer(0)]]) {
     float4 walk=params[10];
     bool leaving=params[11].z>.5;
+    if(params[11].z<-.5 && walk.x<.59)
+        return float4(inwardView(in.uv,params[4].x,destination,atlas,companion,olive,params),1);
     if(leaving && walk.x>=.61) return float4(crossing(destination,in.uv,params),1);
     float portal=0.;
     float4 path=params[7]; // eye height, approach, opening dissolve, active
