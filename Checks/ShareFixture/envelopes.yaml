@@ -1,0 +1,87 @@
+# Dedicated iPhone 17 Pro simulator only. The point selects the second app in the
+# host's system activity row. Verify TenderWhile occupies that position first.
+appId: local.qa.ShareSample
+---
+- launchApp
+- tapOn: "Text"
+- waitForAnimationToEnd
+- assertVisible: "Save to Files"
+- assertVisible: "(?i)TenderWhile"
+- tapOn:
+    point: "39%,75%"
+- tapOn: "Leave in .*"
+- launchApp:
+    appId: com.evansasuboah.tenderwhile.dev
+- assertNotVisible: "Example from the share sheet"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Open envelope"
+    timeout: 15000
+- tapOn: "Open envelope"
+- assertVisible: "Example from the share sheet"
+- tapOn: "Keep close"
+- tapOn: "Open envelope"
+- tapOn: "Put away in drawer"
+- assertNotVisible: "Open envelope"
+- tapOn: "Open drawer"
+- tapOn: ".*In the drawer.*"
+- assertVisible: "Example from the share sheet"
+- stopApp: com.evansasuboah.tenderwhile.dev
+- launchApp
+- tapOn: "Picture"
+- waitForAnimationToEnd
+- assertVisible: "Save Image"
+- assertVisible: "(?i)TenderWhile"
+- tapOn:
+    point: "39%,75%"
+- assertVisible: "Selected picture"
+- tapOn: "Leave in .*"
+- waitForAnimationToEnd
+- launchApp:
+    appId: com.evansasuboah.tenderwhile.dev
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Open envelope"
+    timeout: 18000
+- tapOn: "Open envelope"
+- assertVisible: "Photograph"
+- tapOn: "Close"
+- tapOn: "Tenderwhile.*"
+- waitForAnimationToEnd
+- tapOn: "Switch places"
+- tapOn: "Just me"
+- assertVisible: "Just sit"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Open drawer"
+    timeout: 20000
+- assertNotVisible: "Open envelope"
+- stopApp: com.evansasuboah.tenderwhile.dev
+- launchApp
+- tapOn: "Text"
+- waitForAnimationToEnd
+- assertVisible: "Save to Files"
+- assertVisible: "(?i)TenderWhile"
+- tapOn:
+    point: "39%,75%"
+- assertVisible: "Which place?"
+- assertVisible: "Lake House"
+- tapOn: "Just me"
+- waitForAnimationToEnd
+- launchApp:
+    appId: com.evansasuboah.tenderwhile.dev
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Open envelope"
+    timeout: 20000
+- tapOn: "Open envelope"
+- assertVisible: "Example from the share sheet"
+- assertNotVisible: "Photograph"
+- tapOn: "Delete envelope"
+- tapOn: "Cancel"
+- assertVisible: "Example from the share sheet"
+- tapOn: "Delete envelope"
+- tapOn: "Delete"
+- assertNotVisible: "Open envelope"
+- tapOn: "Open drawer"
+- assertNotVisible: ".*Closed envelope.*"

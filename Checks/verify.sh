@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-xcrun swift-format lint --strict -r Room App Tests Package.swift
+xcrun swift-format lint --strict -r Room App Share ShareCore Tests Package.swift
 swift test
 plutil -lint TenderWhile.xcodeproj/project.pbxproj
 test -s App/Relight.txt
@@ -21,12 +21,12 @@ for file in App/Art/Beside.png App/Art/Weather.png App/Art/Companion.png App/Art
   sips -g pixelWidth -g pixelHeight "$file"
 done
 # Only the injected file adapter may access the filesystem.
-if grep -Enr --include='*.swift' --exclude='ChairFile.swift' 'FileManager|applicationSupportDirectory|Data\(contentsOf:' App Room; then
+if grep -Enr --include='*.swift' --exclude='ChairFile.swift' 'FileManager|applicationSupportDirectory|Data\(contentsOf:' App Room Share ShareCore; then
   echo 'Review storage outside the chair adapter.' >&2
   exit 1
 fi
 # A guardrail for the first offline milestone, not a network capture.
-if grep -Enr --include='*.swift' 'URLSession|import Network|https?://|UserDefaults|NSLog|print\(' App Room; then
+if grep -Enr --include='*.swift' 'URLSession|import Network|https?://|UserDefaults|NSLog|print\(' App Room Share ShareCore; then
   echo 'Review network, persistence or logging before enabling it.' >&2
   exit 1
 fi

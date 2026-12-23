@@ -26,7 +26,8 @@ struct VisitView: View {
   private enum SceneControls { case visible, hidden, choices }
   @State private var controls = SceneControls.visible
   private var inScene: Bool {
-    !showingSongs && departure == nil && visit.scene != nil && visit.place == .chair
+    mail.opened == nil && !showingSongs && departure == nil && visit.scene != nil
+      && visit.place == .chair
       && !visit.showingHelp
       && !editing && paper == nil
       && !bringing && !privacy && !inspectingClock && places.panel == nil
@@ -50,6 +51,7 @@ struct VisitView: View {
   private func resetVisitControls() {
     records.stop()
     showingSongs = false
+    mail.opened = nil
     stoneSound = false
     slideSound = false
     audible = false
@@ -142,6 +144,17 @@ struct VisitView: View {
   let places: Places
   let file: ChairFile
   @State private var companion: Companion
+  @State private var mail: Envelopes
+  @State private var shareIssue = false
+
+  private func updateShares(collect: Bool) {
+    do {
+      if mail.place == PlaceBook.personal { try file.markVisited() }
+      try places.root.syncShares(collect: collect)
+      shareIssue = false
+    } catch { shareIssue = true }
+    if collect { mail.refresh() }
+  }
   @State private var records: OurSongs
   @State private var showingSongs = false
 
@@ -149,6 +162,7 @@ struct VisitView: View {
     self.places = places
     let scoped = places.root.place(id)
     self.file = scoped
+    _mail = State(initialValue: Envelopes(file: scoped, place: id))
     _records = State(initialValue: OurSongs(file: scoped))
     _companion = State(initialValue: Companion(store: scoped, placeID: id))
   }
@@ -357,6 +371,7 @@ struct VisitView: View {
       try? file.clearCapture()
       companion.load()
       records.load()
+      updateShares(collect: true)
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA"), CommandLine.arguments.contains("-placesQA"),
           let index = CommandLine.arguments.firstIndex(of: "-outdoorStudy"),
@@ -558,7 +573,15 @@ struct VisitView: View {
         arrive()
       } catch { return }
     }
-    .onChange(of: phase) { _, value in changePhase(value) }
+    .onChange(of: phase) { _, value in
+      changePhase(value)
+      if value == .active { updateShares(collect: true) }
+    }
+    .onChange(of: companion.chair.name) { _, _ in updateShares(collect: false) }
+    .onChange(of: lastSaved?.environment) { _, _ in updateShares(collect: false) }
+    .alert("Couldn’t open the envelope.", isPresented: $mail.failed) {
+      Button("OK", role: .cancel) {}
+    }
     .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
     .onChange(of: reduced) { _, value in
       if value && visit.motionPaused && visit.place == .chair { visit.send(.toggleMotion) }
@@ -592,6 +615,7 @@ struct VisitView: View {
               width: 44, height: 48
             ).contentShape(Rectangle())
           }.accessibilityLabel("Our Songs")
+          EnvelopeButton(mail: mail)
         }
         Spacer()
         Menu {
@@ -603,6 +627,9 @@ struct VisitView: View {
             places.paused = visit.motionPaused
             records.stop()
             places.browse()
+          }
+          if shareIssue {
+            Button("Retry envelope delivery") { updateShares(collect: true) }
           }
           Menu("Room settings") {
             if visit.place == .stone {
@@ -935,7 +962,8 @@ struct VisitView: View {
             .accessibilityHidden(true)
             .transition(.opacity)
           Memories(
-            model: companion, light: illumination, still: still, feedback: printFeedback,
+            mail: mail, model: companion, light: illumination, still: still,
+            feedback: printFeedback,
             writing: $writingBack, write: { closeDrawer(then: .write) },
             words: { closeDrawer(then: .drawer) }, close: { closeDrawer() },
             preparingPictures: $preparingPictures
@@ -1018,7 +1046,7 @@ struct VisitView: View {
           active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
           reduced: reduced, writingAvailable: !companion.unavailable,
           write: { paper = .write }, inside: goInside, songs: { showingSongs = true },
-          player: records
+          player: records, mail: mail
         )
         .allowsHitTesting(waitingOutside == nil)
         .accessibilityHidden(waitingOutside != nil)
@@ -1029,6 +1057,9 @@ struct VisitView: View {
       still || waitingOutside != nil ? nil : .easeInOut(duration: 0.85),
       value: visit.place == .outdoor
     )
+    .sheet(item: $mail.opened) { item in
+      OpenMoment(item: item, mail: mail, still: still)
+    }
     .sheet(isPresented: $showingSongs) {
       RecordCollection(player: records, still: still)
     }
@@ -1052,7 +1083,7 @@ struct VisitView: View {
             "Places keep separate chairs, records, memories, stone notes, dates and room settings on this device. Our Songs stores imported copies, sleeve writing and pictures here. Apple Music plays through Apple’s player using a saved library reference. Anyone using the unlocked app can see place names and open each place."
           )
           Text(
-            "Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
+            "The share sheet shows place names. Anyone using the unlocked app can open envelopes. Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
           )
           Text(
             "Your chosen day stays on this device. Anyone using the unlocked app can inspect the clock. Optional reminders show Tenderwhile and a neutral message. Remove the date at the clock to cancel its reminder."
@@ -1118,7 +1149,7 @@ struct VisitView: View {
             "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in Room settings."
           )
           Text(
-            "Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
+            "From another app, share one picture or selected text to TenderWhile. Open the closed envelope while seated. Keep close leaves it within reach. Put away keeps it in the drawer. Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
           )
           Text(
             "Tap a print on the table or in a saved memory to see its front. Choose Turn over to read, write or edit words on the back. Put collage away returns all the prints on that sheet to the drawer."

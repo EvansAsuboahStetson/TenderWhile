@@ -389,3 +389,33 @@ Choose Sit with me (or the named invitation) and Sit outside. Tap the vinyl on t
 Run `Checks/outdoorPlayer.yaml` using the isolated records command above with `flow=outdoorPlayer`. For an isolated visual check with a sample frame, add `-outdoorStudy Dock -outdoorPortrait` to the Debug simulator launch.
 
 Verified with 83 Swift tests, an unsigned iPhone Release build and visual checks of all four places. The outdoor simulator flow played and paused the vinyl while keeping the candle independent. Physical device sound and haptics remain unchecked.
+
+### You Would Have Loved This
+
+Open the updated app once to prepare sharing. From Photos, the screenshot editor or selected text, use Share → TenderWhile. One available place has a single Leave button. With several, tapping a place saves there. Just me appears once used or selected as the opening space. Cancel saves nothing. Each share accepts one picture (a reduced JPEG copy with a maximum long edge of 1,800 pixels and a 512 KiB cap) or up to 1,000 characters of text. No account, recipient, suggested words, reminders or automatic replies.
+
+Sit to see the sealed envelope beside the music control indoors or beside the outdoor turntable. Tap to open. Keep close leaves it available at the seat, Put away moves it into the drawer and Close leaves it as it was. New arrivals take priority. All envelopes are accessible in that place’s drawer, sorted newest first. Delete requires confirmation. The original in the source app is unchanged.
+
+The TenderShare extension and app share a dedicated Keychain group for labels and pending items. The extension cannot browse saved room files. The handoff uses non-synchronizing, unlocked, device-only entries. Opening or resuming TenderWhile imports pending items into that place’s protected, backup-excluded Envelopes directory before acknowledging delivery. The drawer reads filenames for dates and state. Opening one envelope reads just that item. Labels can appear in the share sheet and anyone with the unlocked app can open envelopes. Keychain data can outlive uninstall. A fresh installation resets the handoff on first launch. Open the app before sharing after reinstall. No user data is sent over the network by this flow.
+
+Verified with Xcode 27.2, Swift 6.4.2 and Maestro 2.14.0. Run `sh Checks/verify.sh` for formatting, Swift tests (86 passed), project, asset and source checks. Signed Release build and deep signature verification passed. The owner checked the pre-change visit and return on iPhone. Simulator checks with a synthetic host exercised text, an inline picture, closed-app delivery, keeping, archiving, reopening and the Lake House / Just me picker. The combined flow below assembles those checks. Use a fresh, dedicated simulator with no private content. Confirm TenderWhile occupies the second share activity slot before running the coordinate taps, adjusting the fixture for other layouts.
+
+```sh
+id=$(xcrun simctl create "TenderWhile Share QA" "iPhone 17 Pro")
+xcrun simctl boot "$id"
+xcrun simctl bootstatus "$id" -b
+xcodebuild -project TenderWhile.xcodeproj -scheme TenderWhile -configuration Debug -destination "platform=iOS Simulator,id=$id" -derivedDataPath .build/envelope-sim -quiet build
+xcrun simctl install "$id" .build/envelope-sim/Build/Products/Debug-iphonesimulator/TenderWhile.app
+sh Checks/ShareFixture/install.sh "$id"
+xcrun simctl launch "$id" com.evansasuboah.tenderwhile.dev
+# Wait for the room to appear before terminating it.
+xcrun simctl terminate "$id" com.evansasuboah.tenderwhile.dev
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/ShareFixture/envelopes.yaml
+```
+
+For a device build, set `team` to the existing development team. Both targets require matching development profiles with the shared keychain entitlement.
+
+```sh
+xcodebuild -project TenderWhile.xcodeproj -scheme TenderWhile -configuration Release -destination 'generic/platform=iOS' -derivedDataPath .build/envelope-release DEVELOPMENT_TEAM="$team" -quiet build
+codesign --verify --deep --strict .build/envelope-release/Build/Products/Release-iphoneos/TenderWhile.app
+```

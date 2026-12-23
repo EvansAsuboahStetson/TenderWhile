@@ -447,3 +447,22 @@ extension ChairFile {
     try FileManager.default.removeItem(at: mail.appendingPathComponent(entry(id).name))
   }
 }
+
+#if os(iOS) && !SWIFT_PACKAGE
+  extension ChairFile {
+    // Keychain items can outlive an installation. Clear the handoff before publishing
+    // a new installation's destination list. Never share the simulator fixture directory.
+    func syncShares(collect: Bool) throws {
+      #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA") { return }
+      #endif
+      let marker = directory.appendingPathComponent("share-ready")
+      if !FileManager.default.fileExists(atPath: marker.path) {
+        try MomentHandoff.reset()
+        try writeProtected(true, to: marker)
+      }
+      try MomentHandoff.publish(destinations())
+      if collect { try MomentHandoff.collect(receive) }
+    }
+  }
+#endif

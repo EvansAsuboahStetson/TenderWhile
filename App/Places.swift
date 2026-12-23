@@ -24,6 +24,7 @@ struct PlaceCard: Identifiable {
   func load() {
     do {
       book = try root.places()
+      try? root.syncShares(collect: true)
       blocked = false
       reopen()
     } catch { blocked = true }
