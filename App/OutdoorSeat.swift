@@ -8,6 +8,8 @@ struct OutdoorSeat: View {
   let active, reduced, writingAvailable: Bool
   let write, inside, songs: () -> Void
   let player: OurSongs
+  let mail: Envelopes
+  let envelopeName: String
   @Environment(\.accessibilityVoiceOverEnabled) private var spoken
   @State private var visible = true
   @State private var choices = false
@@ -131,6 +133,8 @@ struct OutdoorSeat: View {
           Color.clear.contentShape(Rectangle())
         }
         .accessibilityLabel("Outdoor view").accessibilityHint("Show or hide controls")
+        EnvelopeButton(outside: mode == .playing && !reduced, name: envelopeName, mail: mail)
+          .position(x: w * 0.537, y: level + w * 0.012)
         if let portrait {
           frame(portrait, w * 0.88).position(x: w * 0.707, y: level - w * 0.133)
         }

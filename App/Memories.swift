@@ -2,6 +2,7 @@ import PhotosUI
 import SwiftUI
 
 struct Memories: View {
+  let mail: Envelopes
   let model: Companion
   let light: Illumination
   let still: Bool
@@ -43,6 +44,7 @@ struct Memories: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 20) {
           if prints.isEmpty && !loading {
+            EnvelopeShelf(mail: mail)
             Button(action: write) {
               option("Written card", "Face down until you open it.", "envelope")
             }

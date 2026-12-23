@@ -9,3 +9,7 @@
 
 Verify tray motion, haptic timing, VoiceOver and reduced motion on hardware. Exercise microphone refusal, short and two-minute recordings, interruption, lock, playback routing, protected file cleanup and large archive performance with synthetic material before release.
 Check sustained weather rendering, sensor tracking, silent mode and stereo mix on a physical iPhone.
+
+TW-41. The owner confirmed the existing room visit and return on iPhone before the change. Exercise the new share extension on hardware with synthetic Photos, screenshots and selected text, including cancellation, lock, interruption, relaunch, accessibility, the outdoor seat and different place names. Check representative image sizes, protection, removal, uninstall and fresh-install handoff reset. Confirm the device-only Keychain handoff and no outbound traffic on hardware.
+
+TW-42. Verify microphone consent and refusal on hardware. Simulator permission revocation did not produce a refusal during automated launch. The interrupted capture was cleared on launch. Test saving a synthetic spoken take, interruption and the two-minute limit, playback after a relaunch and unplugging headphones. Review the seal and outdoor view with motion and accessibility settings.

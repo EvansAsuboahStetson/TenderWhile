@@ -1,0 +1,30 @@
+# After envelopes.yaml has established the Just me destination in the dedicated simulator.
+appId: local.qa.ShareSample
+---
+- launchApp
+- tapOn: "Text"
+- waitForAnimationToEnd
+- assertVisible: "Save to Files"
+- tapOn:
+    point: "39%,75%"
+- tapOn: "Finish in TenderWhile"
+- assertVisible: "Add words or record.*"
+- tapOn: "Just me"
+- waitForAnimationToEnd
+- launchApp:
+    appId: com.evansasuboah.tenderwhile.dev
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Open envelope"
+    timeout: 21000
+- tapOn: "Open envelope"
+- assertVisible: "Record my voice"
+- tapOn: "Add your words"
+- inputText: "A new thought"
+- tapOn: "Done"
+- tapOn: "Seal envelope"
+- tapOn: "Open envelope"
+- assertVisible: "Break seal"
+- assertNotVisible: "A new thought"
+- tapOn: "Break seal"
+- assertVisible: "A new thought"

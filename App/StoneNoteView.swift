@@ -32,6 +32,14 @@ struct VoicePlayback: View {
       if !Task.isCancelled { stop() }
     }
     .onChange(of: phase) { _, p in if p != .active { stop() } }
+    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) {
+      event in
+      if event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+        == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+      {
+        stop()
+      }
+    }
     .onDisappear { stop() }
     .alert("Couldn’t play this voice note.", isPresented: $failed) {
       Button("Back", role: .cancel) {}
@@ -227,20 +235,7 @@ struct StoneNoteView: View {
   }
   private func beginRecording() {
     do {
-      let session = AVAudioSession.sharedInstance()
-      try session.setCategory(.playAndRecord, mode: .default, options: .defaultToSpeaker)
-      try session.setActive(true)
-      let audio = try AVAudioRecorder(
-        url: model.store.beginCapture(),
-        settings: [
-          AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 24000, AVNumberOfChannelsKey: 1,
-          AVEncoderBitRateKey: 40000,
-        ])
-      audio.isMeteringEnabled = true
-      guard audio.prepareToRecord() else { throw CocoaError(.fileWriteUnknown) }
-      try model.store.protectCapture()
-      guard audio.record(forDuration: 120) else { throw CocoaError(.fileWriteUnknown) }
-      recorder = audio
+      recorder = try VoiceCapture.begin(model.store)
     } catch {
       cleanUp()
       errorText = "Couldn’t start recording. You can try again."
@@ -260,8 +255,28 @@ struct StoneNoteView: View {
       voice = bytes
     } catch { errorText = "Couldn’t capture this voice note. You can try again." }
   }
-  private func cleanUp() {
-    try? model.store.clearCapture()
+  private func cleanUp() { VoiceCapture.cleanUp(model.store) }
+}
+
+@MainActor enum VoiceCapture {
+  static func begin(_ store: ChairFile) throws -> AVAudioRecorder {
+    let session = AVAudioSession.sharedInstance()
+    try session.setCategory(.playAndRecord, mode: .default, options: .defaultToSpeaker)
+    try session.setActive(true)
+    let audio = try AVAudioRecorder(
+      url: store.beginCapture(),
+      settings: [
+        AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 24000, AVNumberOfChannelsKey: 1,
+        AVEncoderBitRateKey: 40000,
+      ])
+    audio.isMeteringEnabled = true
+    guard audio.prepareToRecord() else { throw CocoaError(.fileWriteUnknown) }
+    try store.protectCapture()
+    guard audio.record(forDuration: 120) else { throw CocoaError(.fileWriteUnknown) }
+    return audio
+  }
+  static func cleanUp(_ store: ChairFile) {
+    try? store.clearCapture()
     let session = AVAudioSession.sharedInstance()
     try? session.setActive(false, options: .notifyOthersOnDeactivation)
     try? session.setCategory(.ambient)

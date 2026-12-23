@@ -16,3 +16,4 @@ INFOPLIST_KEY_NSMicrophoneUsageDescription = Record a private voice note only wh
 INFOPLIST_KEY_NSMotionUsageDescription = Tenderwhile uses your phone’s orientation to look around while you sit. Motion stays on this device.
 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Approximate location lets Tenderwhile match the room to sunrise and sunset. Coordinates are not saved. You can use clock lighting without location.
 INFOPLIST_FILE = Privacy.plist
+CODE_SIGN_ENTITLEMENTS = Share.entitlements

@@ -3,10 +3,10 @@
  archiveVersion = 1;
  objectVersion = 77;
  objects = {
- A10000000000000000000001 = {isa = PBXProject; buildConfigurationList = A10000000000000000000002; mainGroup = A10000000000000000000003; targets = (A10000000000000000000004,); developmentRegion = en; knownRegions = (en, Base); preferredProjectObjectVersion = 77; };
+ A10000000000000000000001 = {isa = PBXProject; buildConfigurationList = A10000000000000000000002; mainGroup = A10000000000000000000003; targets = (B10000000000000000000001,A10000000000000000000004,); developmentRegion = en; knownRegions = (en, Base); preferredProjectObjectVersion = 77; };
  A10000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000005,A10000000000000000000006,); defaultConfigurationName = Release; };
- A10000000000000000000003 = {isa = PBXGroup; children = (A10000000000000000000015,A10000000000000000000007,A10000000000000000000008,A10000000000000000000009,); sourceTree = "<group>"; };
- A10000000000000000000004 = {isa = PBXNativeTarget; name = TenderWhile; productName = TenderWhile; productType = "com.apple.product-type.application"; productReference = A10000000000000000000009; buildConfigurationList = A10000000000000000000010; fileSystemSynchronizedGroups = (A10000000000000000000007,A10000000000000000000008,); buildPhases = (A10000000000000000000011,A10000000000000000000012,); };
+ A10000000000000000000003 = {isa = PBXGroup; children = (B10000000000000000000002,B10000000000000000000003,B10000000000000000000004,B10000000000000000000005,A10000000000000000000015,A10000000000000000000007,A10000000000000000000008,A10000000000000000000009,); sourceTree = "<group>"; };
+ A10000000000000000000004 = {isa = PBXNativeTarget; name = TenderWhile; productName = TenderWhile; productType = "com.apple.product-type.application"; productReference = A10000000000000000000009; buildConfigurationList = A10000000000000000000010; dependencies = (B10000000000000000000006,); fileSystemSynchronizedGroups = (B10000000000000000000002,A10000000000000000000007,A10000000000000000000008,); buildPhases = (B10000000000000000000007,A10000000000000000000011,A10000000000000000000012,); };
  A10000000000000000000005 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; };
  A10000000000000000000006 = {isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; }; };
  A10000000000000000000007 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
@@ -18,6 +18,18 @@
  A10000000000000000000013 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = A10000000000000000000015; buildSettings = {}; };
  A10000000000000000000014 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A10000000000000000000015; buildSettings = {}; };
  A10000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = TenderWhile.xcconfig; sourceTree = "<group>"; };
+ B10000000000000000000001 = {isa = PBXNativeTarget; name = TenderShare; productName = TenderShare; productType = "com.apple.product-type.app-extension"; productReference = B10000000000000000000004; buildConfigurationList = B10000000000000000000008; fileSystemSynchronizedGroups = (B10000000000000000000002,B10000000000000000000003,); buildPhases = (B10000000000000000000009,); };
+ B10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = ShareCore; sourceTree = "<group>"; };
+ B10000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = Share; sourceTree = "<group>"; };
+ B10000000000000000000004 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = TenderShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+ B10000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Share.xcconfig; sourceTree = "<group>"; };
+ B10000000000000000000006 = {isa = PBXTargetDependency; target = B10000000000000000000001; };
+ B10000000000000000000007 = {isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 13; files = (B10000000000000000000010,); name = "Embed App Extensions"; };
+ B10000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (B10000000000000000000011,B10000000000000000000012,); defaultConfigurationName = Release; };
+ B10000000000000000000009 = {isa = PBXSourcesBuildPhase; files = (); };
+ B10000000000000000000010 = {isa = PBXBuildFile; fileRef = B10000000000000000000004; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+ B10000000000000000000011 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = B10000000000000000000005; buildSettings = {}; };
+ B10000000000000000000012 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = B10000000000000000000005; buildSettings = {}; };
  };
  rootObject = A10000000000000000000001;
 }
