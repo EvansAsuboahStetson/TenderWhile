@@ -7,7 +7,7 @@ struct OutdoorSeat: View {
   let audio: WeatherAudio
   let active, reduced, writingAvailable: Bool
   let write, inside, songs: () -> Void
-  let playing: Bool
+  let player: OurSongs
   @Environment(\.accessibilityVoiceOverEnabled) private var spoken
   @State private var visible = true
   @State private var choices = false
@@ -59,6 +59,7 @@ struct OutdoorSeat: View {
       .onAppear {
         portrait = photo.flatMap { UIImage(data: $0) }
       }
+      .onChange(of: player.issue) { _, issue in if issue != nil { songs() } }
       .onChange(of: spoken) { _, enabled in if enabled { visible = true } }
       .onChange(of: mode) { _, next in if next != .playing { visible = true } }
       .task(id: autoHide) {
@@ -69,10 +70,13 @@ struct OutdoorSeat: View {
   }
 
   private var toolbar: some View {
-    HStack(spacing: 16) {
+    HStack(spacing: 10) {
       Button(action: songs) {
-        Image(systemName: playing ? "waveform" : "music.note").frame(width: 46, height: 46)
-          .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+          Label("Our Songs", systemImage: player.playing ? "waveform" : "music.note")
+            .font(.subheadline.weight(.medium)).fixedSize().padding(.horizontal, 10)
+          Image(systemName: player.playing ? "waveform" : "music.note")
+        }.frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
       }.accessibilityLabel("Our Songs")
       Button {
         visit.send(.toggleEnvironmentSound)
@@ -107,7 +111,7 @@ struct OutdoorSeat: View {
       let x = geo.size.width / 2 - (w - geo.size.width) * 0.43 * tanh(gaze.yaw * 1.4)
       let y = geo.size.height / 2 + (h - geo.size.height) * 0.43 * tanh(gaze.pitch * 8)
       let level = h * (world == .lake ? 0.686 : world == .city ? 0.699 : 0.694)
-      let candleX: CGFloat = portrait == nil ? 0.758 : 0.692
+      let candleX: CGFloat = 0.844
       ZStack(alignment: .topLeading) {
         Image(world.outdoorAsset).resizable().accessibilityHidden(true)
         OutdoorLandscape(
@@ -128,7 +132,7 @@ struct OutdoorSeat: View {
         }
         .accessibilityLabel("Outdoor view").accessibilityHint("Show or hide controls")
         if let portrait {
-          frame(portrait, w).position(x: w * 0.829, y: level - w * 0.098)
+          frame(portrait, w * 0.88).position(x: w * 0.707, y: level - w * 0.133)
         }
         Button {
           visit.send(.toggleCandle)
@@ -138,7 +142,19 @@ struct OutdoorSeat: View {
             .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
         }
         .accessibilityLabel(visit.candle ? "Put out candle" : "Light candle")
-        .position(x: w * candleX, y: level - w * 0.041)
+        .position(x: w * candleX, y: level - w * 0.091)
+        Button {
+          if !reduced && !visit.motionPaused {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+          }
+          player.toggle(still: mode != .playing)
+        } label: {
+          OutdoorPlayer(player: player, still: mode != .playing, lit: visit.candle, world: world)
+            .frame(width: w * 0.268, height: max(44, w * 0.121)).contentShape(Rectangle())
+        }
+        .accessibilityLabel(player.playing ? "Pause record" : "Play record")
+        .accessibilityHint("Choose a different record in Our Songs.")
+        .position(x: w * 0.744, y: level + w * 0.012)
       }.frame(width: w, height: h)
         .position(x: x, y: y)
     }.clipped()
@@ -157,6 +173,46 @@ struct OutdoorSeat: View {
       .rotation3DEffect(.degrees(-17), axis: (x: 0, y: 1, z: 0))
       .rotationEffect(.degrees(5)).shadow(color: .black.opacity(0.75), radius: 4, x: 3, y: 4)
       .accessibilityLabel("Their photograph")
+  }
+}
+
+private struct OutdoorPlayer: View {
+  let player: OurSongs
+  let still, lit: Bool
+  let world: Habitat
+
+  var body: some View {
+    GeometryReader { geo in
+      let width = geo.size.width
+      let depth = width * 0.112
+      ZStack {
+        Ellipse().fill(.black.opacity(0.55)).frame(width: width * 1.09, height: width * 0.31)
+          .blur(radius: width * 0.04).offset(y: depth * 0.66)
+        RoundedRectangle(cornerRadius: width * 0.035)
+          .fill(
+            .linearGradient(
+              colors: [
+                Color(red: 0.15, green: 0.06, blue: 0.025),
+                Color(red: 0.47, green: 0.22, blue: 0.085),
+                Color(red: 0.19, green: 0.07, blue: 0.02),
+              ], startPoint: .leading, endPoint: .trailing)
+          )
+          .frame(width: width * 1.008, height: depth * 1.24).offset(y: depth * 0.69)
+        Turntable(player: player, still: still)
+          .frame(width: width, height: width * 2 / 3)
+          .rotation3DEffect(.degrees(64), axis: (x: 1, y: 0, z: 0), perspective: 0.37)
+          .offset(y: -depth * 0.52)
+          .overlay(alignment: .topTrailing) {
+            if lit {
+              Ellipse().fill(.orange.opacity(0.23)).frame(width: width * 0.4, height: depth * 1.5)
+                .blur(radius: width * 0.065).offset(y: depth * 0.78).blendMode(.screen)
+            }
+          }
+      }.frame(width: width, height: geo.size.height)
+        .rotationEffect(.degrees(-3))
+        .brightness(world == .city ? (lit ? -0.06 : -0.18) : world == .forest ? -0.07 : 0)
+        .shadow(color: .black.opacity(0.48), radius: 2, x: -2, y: 3)
+    }
   }
 }
 

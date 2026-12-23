@@ -60,3 +60,16 @@ import Testing
   #expect(try root.read()?.name == "Example")
   #expect(try root.place(PlaceBook.personal).songs().isEmpty)
 }
+
+@Test func songSoundsNearTheSeatWhereItWasStarted() {
+  var sound = RecordPosition()
+  #expect(!sound.distant)
+  sound.outside = true
+  #expect(sound.distant)
+  sound.startHere()
+  #expect(!sound.distant)
+  sound.outside = false
+  #expect(sound.distant)
+  sound.startHere()
+  #expect(!sound.distant)
+}

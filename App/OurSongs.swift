@@ -17,7 +17,7 @@ import SwiftUI
   private var lowering: Task<Void, Never>?
   private var monitor: Task<Void, Never>?
   private var token = UUID()
-  private var outdoors = false
+  private var position = RecordPosition()
   private var suspended = false
   private(set) var offset: Double = 0
   init(file: ChairFile) { self.file = file }
@@ -78,8 +78,9 @@ import SwiftUI
     } catch { issue = "This song couldn’t be saved here." }
   }
   func distance(_ outside: Bool) {
-    outdoors = outside
-    local?.distance(outside)
+    guard position.outside != outside else { return }
+    position.outside = outside
+    local?.distance(position.distant)
   }
   var time: Double {
     if let local { return local.time }
@@ -118,6 +119,7 @@ import SwiftUI
       pause()
       return
     }
+    position.startHere()
     let request = UUID()
     token = request
     playing = true
@@ -184,7 +186,7 @@ import SwiftUI
     }
     let record = try LocalRecord(url: url, offset: offset)
     local = record
-    try record.play(outdoors: outdoors) { [weak self] in
+    try record.play(distant: position.distant) { [weak self] in
       guard let self, self.token == request else { return }
       self.stop()
     }
@@ -239,9 +241,9 @@ import SwiftUI
     eq.bands[0].filterType = .lowPass
     eq.bands[0].bypass = false
   }
-  func play(outdoors: Bool, finished: @escaping @MainActor @Sendable () -> Void) throws {
-    eq.bands[0].frequency = outdoors ? 2050 : 16500
-    deck.volume = outdoors ? 0.47 : 0.82
+  func play(distant: Bool, finished: @escaping @MainActor @Sendable () -> Void) throws {
+    eq.bands[0].frequency = distant ? 2050 : 16500
+    deck.volume = distant ? 0.47 : 0.82
     deck.scheduleSegment(
       audio, startingFrame: start, frameCount: UInt32(audio.length - start), at: nil,
       completionCallbackType: .dataPlayedBack
@@ -251,7 +253,7 @@ import SwiftUI
     try engine.start()
     deck.play()
   }
-  func distance(_ outdoors: Bool) {
+  func distance(_ distant: Bool) {
     fade?.cancel()
     let band = eq.bands[0]
     let origin = band.frequency
@@ -260,8 +262,8 @@ import SwiftUI
       for i in 1...40 {
         do { try await Task.sleep(for: .milliseconds(28)) } catch { return }
         let t = Float(i) / 40
-        band.frequency = origin + ((outdoors ? 2050 : 16500) - origin) * t
-        self?.deck.volume = volume + ((outdoors ? 0.47 : 0.82) - volume) * t
+        band.frequency = origin + ((distant ? 2050 : 16500) - origin) * t
+        self?.deck.volume = volume + ((distant ? 0.47 : 0.82) - volume) * t
       }
     }
   }

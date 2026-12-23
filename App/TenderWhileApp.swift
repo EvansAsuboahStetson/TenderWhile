@@ -373,6 +373,11 @@ struct VisitView: View {
           } else {
             visit.send(.sitOutside)
             visit.send(.toggleCandle)
+            if CommandLine.arguments.contains("-outdoorPortrait") {
+              try? companion.save(
+                Chair(
+                  name: "Sample", photo: Light.outlook[.dusk]?.jpegData(compressionQuality: 0.25)))
+            }
             if CommandLine.arguments.contains("-insideStudy") {
               Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2.5))
@@ -1014,7 +1019,7 @@ struct VisitView: View {
           active: phase == .active && !visit.showingHelp && paper == nil && places.panel == nil,
           reduced: reduced, writingAvailable: !companion.unavailable,
           write: { paper = .write }, inside: goInside, songs: { showingSongs = true },
-          playing: records.playing
+          player: records
         )
         .allowsHitTesting(waitingOutside == nil)
         .accessibilityHidden(waitingOutside != nil)
@@ -1102,7 +1107,7 @@ struct VisitView: View {
       NavigationStack {
         List {
           Text(
-            "Tap the record player beneath the lamp, or the music note while seated, to open Our Songs. Tap the record to play or pause. Done keeps music playing during the visit. Choose Sit with me, then Sit outside or Go inside. Go inside walks you back to the indoor chair. Skip walk takes you straight to your seat in either direction. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
+            "Tap the record player beneath the lamp or the music note while seated to open Our Songs. Outside, tap the vinyl on the table to play or pause. Choose Our Songs to change the record. Tap the record to play or pause. Done keeps music playing during the visit. Choose Sit with me, then Sit outside or Go inside. Go inside walks you back to the indoor chair. Skip walk takes you straight to your seat in either direction. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
           )
           Text(
             "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."

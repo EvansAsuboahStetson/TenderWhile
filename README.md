@@ -355,9 +355,9 @@ Return verification covered 79 passing Swift tests, the complete round trip and 
 
 ### Our Songs
 
-Tap the walnut player on the shelf below the pendant, or the music note beside the seated controls. Tap the vinyl or Play to start. Tap Done to keep listening in the room. The music note becomes a waveform during playback. Pause lifts the arm and preserves the position for this visit. Stop returns the record to the start. Backgrounding, Help and interruptions pause playback. Leave and switching places stop it. Nothing resumes automatically.
+Tap the walnut player on the shelf below the pendant, the seated music note, or Our Songs outside to open the collection. Tap the vinyl or Play to start. Tap Done to keep listening in the room. The music note becomes a waveform during playback. Pause lifts the arm and preserves the position for this visit. Stop returns the record to the start. Backgrounding, Help and interruptions pause playback. Leave and switching places stop it. Nothing resumes automatically.
 
-After the Rain is a 68-second original piano piece. Add accepts mono or stereo audio and voice recordings from Files up to 64 MiB each, or a downloaded item selected from the device Music library. Music access is optional. Local recordings and the instrumental use the app’s audio engine and soften through the doorway. The Music app controls availability, library rights and volume for its tracks. The app does not copy protected Music audio. The built-in track and Files playback need no library permission. There is no background playback or automatic next record.
+After the Rain is a 68-second original piano piece. Add accepts mono or stereo audio and voice recordings from Files up to 64 MiB each, or a downloaded item selected from the device Music library. Music access is optional. Local recordings and the instrumental sound close where you press Play and soften when you walk through the doorway. Resuming places the music at your current seat. The Music app controls availability, library rights and volume for its tracks. The app does not copy protected Music audio. The built-in track and Files playback need no library permission. There is no background playback or automatic next record.
 
 Open a sleeve to edit a title, keep a photograph and write up to 4,000 characters. Notes and photos appear only when the sleeve opens. The collection and sleeves are available to anyone using the unlocked app. Removing a record deletes the local copy or library reference and its sleeve in this place. Clearing the instrumental sleeve keeps the bundled piece. The originals in Files, Photos and Music remain intact.
 
@@ -381,3 +381,11 @@ done
 ```
 
 Our Songs verification covered 82 passing Swift tests, formatting and repository checks, the four simulator flows above and an unsigned iOS Release build. The outdoor playback counter advanced to 32 seconds in the simulator. Apple Music authorization and playback, Files and photo pickers, haptics, headset interruptions and audible filter transitions still need device review.
+
+### Playing a record together outside
+
+Choose Sit with me (or the named invitation) and Sit outside. Tap the vinyl on the table to play or pause the current selection. It stays tappable after the controls fade. Tap the landscape to reveal Our Songs and choose or import another record. The same place collection is available at either seat. The candle has its own control.
+
+Run `Checks/outdoorPlayer.yaml` using the isolated records command above with `flow=outdoorPlayer`. For an isolated visual check with a sample frame, add `-outdoorStudy Dock -outdoorPortrait` to the Debug simulator launch.
+
+Verified with 83 Swift tests, an unsigned iPhone Release build and visual checks of all four places. The outdoor simulator flow played and paused the vinyl while keeping the candle independent. Physical device sound and haptics remain unchecked.

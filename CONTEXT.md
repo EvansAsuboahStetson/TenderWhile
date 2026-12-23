@@ -37,3 +37,5 @@ Visit.Place.outdoor is a temporary seated visit. Visit.Place.outside remains the
 ## Our Songs
 
 VisitView owns one OurSongs transport per place. The player stays alive across the two walking surfaces. ChairFile stores each imported recording and its editable sleeve in a protected UUID directory inside the selected place. It stores a persistent media reference for downloaded Music items. The built-in instrumental has a separate optional sleeve in each place. RecordCollection and Turntable provide the close view, player controls, photo picker and record shelf. Opening the collection, picking an item or returning to the app never starts a track. LocalRecord uses a low-pass filter and gain change at the doorway. The system Music player handles its own playback.
+
+The outdoor table has a second view of the same OurSongs transport. Tapping the vinyl starts or pauses the current selection without opening a sheet. The Our Songs button is the collection. RecordPosition remembers which turntable started local sound for the duration of playback and softens it across the doorway.
