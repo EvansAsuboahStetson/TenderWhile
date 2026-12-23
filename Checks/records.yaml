@@ -1,7 +1,11 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
-- assertVisible: "Our Songs"
-- takeScreenshot: shelf
+- assertVisible: "Just sit"
+- assertNotVisible: "Our Songs"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Our Songs"
+    timeout: 15000
 - tapOn: "Our Songs"
 - assertVisible: "Play record"
 - takeScreenshot: deck
@@ -9,10 +13,6 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "Pause record"
 - takeScreenshot: playing
 - tapOn: "Done"
-- tapOn: "Just sit"
-- extendedWaitUntil:
-    visible: "Our Songs"
-    timeout: 15000
 - tapOn: "Our Songs"
 - assertVisible: "Pause record"
 - tapOn: "Pause record"

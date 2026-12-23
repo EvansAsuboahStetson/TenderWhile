@@ -355,7 +355,7 @@ Return verification covered 79 passing Swift tests, the complete round trip and 
 
 ### Our Songs
 
-Tap the walnut player on the shelf below the pendant, the seated music note, or Our Songs outside to open the collection. Tap the vinyl or Play to start. Tap Done to keep listening in the room. The music note becomes a waveform during playback. Pause lifts the arm and preserves the position for this visit. Stop returns the record to the start. Backgrounding, Help and interruptions pause playback. Leave and switching places stop it. Nothing resumes automatically.
+Tap the music note while seated inside or Our Songs outside to open the collection. Returning to the main room pauses playback. Tap the vinyl or Play to start. Tap Done to keep listening while seated. The music note becomes a waveform during playback. Pause lifts the arm and preserves the position for this visit. Stop returns the record to the start. Backgrounding, Help and interruptions pause playback. Leave and switching places stop it. Nothing resumes automatically.
 
 After the Rain is a 68-second original piano piece. Add accepts mono or stereo audio and voice recordings from Files up to 64 MiB each, or a downloaded item selected from the device Music library. Music access is optional. Local recordings and the instrumental sound close where you press Play and soften when you walk through the doorway. Resuming places the music at your current seat. The Music app controls availability, library rights and volume for its tracks. The app does not copy protected Music audio. The built-in track and Files playback need no library permission. There is no background playback or automatic next record.
 

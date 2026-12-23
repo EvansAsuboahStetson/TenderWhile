@@ -102,33 +102,3 @@ struct Turntable: View {
       endPoint: .trailing)
   }
 }
-
-struct PlayerShelf: View {
-  let player: OurSongs
-  let light: Light
-  let still: Bool
-  let open: () -> Void
-  var body: some View {
-    GeometryReader { geo in
-      let layout = RoomLayout(width: geo.size.width, height: geo.size.height)
-      let width = layout.side * 0.218
-      Button(action: open) {
-        ZStack {
-          RoundedRectangle(cornerRadius: 2).fill(
-            .linearGradient(
-              colors: [.brown, Color(white: 0.09)], startPoint: .top, endPoint: .bottom)
-          ).frame(width: width * 1.16, height: width * 0.067).offset(y: width * 0.19)
-          RoundedRectangle(cornerRadius: 3).fill(Color(red: 0.25, green: 0.11, blue: 0.04)).frame(
-            width: width * 0.97, height: width * 0.14
-          ).offset(y: width * 0.09)
-          Turntable(player: player, still: still).frame(width: width).rotation3DEffect(
-            .degrees(69), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-        }.brightness(light.dark ? -0.105 : 0).shadow(color: .black.opacity(0.7), radius: 4, y: 5)
-          .frame(minHeight: 48).contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityLabel("Our Songs").accessibilityHint(
-        "Open the record player"
-      )
-      .position(x: geo.size.width / 2 - layout.side * 0.295, y: layout.top + layout.side * 0.445)
-    }.ignoresSafeArea()
-  }
-}
