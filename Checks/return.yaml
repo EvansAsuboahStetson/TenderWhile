@@ -1,8 +1,11 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - assertVisible: "Just sit"
-- tapOn: "More ways to sit"
-- tapOn: "Go inside"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Quiet mode"
+    timeout: 15000
+- tapOn: "Quiet mode"
 - assertVisible: "Stay a little longer"
 - pressKey: Home
 - waitForAnimationToEnd

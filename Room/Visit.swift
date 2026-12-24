@@ -58,7 +58,7 @@ struct Visit: Equatable {
     case weather(Weather?)
     case together(Together, reduced: Bool)
     case environment(Habitat)
-    case sitOutside, toggleCandle
+    case sitOutside, goInside, endQuietMode, toggleCandle
     case toggleEnvironmentSound
     case toggleWeatherAudio
     case dim(Double)
@@ -219,16 +219,20 @@ struct Visit: Equatable {
       case .environment(let selection): preferences.environment = selection
       case .toggleEnvironmentSound: environmentAudio.toggle()
       case .toggleWeatherAudio: weatherAudio.toggle()
+      case .goInside:
+        guard place == .outdoor else { return }
+        let paused = motionPaused
+        self = Visit(preferences: preferences)
+        motionPaused = paused
+        place = .chair
+      case .endQuietMode:
+        guard place == .chair else { return }
+        endScene()
       case .together(let choice, let reduced):
-        if place == .outdoor {
-          let paused = motionPaused
-          self = Visit(preferences: preferences)
-          motionPaused = paused
-        }
         guard place == .room || place == .chair else { return }
         if scene == nil {
           fromSeat = place == .chair
-          if !motionPaused && !reduced { place = .walking } else { place = .chair }
+          place = fromSeat || motionPaused || reduced ? .chair : .walking
         }
         scene = choice
         sceneDimmer = nil

@@ -1,40 +1,24 @@
 import SwiftUI
 
 struct TogetherMenu: View {
-  let chair: Chair
   let selected: Together?
-  let outside: () -> Void
   let choose: (Together) -> Void
 
   var body: some View {
-    if selected == nil {
-      Menu {
-        Button("Sit outside", systemImage: "sun.horizon", action: outside)
-        Button("Go inside", systemImage: "door.left.hand.open") { choose(.beside) }
-      } label: {
-        invitation
-      }
-    } else {
-      Menu {
-        Button("Sit outside", systemImage: "sun.horizon", action: outside)
-        Divider()
-        ForEach(Together.allCases, id: \.self) { scene in
-          Button {
-            choose(scene)
-          } label: {
-            Label(scene.rawValue, systemImage: selected == scene ? "checkmark" : scene.sky.icon)
-            Text(scene.sky.title)
-          }
+    Menu {
+      ForEach(Together.allCases, id: \.self) { scene in
+        Button {
+          choose(scene)
+        } label: {
+          Label(scene.rawValue, systemImage: selected == scene ? "checkmark" : scene.sky.icon)
+          Text(scene.sky.title)
         }
-      } label: {
-        invitation
       }
-      .accessibilityValue(selected?.rawValue ?? "")
+    } label: {
+      Label(selected == nil ? "Quiet mode" : "Change scene", systemImage: "moon.stars")
+        .multilineTextAlignment(.center).frame(minHeight: 44)
     }
-  }
-  private var invitation: some View {
-    Label(chair.invitation, systemImage: "chair.lounge")
-      .multilineTextAlignment(.center).frame(minHeight: 44)
+    .accessibilityValue(selected?.rawValue ?? "")
   }
 }
 

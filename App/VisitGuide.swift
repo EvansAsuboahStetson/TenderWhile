@@ -4,7 +4,7 @@ struct EntranceActions: View {
   let chair: Chair
   let light: Light
   let personal: Bool
-  let sit, outside, inside, leave, remember: () -> Void
+  let sit, outside, leave, remember: () -> Void
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.colorSchemeContrast) private var contrast
 
@@ -21,13 +21,10 @@ struct EntranceActions: View {
           .contentShape(Rectangle())
         }.accessibilityHint("Go straight to the chair.")
         Rectangle().frame(width: 1, height: 24).opacity(0.4).accessibilityHidden(true)
-        Menu {
-          Button("Sit outside", systemImage: "sun.horizon", action: outside)
-          Button("Go inside", systemImage: "door.left.hand.open", action: inside)
-        } label: {
-          Image(systemName: "chevron.down").frame(width: 58, height: 50).contentShape(Rectangle())
-        }.accessibilityLabel("More ways to sit")
-          .accessibilityHint("Choose a quiet scene inside or outside.")
+        Button(action: outside) {
+          Image(systemName: "sun.horizon").frame(width: 58, height: 50).contentShape(Rectangle())
+        }.accessibilityLabel("Sit outside")
+          .accessibilityHint("Visit the outdoor seat.")
       }
       .foregroundStyle(light.wall).tint(light.wall)
       .background(light.ink, in: RoundedRectangle(cornerRadius: 26))
@@ -104,7 +101,7 @@ struct VisitHelp: View {
       Section("Start here") {
         topic(
           "Sit with them",
-          "Choose the chair to sit down. The arrow beside it offers indoor and outdoor views. Tap the view to bring back hidden controls."
+          "Choose the chair to sit down or the sun to sit outside. From the indoor chair, choose Quiet mode. Tap the view to change scenes or exit Quiet mode without leaving your seat."
         )
         topic(
           "Leave something",

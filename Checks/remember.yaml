@@ -22,6 +22,9 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "midnight"
 - assertVisible: "0%"
 - takeScreenshot: before
-- tapOn: "More ways to sit"
-- tapOn: "Go inside"
+- tapOn: "Just sit"
+- extendedWaitUntil:
+    visible: "Quiet mode"
+    timeout: 15000
+- tapOn: "Quiet mode"
 - assertVisible: "Stay a little longer"
