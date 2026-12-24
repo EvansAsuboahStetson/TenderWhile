@@ -15,6 +15,7 @@ struct Tray: Codable, Equatable, Sendable {
   private(set) var entries: [UnsentWords] = []
   var draft: StoneNote?
   init() {}
+  mutating func discardDraft() { draft = nil }
   mutating func throwAway() {
     self = Tray()
     empty = true
@@ -25,13 +26,13 @@ struct Tray: Codable, Equatable, Sendable {
     // that previous stone. A confirmed removal always clears the draft.
     empty = false
   }
-  func deletionWarning(includingDraft: Bool = false) -> String {
+  func deletionWarning() -> String {
     let audio = entries.filter { $0.voice != nil }.count
     let notes = entries.count - audio
     var items = [String]()
     if notes > 0 { items.append(notes == 1 ? "1 note" : "\(notes) notes") }
     if audio > 0 { items.append(audio == 1 ? "1 recording" : "\(audio) recordings") }
-    if draft != nil || includingDraft { items.append("the draft") }
+    if draft != nil { items.append("the draft") }
     guard !items.isEmpty else {
       return "The tray will stay empty. Everything on the chair will stay."
     }

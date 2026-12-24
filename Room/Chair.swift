@@ -57,6 +57,25 @@ public struct Chair: Codable, Equatable, Sendable {
     return sheets.first { $0.id == sheetID }
   }
   var hasKeepsakes: Bool { !words.isEmpty || !sheets.isEmpty }
+  func deletionWarning() -> String {
+    var items = [String]()
+    func add(_ count: Int, _ noun: String) {
+      if count > 0 { items.append(count == 1 ? "1 \(noun)" : "\(count) \(noun)s") }
+    }
+    if !name.isEmpty { items.append("the name") }
+    if photo != nil { items.append("the portrait") }
+    if let day {
+      items.append("the date")
+      if day.timing != .none { items.append("the reminder") }
+    }
+    let recordings = words.filter { $0.voice != nil }.count
+    add(words.count - recordings, "letter")
+    add(recordings, "recording")
+    add(sheets.reduce(0) { $0 + $1.prints.count }, "print")
+    add(sheets.reduce(0) { $0 + ($1.backs?.count ?? 0) }, "inscription")
+    return "This permanently deletes " + items.formatted(.list(type: .and))
+      + ". This can’t be undone. Everything with the stone will stay."
+  }
   mutating func putAway() {
     paperID = nil
     sheetID = nil

@@ -1,0 +1,30 @@
+# Start with -chairQA -placesQA <fresh UUID> -previewStone on an isolated simulator.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Write"
+- tapOn: "Unsent words"
+- inputText: "Keep this"
+- hideKeyboard
+- tapOn: "Keep it"
+- tapOn: "Write"
+- tapOn: "Unsent words"
+- inputText: "Temporary"
+- hideKeyboard
+- tapOn: "Let it rest"
+- tapOn: "Open draft"
+- tapOn: "Discard draft"
+- assertVisible: "Only this draft.*"
+- tapOn: "Cancel"
+- assertVisible: "Temporary"
+- tapOn: "Discard draft"
+- tapOn: "Discard draft"
+- assertVisible: "Write"
+- assertNotVisible: "Open draft"
+- tapOn: "Throw away"
+- assertVisible: ".*permanently delete 1 note.*"
+- tapOn: "Cancel"
+- tapOn: "With this stone"
+- tapOn:
+    id: savedEntry
+    index: 0
+- assertVisible: "Keep this"

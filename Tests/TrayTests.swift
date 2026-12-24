@@ -100,7 +100,7 @@ import Testing
   let before = value.tray
   value.chair = Chair()
   #expect(value.valid && value.tray == before)
-  #expect(value.tray.deletionWarning(includingDraft: true).contains("draft"))
+  #expect(value.tray.deletionWarning().contains("draft"))
 }
 
 @Test func oldDraftRecoveryEndsWhenPreviousStoneIsDiscarded() throws {

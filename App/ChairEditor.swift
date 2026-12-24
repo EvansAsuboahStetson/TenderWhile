@@ -254,12 +254,11 @@ struct ChairEditor: View {
     .fullScreenCover(isPresented: $dayOpen) {
       DayView(model: model, habitat: habitat, light: light, still: still)
     }
-    .alert(
-      "Permanently delete the date, reminder, name, photograph, prints, writing on their backs, words and voice notes on this chair? Everything with the stone will stay.",
-      isPresented: $eraseAll
-    ) {
-      Button("Delete everything", role: .destructive) { save(Chair(), erase: true) }
+    .alert("Delete everything from this chair?", isPresented: $eraseAll) {
       Button("Cancel", role: .cancel) {}
+      Button("Delete chair contents", role: .destructive) { save(Chair(), erase: true) }
+    } message: {
+      Text(model.chair.deletionWarning())
     }
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
     .tint(.primary)

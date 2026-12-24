@@ -1,0 +1,34 @@
+# Start with -chairQA -placesQA <fresh UUID> on an isolated simulator.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn:
+    text: "Skip"
+    optional: true
+- extendedWaitUntil:
+    visible: "Second chair"
+    timeout: 15000
+- tapOn: "Second chair"
+- tapOn: "Leave it unnamed"
+- tapOn: "Second chair"
+- tapOn: "Leave some words"
+- inputText: "Example"
+- waitForAnimationToEnd
+- tapOn: "Leave here"
+- extendedWaitUntil:
+    visible: "Second chair"
+    timeout: 15000
+- longPressOn: "Second chair"
+- scrollUntilVisible:
+    element: "Delete everything from this chair"
+- tapOn: "Delete everything from this chair"
+- assertVisible: ".*permanently deletes 1 letter.*"
+- tapOn: "Cancel"
+- tapOn: "Cancel"
+- tapOn: "Second chair"
+- assertVisible: "Words I’ve left"
+- tapOn: "Words I’ve left"
+- tapOn:
+    id: savedEntry
+    index: 0
+- assertVisible: "Example"

@@ -221,8 +221,7 @@ struct VisitView: View {
     }
   }
   @State private var editing = false
-  private enum AfterNote { case glide, depart }
-  @State private var afterNote: AfterNote?
+  @State private var glideAfterNote = false
   @State private var note: NoteKind?
   @State private var stoneArchive = false
   @State private var restoring = false
@@ -692,7 +691,7 @@ struct VisitView: View {
                 reduced: reduced, holding: visit.holdingStone, landing: visit.landing,
                 active: phase == .active && !visit.showingHelp && note == nil, sound: stoneSound,
                 slideSound: slideSound,
-                light: light, empty: empty && afterNote != .depart, restore: { restoring = true },
+                light: light, empty: empty, restore: { restoring = true },
                 send: { visit.send($0) }
               ).frame(
                 width: bounds.size.width, height: min(bounds.size.width, bounds.size.height * 0.53))
@@ -797,21 +796,11 @@ struct VisitView: View {
     .sheet(
       item: $note,
       onDismiss: {
-        switch afterNote {
-        case .glide: visit.send(.glide(1))
-        case .depart:
-          if visit.holdingStone {
-            visit.send(.toggleStone)
-            visit.send(.interruptLanding)
-          }
-        case nil: break
-        }
-        afterNote = nil
+        if glideAfterNote { visit.send(.glide(1)) }
+        glideAfterNote = false
       }
     ) { kind in
-      StoneNoteView(
-        model: companion, kind: kind, rest: { afterNote = .glide }, release: { afterNote = .depart }
-      )
+      StoneNoteView(model: companion, kind: kind, rest: { glideAfterNote = true })
     }
     .sheet(isPresented: $stoneArchive) {
       WordsArchive(stone: true, model: companion) { stoneArchive = false }
