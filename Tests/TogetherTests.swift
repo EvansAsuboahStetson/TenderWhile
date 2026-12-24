@@ -38,7 +38,7 @@ import Testing
   #expect(v.scene == nil && v.weather == nil)
 }
 
-@Test func invitationUsesSavedNameAndWalksFromEitherSeat() {
+@Test func invitationUsesSavedNameAndOnlyWalksFromTheEntrance() {
   #expect(Chair().invitation == "Sit with me")
   #expect(Chair.unnamed.invitation == "Sit with me")
   #expect(Chair(name: " Mum ").invitation == "Sit with Mum")
@@ -46,7 +46,7 @@ import Testing
     var visit = Visit()
     if seated { visit.send(.sit) }
     visit.send(.together(.beside, reduced: false))
-    #expect(visit.place == .walking && visit.scene == .beside)
+    #expect(visit.place == (seated ? .chair : .walking) && visit.scene == .beside)
     #expect(visit.fromSeat == seated)
     visit.send(.arrive)
     visit.send(.together(.morning, reduced: false))
@@ -112,4 +112,35 @@ import Testing
   v.send(.help)
   v.send(.back)
   #expect(!v.returning && v.place == .room && v.scene == nil)
+}
+
+@Test func quietModeIsReversibleAtTheSameSeat() {
+  var visit = Visit()
+  visit.send(.weather(.snow))
+  visit.send(.dim(0.35))
+  let original = visit.preferences
+  visit.send(.sit)
+  for scene in Together.allCases {
+    visit.send(.together(scene, reduced: false))
+    #expect(visit.place == .chair && visit.scene == scene)
+    visit.send(.dim(0.9))
+    visit.send(.endQuietMode)
+    #expect(visit.place == .chair && visit.scene == nil)
+    #expect(visit.preferences == original && visit.weather == .snow)
+  }
+  visit.send(.back)
+  #expect(visit.place == .room)
+}
+
+@Test func outdoorReturnPreservesPauseAndDoesNotStartQuietMode() {
+  var visit = Visit()
+  visit.send(.goInside)
+  #expect(visit.place == .room)
+  visit.send(.sitOutside)
+  visit.send(.toggleMotion)
+  visit.send(.goInside)
+  #expect(visit.place == .chair && visit.motionPaused && visit.scene == nil)
+  visit.send(.together(.beside, reduced: false))
+  visit.send(.endQuietMode)
+  #expect(visit.motionPaused && visit.place == .chair)
 }

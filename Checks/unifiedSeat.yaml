@@ -1,0 +1,19 @@
+# Launch a fresh isolated place with -previewReduceMotion.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertNotVisible: "Go inside"
+- tapOn: "Just sit"
+- assertVisible: "Second chair"
+- tapOn: "Quiet mode"
+- assertVisible: "Stay a little longer"
+- tapOn: "Change scene.*"
+- tapOn: "One More Morning.*"
+- tapOn: "Exit quiet mode"
+- assertVisible: "Second chair"
+- assertVisible: "Quiet mode"
+- tapOn: "Back"
+- tapOn: "Sit outside"
+- tapOn: "Go inside"
+- assertVisible: "Second chair"
+- assertVisible: "Quiet mode"
+- assertNotVisible: "Exit quiet mode"

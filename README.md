@@ -6,7 +6,7 @@ You’re free to miss them here.
 
 Start right in the room. An empty place offers Add a name or photo. Skip it simply by choosing any activity. Just me keeps its own entrance. The prompt depends on the current place and returns if it becomes empty again.
 
-- **Just sit** takes you to the chair. A saved name personalizes the invitation. The arrow beside it opens More ways to sit for indoor and outdoor scenes.
+- **Just sit** takes you to the chair. A saved name personalizes the invitation. The sun beside it takes you outside. Choose Quiet mode from the indoor chair for a closer view.
 - **Leave something** opens the drawer for a letter, one to four photos or a voice note. An existing stone draft takes precedence. Share from another app explains how to bring in a photo or text with the current privacy settings.
 - **Remember** lists saved entries from this place, newest first. Filter by writing, photographs, recordings or envelopes. The list shows types and dates without revealing text. Open a row to read, play or view it. Drafts remain with the stone. Music stays in Our Songs.
 
@@ -268,9 +268,9 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -weatherFilm
 ```
 
-## Sit with me
+## One indoor seat
 
-Choose the arrow beside the entrance seat button, or use Sit with me from Room settings or a saved chair. A saved name changes the invitation to “Sit with Mum” or the equivalent. Beside You opens directly in evening rain. A brief dissolve introduces the lake view, then the camera glances toward the chair, rises, takes three steps and settles beside it. Skip, paused motion and Reduce Motion go straight to the seat. Switching scenes while seated skips the walk.
+Just sit becomes “Sit with Mum” when the chair is named Mum. Quiet mode starts Beside You in evening rain without a second walk. Change scene offers all four atmospheres. Exit quiet mode restores the same seat with the saved light, weather and lamp. Room settings and the second chair also offer scene selection.
 
 A saved photograph stays on the table in all four scenes. One More Morning adds two steaming cups, The Quiet Between Us brings snow and Until the Storm Passes draws a blanket into the foreground.
 
@@ -334,9 +334,9 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 
 ### Sitting outside
 
-Use More ways to sit and choose Sit outside or Go inside. Just sit keeps the original walk. Each place opens onto its dock, beach, porch or balcony. These are distinct lighting studies for each environment. Indoor weather, clock and lamp settings are left untouched. The portrait appears only when saved. Tap the glass candle to light it or put it out. Each new outdoor visit starts unlit and silent.
+Tap the sun beside the seat button to sit outside. Just sit keeps the original walk. Each place opens onto its dock, beach, porch or balcony. These are distinct lighting studies for each environment. Indoor weather, clock and lamp settings are left untouched. The portrait appears only when saved. Tap the glass candle to light it or put it out. Each new outdoor visit starts unlit and silent.
 
-Tap the view to restore faded controls. Choose the speaker for outdoor sound, pause to still the scene, or choose the ellipsis to write, stay or return. Go inside starts the indoor Beside You visit. Leave covers the screen. Phone motion gives a modest turn within the portrait view. Reduce Motion uses a still view. Headphones and physical motion need device review.
+Tap the view to restore faded controls. Choose the speaker for outdoor sound, pause to still the scene, or choose the ellipsis to write, stay or return. Go inside returns to the indoor chair with your saved weather. Leave covers the screen. Phone motion gives a modest turn within the portrait view. Reduce Motion uses a still view. Headphones and physical motion need device review.
 
 Generate the separate 36-second stereo loops with `python3.11 Tools/outdoors.py` (NumPy). Run the isolated UI flow after installing a simulator Debug build with Maestro on PATH.
 
@@ -359,7 +359,7 @@ Walk verification covered 77 passing Swift tests, the three outdoor simulator fl
 
 ### Walking back inside
 
-Go inside from the outdoor chair begins a guided return of about ten seconds. The view stays outdoors while the room prepares its first frame. The visitor rises, turns toward the doorway, walks through it, then turns to face the window and sits beside the companion chair. The return reuses the four recorded footfalls when Footsteps is enabled. Skip walk, Help and Leave remain available. Reduced or paused motion goes straight to Beside You. The initial Go inside invitation from the main room keeps the existing indoor arrival.
+Go inside from the outdoor chair begins a guided return of about ten seconds. The view stays outdoors while the room prepares its first frame. The visitor rises, turns toward the doorway, walks through it, then turns to face the window and sits beside the companion chair. The return reuses the four recorded footfalls when Footsteps is enabled. Skip walk, Help and Leave remain available. Reduced or paused motion goes straight to the indoor chair.
 
 To test the round trip in the simulator, launch the isolated Debug room as above without `-previewReduceMotion`, then run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/outdoorStudy Checks/goInside.yaml`. For an automatic return preview, add `-outdoorStudy Dock -insideStudy` to the isolated launch. Substitute Beach, Porch or Balcony for Dock as needed.
 
@@ -396,7 +396,7 @@ Our Songs verification covered 82 passing Swift tests, formatting and repository
 
 ### Playing a record together outside
 
-Choose More ways to sit and Sit outside. Tap the vinyl on the table to play or pause the current selection. It stays tappable after the controls fade. Tap the landscape to reveal Our Songs and choose or import another record. The same place collection is available at either seat. The candle has its own control.
+Tap the sun to sit outside. Tap the vinyl on the table to play or pause the current selection. It stays tappable after the controls fade. Tap the landscape to reveal Our Songs and choose or import another record. The same place collection is available at either seat. The candle has its own control.
 
 Run `Checks/outdoorPlayer.yaml` using the isolated records command above with `flow=outdoorPlayer`. For an isolated visual check with a sample frame, add `-outdoorStudy Dock -outdoorPortrait` to the Debug simulator launch.
 

@@ -313,12 +313,12 @@ struct VisitView: View {
     }
     // Prepare the destination now so the doorway looks into the actual visit.
     // The outdoor walk owns the camera until the seat comes to rest.
-    visit.send(.together(.beside, reduced: true))
+    visit.send(.goInside)
   }
 
   private func together(_ scene: Together) {
     editing = false
-    if visit.scene == nil && !visit.motionPaused && !reduced {
+    if visit.place == .room && !visit.motionPaused && !reduced {
       if audible { footsteps.start(beside: true) }
       started = CACurrentMediaTime()
     }
@@ -608,6 +608,12 @@ struct VisitView: View {
     }
   }
 
+  @ViewBuilder private var quietControls: some View {
+    TogetherMenu(selected: visit.scene, choose: together)
+    Button("Exit quiet mode") { visit.send(.endQuietMode) }
+      .frame(minHeight: 46).accessibilityHint("Return to the same chair and your saved weather.")
+  }
+
   private func indoor(_ light: Light, illumination: Illumination) -> some View {
     VStack(spacing: 0) {
       HStack {
@@ -654,9 +660,8 @@ struct VisitView: View {
               if tracker.available { Toggle("Look around", isOn: $followPhone) }
             }
             if visit.place == .chair {
-              TogetherMenu(
-                chair: companion.chair, selected: visit.scene, outside: sitOutside, choose: together
-              )
+              Button("Sit outside", systemImage: "sun.horizon", action: sitOutside)
+              TogetherMenu(selected: visit.scene, choose: together)
               if visit.scene != nil {
                 if !reduced {
                   Button(visit.motionPaused ? "Resume room motion" : "Pause room motion") {
@@ -778,7 +783,7 @@ struct VisitView: View {
               if !bringing {
                 EntranceActions(
                   chair: companion.chair, light: light, personal: mail.place == PlaceBook.personal,
-                  sit: startVisit, outside: sitOutside, inside: { together(.beside) },
+                  sit: startVisit, outside: sitOutside,
                   leave: { presentDrawer(.leave) }, remember: { presentDrawer(.remember) })
               }
             } else {
@@ -789,13 +794,21 @@ struct VisitView: View {
                   .contentShape(Capsule()).overlay(Capsule().stroke(light.ink))
                   .padding(.bottom, 66)
               } else if visit.place == .chair {
+                if visit.scene == nil {
+                  Button {
+                    together(.beside)
+                  } label: {
+                    Label("Quiet mode", systemImage: "moon.stars").frame(minHeight: 46)
+                  }.accessibilityHint("Settle into a quiet scene. Tap the view to see controls.")
+                } else {
+                  ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 20) { quietControls }.fixedSize()
+                    VStack(spacing: 4) { quietControls }
+                  }
+                }
                 if !choosing {
                   HStack(spacing: 10) {
                     Menu {
-                      TogetherMenu(
-                        chair: companion.chair, selected: visit.scene, outside: sitOutside,
-                        choose: together)
-                      Divider()
                       weatherOptions
                     } label: {
                       Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)

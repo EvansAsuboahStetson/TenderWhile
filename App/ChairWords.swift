@@ -14,9 +14,10 @@ struct ChairMenu: View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 4) {
-          TogetherMenu(chair: model.chair, selected: selected, outside: outside, choose: choose)
+          TogetherMenu(selected: selected, choose: choose)
             .font(.system(.title3, design: .serif))
           Divider().padding(.vertical, 5)
+          row("Sit outside", "sun.horizon", action: outside)
           row("Leave some words", "pencil.line", action: write)
           row("Bring a memory", "photo.on.rectangle.angled", action: memory)
           if !model.chair.words.isEmpty {
@@ -31,7 +32,7 @@ struct ChairMenu: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
     }
-    .presentationDetents([.height(model.chair.words.isEmpty ? 325 : 380), .large])
+    .presentationDetents([.height(model.chair.words.isEmpty ? 390 : 440), .large])
     .tint(.primary)
     .presentationBackground { Rectangle().fill(.thinMaterial).overlay(Color.orange.opacity(0.055)) }
     .sheet(isPresented: $archive) {
