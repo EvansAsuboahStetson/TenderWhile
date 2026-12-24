@@ -616,3 +616,301 @@ extension ChairFile {
     guard names.isEmpty else { throw Failure.invalid }
   }
 }
+
+// MARK: - Encrypted backup operations
+// Call on a quiescent root. All scratch data stays in a protected sibling on the same volume.
+extension ChairFile {
+  private static let recoveryLock = NSRecursiveLock()
+  private var workspace: ChairFile {
+    ChairFile(
+      directory: directory.deletingLastPathComponent().appendingPathComponent(
+        ".\(directory.lastPathComponent).recovery", isDirectory: true))
+  }
+  private var staging: ChairFile {
+    ChairFile(directory: workspace.directory.appendingPathComponent("incoming", isDirectory: true))
+  }
+
+  private static func readExactly(_ count: Int, from handle: FileHandle) throws -> Data {
+    var result = Data()
+    while result.count < count {
+      guard let next = try handle.read(upToCount: count - result.count), !next.isEmpty else {
+        throw BackupError.damaged
+      }
+      result.append(next)
+    }
+    return result
+  }
+
+  private static func stream(_ count: Int, _ body: (Int) throws -> Void) throws {
+    var remaining = count
+    while remaining > 0 {
+      try Task.checkCancellation()
+      let size = min(remaining, BackupCipher.chunk)
+      try body(size)
+      remaining -= size
+    }
+  }
+
+  private static func writeNew(_ url: URL, _ body: (FileHandle) throws -> Void) throws {
+    #if os(iOS)
+      try Data().write(to: url, options: [.withoutOverwriting, .completeFileProtection])
+    #else
+      try Data().write(to: url, options: .withoutOverwriting)
+    #endif
+    let output = try FileHandle(forWritingTo: url)
+    defer { try? output.close() }
+    try body(output)
+    try output.synchronize()
+  }
+
+  private func writeArchive(_ plan: BackupPlan, to url: URL, password: String) throws -> Data {
+    try plan.manifest.checkRecoveryLimits()
+    var cipher = try BackupCipher(password: password)
+    let header = try plan.manifest.framedHeader()
+    try Self.writeNew(url) { output in
+      try output.write(contentsOf: cipher.prefix)
+      try output.write(contentsOf: cipher.seal(header.prefix(4)))
+      try output.write(contentsOf: cipher.seal(header.dropFirst(4)))
+      for file in plan.files {
+        let input = try FileHandle(forReadingFrom: file.url)
+        defer { try? input.close() }
+        try Self.stream(file.bytes) { count in
+          let bytes = try Self.readExactly(count, from: input)
+          try output.write(contentsOf: cipher.seal(bytes))
+        }
+        guard try input.read(upToCount: 1)?.isEmpty != false else { throw BackupError.changed }
+      }
+    }
+    return cipher.fingerprint
+  }
+
+  // A path is always derived locally. The manifest supplies only validated IDs and enums.
+  private func destination(_ entry: BackupManifest.Entry) throws -> URL {
+    guard let owner = entry.place else {
+      guard entry.kind == .places else { throw BackupError.damaged }
+      return indexURL
+    }
+    let store = place(owner)
+    switch entry.kind {
+    case .places: throw BackupError.damaged
+    case .room: return store.file
+    case .preferences: return store.atmosphere
+    case .visited: return store.directory.appendingPathComponent("visited")
+    case .envelope:
+      guard let id = entry.id, let date = entry.date, let state = entry.state else {
+        throw BackupError.damaged
+      }
+      let item = Envelope(id: id, date: Date(timeIntervalSinceReferenceDate: date), state: state)
+      return store.mail.appendingPathComponent(item.name)
+    case .sleeve:
+      guard let id = entry.id else { throw BackupError.damaged }
+      return store.sleeve(id).appendingPathComponent("sleeve.json")
+    case .audio:
+      guard let id = entry.id else { throw BackupError.damaged }
+      return try store.audioURL(store.readSong(id))
+    }
+  }
+
+  private func decodeArchive(_ url: URL, password: String) throws -> BackupPreview {
+    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+    guard attributes[.type] as? FileAttributeType == .typeRegular else { throw BackupError.damaged }
+    let input = try FileHandle(forReadingFrom: url)
+    defer { try? input.close() }
+    let prefix = try Self.readExactly(
+      BackupCipher.magic.count + BackupCipher.saltBytes, from: input)
+    var cipher = try BackupCipher(password: password, reading: prefix)
+    func readBox(_ length: Int) throws -> Data {
+      try cipher.open(Self.readExactly(length + BackupCipher.overhead, from: input))
+    }
+    let indexSize = try BackupManifest.indexLength(readBox(4))
+    let manifest = try BackupManifest.read(readBox(indexSize))
+    try manifest.checkRecoveryLimits()
+    let frames = manifest.entries.reduce(2) { $0 + 1 + ($1.bytes - 1) / BackupCipher.chunk }
+    let expected =
+      prefix.count + 4 + indexSize + frames * BackupCipher.overhead + manifest.payloadBytes
+    guard attributes[.size] as? Int == expected else { throw BackupError.damaged }
+    _ = try protectedDirectory()
+    for entry in manifest.entries {
+      let file = try destination(entry)
+      _ = try ChairFile(directory: file.deletingLastPathComponent()).protectedDirectory()
+      try Self.writeNew(file) { handle in
+        try Self.stream(entry.bytes) { count in
+          try handle.write(contentsOf: readBox(count))
+        }
+      }
+    }
+    guard try input.read(upToCount: 1)?.isEmpty != false else { throw BackupError.damaged }
+    try verifyStore(manifest)
+    return BackupPreview(manifest: manifest, fingerprint: cipher.fingerprint)
+  }
+
+  private func verifyStore(_ manifest: BackupManifest) throws {
+    let rebuilt = try backupPlan(created: manifest.created, appVersion: manifest.appVersion)
+    guard rebuilt.manifest == manifest else { throw BackupError.damaged }
+  }
+
+  private func withWorkspace<T>(_ operation: () throws -> T) throws -> T {
+    Self.recoveryLock.lock()
+    defer { Self.recoveryLock.unlock() }
+    try recoverInterruptedRestore()
+    _ = try workspace.protectedDirectory()
+    defer { try? cleanupWorkspace() }
+    return try operation()
+  }
+
+  // Use an app-owned, new output URL outside the live and recovery directories.
+  func exportBackup(to url: URL, password: String, appVersion: String) throws -> BackupManifest {
+    let fm = FileManager.default
+    let path =
+      url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path + "/"
+    guard url.isFileURL, !fm.fileExists(atPath: url.path),
+      !path.hasPrefix(directory.resolvingSymlinksInPath().standardizedFileURL.path + "/"),
+      !path.hasPrefix(workspace.directory.resolvingSymlinksInPath().standardizedFileURL.path + "/")
+        || path == transfer.directory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+    else { throw BackupError.invalidDestination }
+    return try withWorkspace {
+      #if os(iOS) && !SWIFT_PACKAGE
+        try syncShares(collect: true)
+      #endif
+      let plan = try backupPlan(created: .now, appVersion: appVersion)
+      let partial = workspace.directory.appendingPathComponent("partial")
+      let fingerprint = try writeArchive(plan, to: partial, password: password)
+      let check = try staging.decodeArchive(partial, password: password)
+      guard check.manifest == plan.manifest, check.fingerprint == fingerprint else {
+        throw BackupError.damaged
+      }
+      try Task.checkCancellation()
+      try fm.moveItem(at: partial, to: url)
+      return plan.manifest
+    }
+  }
+
+  func validateBackup(at url: URL, password: String) throws -> BackupPreview {
+    try withWorkspace { try staging.decodeArchive(url, password: password) }
+  }
+}
+
+// MARK: - Recoverable directory replacement
+extension ChairFile {
+  private var previous: URL {
+    workspace.directory.appendingPathComponent("previous", isDirectory: true)
+  }
+
+  private func cleanupWorkspace() throws {
+    let fm = FileManager.default
+    let names = try Self.children(workspace.directory)
+    guard !names.contains("previous") else { return }
+    for name in ["partial", "incoming", "discarded", "retired"] where names.contains(name) {
+      try fm.removeItem(at: workspace.directory.appendingPathComponent(name))
+    }
+  }
+
+  // The existence of previous is the rollback journal. Never delete it during cleanup.
+  func recoverInterruptedRestore() throws {
+    Self.recoveryLock.lock()
+    defer { Self.recoveryLock.unlock() }
+    let fm = FileManager.default
+    let names = try Self.children(workspace.directory)
+    if names.contains("previous") {
+      _ = try Self.children(previous)
+      if fm.fileExists(atPath: directory.path) {
+        try fm.moveItem(at: directory, to: workspace.directory.appendingPathComponent("discarded"))
+      }
+      try fm.moveItem(at: previous, to: directory)
+    }
+    if !names.isEmpty { try cleanupWorkspace() }
+  }
+
+  func restoreBackup(
+    at url: URL, password: String, confirming preview: BackupPreview,
+    afterReplacement: () throws -> Void = {}
+  ) throws {
+    try withWorkspace {
+      let verified = try staging.decodeArchive(url, password: password)
+      guard verified == preview else { throw BackupError.changed }
+      let fm = FileManager.default
+      // Carry forward this installation's marker only. Resetting it would erase queued shares.
+      if fm.fileExists(atPath: directory.appendingPathComponent("share-ready").path) {
+        try staging.writeProtected(
+          true, to: staging.directory.appendingPathComponent("share-ready"))
+      }
+      try Task.checkCancellation()
+      _ = try protectedDirectory()
+      try fm.moveItem(at: directory, to: previous)
+      do {
+        try fm.moveItem(at: staging.directory, to: directory)
+        try afterReplacement()
+        try verifyStore(verified.manifest)
+        try fm.moveItem(at: previous, to: workspace.directory.appendingPathComponent("retired"))
+      } catch {
+        try recoverInterruptedRestore()
+        throw error
+      }
+    }
+  }
+}
+
+// Only the save date persists here. Never include picker URLs or passwords in the store.
+extension ChairFile {
+  private var transfer: ChairFile {
+    ChairFile(directory: workspace.directory.appendingPathComponent("transfer", isDirectory: true))
+  }
+
+  func clearTransfer() throws {
+    do { try FileManager.default.removeItem(at: transfer.directory) } catch CocoaError
+      .fileNoSuchFile
+    {}
+  }
+
+  func newExportURL() throws -> URL {
+    try clearTransfer()
+    let stamp = Date.now.formatted(.iso8601).replacingOccurrences(of: ":", with: "-")
+    _ = try workspace.protectedDirectory()
+    let folder = try transfer.protectedDirectory()
+    return folder.appendingPathComponent("TenderWhile-\(stamp).tenderwhile")
+  }
+
+  func recordExport(_ date: Date) throws {
+    try workspace.writeProtected(
+      date, to: workspace.directory.appendingPathComponent("last-export"))
+  }
+
+  func lastExport() -> Date? {
+    let url = workspace.directory.appendingPathComponent("last-export")
+    return try? JSONDecoder().decode(Date.self, from: Data(contentsOf: url))
+  }
+
+  #if os(iOS)
+    func importForPreview(_ source: URL) throws -> URL {
+      let scoped = source.startAccessingSecurityScopedResource()
+      defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+      try clearTransfer()
+      _ = try workspace.protectedDirectory()
+      let target = try transfer.protectedDirectory().appendingPathComponent("selected.tenderwhile")
+      var failure: NSError?
+      var result: Result<Void, Error>?
+      NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &failure) { url in
+        result = Result {
+          let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+          guard attrs[.type] as? FileAttributeType == .typeRegular,
+            let count = attrs[.size] as? Int, count <= 33 * 1024 * 1024 * 1024
+          else { throw BackupError.invalidDestination }
+          let input = try FileHandle(forReadingFrom: url)
+          defer { try? input.close() }
+          let prefix = try Self.readExactly(BackupCipher.magic.count, from: input)
+          guard prefix == BackupCipher.magic else { throw BackupError.damaged }
+          try Self.writeNew(target) { output in
+            try output.write(contentsOf: prefix)
+            try Self.stream(count - prefix.count) { length in
+              try output.write(contentsOf: Self.readExactly(length, from: input))
+            }
+          }
+        }
+      }
+      if let failure { throw failure }
+      guard let result else { throw BackupError.unavailable }
+      try result.get()
+      return target
+    }
+  #endif
+}

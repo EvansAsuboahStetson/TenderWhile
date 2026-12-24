@@ -17,12 +17,23 @@ struct PlaceCard: Identifiable {
   var arrival: PlaceCard?
   var error = false
   var blocked = false
+  var managingBackups = false
+
+  func openBackups() {
+    current = nil
+    panel = nil
+    cards = []
+    arrival = nil
+    managingBackups = true
+  }
   var reduced = false
   var paused = false
   var still: Bool { reduced || paused }
 
   func load() {
     do {
+      try root.recoverInterruptedRestore()
+      try? root.clearTransfer()
       book = try root.places()
       try? root.syncShares(collect: true)
       blocked = false
@@ -120,9 +131,12 @@ struct PlacesHome: View {
       if let card = places.arrival {
         PlaceArrival(card: card) { places.arrival = nil }.id(card.id)
       }
-      if places.blocked {
+      if places.managingBackups {
+        BackupCenter(places: places)
+      } else if places.blocked {
         VStack {
           Text("Your places couldn’t be opened.")
+          Button("Backup & Restore") { places.openBackups() }.frame(minHeight: 48)
           Button("Try again") { places.load() }.frame(minHeight: 48)
         }.foregroundStyle(.white)
       }
@@ -130,7 +144,7 @@ struct PlacesHome: View {
     .accessibilityHidden(phase != .active)
     .onAppear {
       places.reduced = still
-      if places.current == nil && places.panel == nil { places.load() }
+      if !places.managingBackups && places.current == nil && places.panel == nil { places.load() }
     }
     .onChange(of: still) { _, value in
       places.reduced = value

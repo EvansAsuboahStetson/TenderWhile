@@ -78,7 +78,7 @@ MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/
 
 Open Hold the stone or tap the tray on the right while seated. A quick flick or Slide across sends the onyx up the walnut slope. It settles within reach. Throw away requires confirmation and leaves the tray empty across launches. Tap the empty tray to bring another stone. The confirmation lists saved notes, recordings and any draft. Cancel keeps them all. Confirm permanently removes those items with the stone. Sliding, setting down and leaving preserve them. A new stone starts empty.
 
-Write or Speak is optional. Record requests microphone access and captures up to two minutes. Playback is manual. Keep it saves the note with this stone. Tap With this stone to read, play or individually delete saved entries. Let it rest saves one local draft, available through Open draft until kept or discarded. Let it go asks before deleting the stone, its draft and all its entries. Deleting the chair archive leaves the stone intact. If the combined file cannot be opened, retry is available and destructive changes are blocked.
+Write or Speak is optional. Record requests microphone access and captures up to two minutes. Playback is manual. Keep it saves the note with this stone. Tap With this stone to read, play or individually delete saved entries. Let it rest saves one local draft, available through Open draft until kept or discarded. Discard draft asks before removing only the current draft. Back lets you discard edits and keep a previously saved draft. Only Throw away removes the stone and all its entries after confirmation. Before deleting chair contents, check the counts in the warning. Deleting the chair archive leaves the stone intact. If the combined file cannot be opened, retry is available and destructive changes are blocked.
 
 Audio is recorded into a protected, backup-excluded working file. Stopping loads the recording into memory and removes the working file. Launch attempts to clean up interrupted recordings. Notes stay local and are accessible to anyone using the unlocked app. The archive is rewritten as a unit, so a large collection of voice notes can increase save time and memory use.
 
@@ -427,3 +427,29 @@ Sharing normally leaves a closed envelope. Select Finish in TenderWhile before c
 Tap a sealed envelope and choose Break seal. The address uses the current chair name when available outside Just me. The envelope can go back into the drawer unopened. Paper sound shares the photograph sound switch and defaults off. Reduce Motion skips the lean, breeze, seal animation and paper feedback. Play voice note is always explicit. Add words or voice also works with earlier envelopes. Keep close and the drawer work as before.
 
 The app and extension built and passed signature verification with Xcode 27.2. All 87 tests passed via `sh Checks/verify.sh`. On the dedicated simulator the optional finish flow, editing, sealing and reopening passed. Run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/ShareFixture/finish.yaml` after establishing the Just me destination in the fixture above. A separate silent audio fixture verified manual play, stop, removal and resealing. Actual voice fidelity, permission denial, haptic timing and headphone routing require device checks.
+
+### Backup & Restore
+
+Open Tenderwhile, then Backup & Restore. This ends the current visit. Create
+backup saves all committed places together. Use a unique passphrase of at least
+15 characters and keep it somewhere safe. TenderWhile cannot reset it.
+Choose a location in Files outside the phone to protect against device loss.
+The last-save date is local to this installation. Backups are manual.
+
+Restore from Files opens a .tenderwhile file. Enter its password and tap Check
+backup to review the date and contents. Cancel leaves existing memories alone.
+Replace all places replaces the entire library, including Just me. Make a
+separate backup first. Set reminders again after restoring. Music library
+references can require reconnecting. See docs/RECOVERY.md for limits.
+
+For simulator checks use only a dedicated disposable simulator and a new
+fixture. Run Checks/backup.yaml after the following launch. The flow stops
+at the system save picker. Save in On My iPhone and select Restore from Files.
+Choose that exact test file. Try a wrong password first, then enter the sample
+password. Verify the review, cancel the alert, then confirm only on the isolated
+fixture. Tap Done and check the room. Never use a personal backup for this test.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)" -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/settings Checks/backup.yaml
+```

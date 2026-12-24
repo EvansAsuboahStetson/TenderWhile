@@ -221,8 +221,7 @@ struct VisitView: View {
     }
   }
   @State private var editing = false
-  private enum AfterNote { case glide, depart }
-  @State private var afterNote: AfterNote?
+  @State private var glideAfterNote = false
   @State private var note: NoteKind?
   @State private var stoneArchive = false
   @State private var restoring = false
@@ -656,6 +655,14 @@ struct VisitView: View {
             }
             windowOptions(illumination)
           }
+          Button("Backup & Restore") {
+            saveRoom()
+            guard !settingsFailure else { return }
+            visit.interrupt()
+            printFeedback.silence()
+            records.stop()
+            places.openBackups()
+          }
           Button("Privacy") { privacy = true }
           Button("Help") { visit.send(.help) }
           Button("Leave") { visit.send(.leave) }
@@ -684,7 +691,7 @@ struct VisitView: View {
                 reduced: reduced, holding: visit.holdingStone, landing: visit.landing,
                 active: phase == .active && !visit.showingHelp && note == nil, sound: stoneSound,
                 slideSound: slideSound,
-                light: light, empty: empty && afterNote != .depart, restore: { restoring = true },
+                light: light, empty: empty, restore: { restoring = true },
                 send: { visit.send($0) }
               ).frame(
                 width: bounds.size.width, height: min(bounds.size.width, bounds.size.height * 0.53))
@@ -789,21 +796,11 @@ struct VisitView: View {
     .sheet(
       item: $note,
       onDismiss: {
-        switch afterNote {
-        case .glide: visit.send(.glide(1))
-        case .depart:
-          if visit.holdingStone {
-            visit.send(.toggleStone)
-            visit.send(.interruptLanding)
-          }
-        case nil: break
-        }
-        afterNote = nil
+        if glideAfterNote { visit.send(.glide(1)) }
+        glideAfterNote = false
       }
     ) { kind in
-      StoneNoteView(
-        model: companion, kind: kind, rest: { afterNote = .glide }, release: { afterNote = .depart }
-      )
+      StoneNoteView(model: companion, kind: kind, rest: { glideAfterNote = true })
     }
     .sheet(isPresented: $stoneArchive) {
       WordsArchive(stone: true, model: companion) { stoneArchive = false }
@@ -1086,6 +1083,9 @@ struct VisitView: View {
     .sheet(isPresented: $privacy) {
       NavigationStack {
         List {
+          Text(
+            "Backup & Restore lets you save an encrypted copy to Files. Anyone with the file and its password can open it. Keep the password separately."
+          )
           Text(
             "Places keep separate chairs, records, memories, stone notes, dates and room settings on this device. Our Songs stores imported copies, sleeve writing and pictures here. Apple Music plays through Apple’s player using a saved library reference. Anyone using the unlocked app can see place names and open each place."
           )

@@ -46,3 +46,8 @@
 | TW-42 | Open a named envelope deliberately, finish a shared draft with optional words and voice, preserve older envelopes and keep playback manual | Tests/EnvelopeTests.swift, Checks/ShareFixture/finish.yaml, Checks/ShareFixture/envelopes.yaml |
 | TW-43 | Inventory committed memories by place without changing saved data. Reject incomplete or inconsistent records. | Tests/InventoryTests.swift, docs/RECOVERY.md |
 | TW-44 | Define the versioned inner backup header, typed entries and ordered payload lengths. Preserve ownership and reject unsupported versions. | Tests/BackupFormatTests.swift, docs/BACKUP-FORMAT.md |
+| TW-45 | Export a password-protected archive and verify before publication | Tests/RecoveryTests.swift, docs/BACKUP-FORMAT.md |
+| TW-46 | Authenticate each frame, reconstruct and validate a private preview, bind confirmation to the reviewed file | Tests/RecoveryTests.swift |
+| TW-47 | Replace the store after confirmation and roll back failed or interrupted swaps | Tests/RecoveryTests.swift, docs/RECOVERY.md |
+| TW-48 | Backup & Restore, password confirmation, Files transfer, save date and destructive review | Tests/BackupSettingsTests.swift, Checks/backup.yaml, README.md |
+| TW-49 | Discard a stone draft independently and review chair contents before permanent deletion | Tests/DeletionSafetyTests.swift, Checks/discardDraft.yaml, Checks/chairDeletion.yaml, Checks/tray.yaml |

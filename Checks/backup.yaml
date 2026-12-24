@@ -1,0 +1,19 @@
+# Isolated simulator only. Stop at the system picker before any file is saved.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Tenderwhile.*"
+- tapOn: "Backup & Restore"
+- tapOn:
+    id: "backup.create"
+- tapOn:
+    id: "backup.password"
+- inputText: "sample words for testing"
+- tapOn:
+    id: "backup.repeat"
+- inputText: "sample words for testing"
+- hideKeyboard:
+    optional: true
+- tapOn:
+    id: "backup.submit"
+- waitForAnimationToEnd
+- takeScreenshot: backup-picker

@@ -61,7 +61,6 @@ struct StoneNoteView: View {
   let model: Companion
   let kind: NoteKind
   let rest: () -> Void
-  let release: () -> Void
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -132,7 +131,7 @@ struct StoneNoteView: View {
               Text("Keep a draft with this stone for later.").font(.footnote).foregroundStyle(
                 .secondary)
               Divider()
-              Button("Let it go") {
+              Button("Discard draft", role: .destructive) {
                 closing = false
                 discard = true
               }.frame(minHeight: 44)
@@ -205,21 +204,22 @@ struct StoneNoteView: View {
       }
       .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
       .alert(
-        closing ? "Discard your unsaved changes?" : "Throw this stone away?", isPresented: $discard
+        closing ? "Discard your unsaved changes?" : "Discard this draft?", isPresented: $discard
       ) {
-        Button(closing ? "Discard changes" : "Throw away and delete", role: .destructive) {
-          if closing {
+        Button("Cancel", role: .cancel) {}
+        Button(closing ? "Discard changes" : "Discard draft", role: .destructive) {
+          if closing || model.tray.draft == nil {
             dismiss()
           } else {
-            save {
-              try model.changeTray { $0.throwAway() }
-              release()
-            }
+            save { try model.changeTray { $0.discardDraft() } }
           }
         }
-        Button("Cancel", role: .cancel) {}
       } message: {
-        if !closing { Text(model.tray.deletionWarning(includingDraft: true)) }
+        if closing && model.tray.draft != nil {
+          Text("Your earlier draft will stay with the stone.")
+        } else if !closing {
+          Text("Only this draft will be lost. The stone and its saved entries will stay.")
+        }
       }
       .alert(
         errorText ?? "",

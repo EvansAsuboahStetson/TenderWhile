@@ -1,6 +1,6 @@
 # TW-44 · TenderWhile backup format 1
 
-This is the inner representation for a future encrypted export. Do not write
+This is the inner representation inside an encrypted export. Do not write
 it to a public destination. Even the index contains sensitive metadata.
 No UI, encryption, export, authentication or restore is enabled by TW-44.
 
@@ -55,7 +55,21 @@ without modifying storage. Version 1 readers ignore extra JSON object fields but
 reject unknown kinds and states. Any required new meaning needs a version bump
 and a dedicated reader. Keep the fixed v1 fixture in Tests/BackupFormatTests.swift.
 
-TW-45 must coordinate snapshot creation and protect the whole inner stream.
-TW-46 must authenticate, enforce resource limits, validate each payload and
-compare the decoded place book, sleeves and moments against this index.
-TW-47 must use locally derived destinations and reversible staging. See RECOVERY.md.
+## Encrypted container 1
+
+The outer prefix is ASCII TWENC001 followed by 16 random salt bytes.
+CommonCrypto derives a 32-byte key with PBKDF2-HMAC-SHA256 and 600,000 rounds
+from the NFC-normalized UTF-8 password. Empty or whitespace-only values and
+values over 1,024 bytes are rejected. The engine does not store the password.
+
+CryptoKit AES-GCM seals the four-byte inner length and the JSON separately,
+then each file in chunks of up to 1 MiB, restarting chunk boundaries per file.
+Each combined box includes a fresh 12-byte nonce and 16-byte tag. Additional
+authenticated data is the outer prefix followed by the zero-based box number
+as a big-endian UInt64. Physical length must match exactly. The preview uses
+SHA-256 of the full encrypted stream to bind confirmation to that exact file.
+
+Limits are 32 GiB total payload, 128 MiB per entry, 100,000 entries and
+10,000 places. Existing lower per-type limits still apply. Entries follow
+inventory order with sleeve before audio. Paths come from the local adapter.
+Rebuilding the inventory checks ordering, ownership and metadata. See RECOVERY.md.
