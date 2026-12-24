@@ -38,6 +38,58 @@ struct Belonging: Codable, Equatable, Identifiable, Sendable {
   var tint = Tint.clay
   var scale = 1.0
   var offset = 0.0
+  // Missing in earlier saves. Preserve the original spot and offset for reset.
+  var position: Position?
+
+  struct Position: Codable, Equatable, Sendable {
+    let x: Double
+    let y: Double
+
+    // Leave room for the largest item at the edges of the seated view.
+    static let horizontal = 270.0...1330.0
+    static let vertical = 360.0...1880.0
+    var valid: Bool { Self.horizontal.contains(x) && Self.vertical.contains(y) }
+  }
+
+  mutating func move(to point: CGPoint) {
+    guard point.x.isFinite, point.y.isFinite else { return }
+    position = Position(
+      x: min(Position.horizontal.upperBound, max(Position.horizontal.lowerBound, point.x)),
+      y: min(Position.vertical.upperBound, max(Position.vertical.lowerBound, point.y)))
+  }
+
+  func translated(by delta: CGSize, in size: CGSize) -> Self {
+    guard size.width > 0, size.height > 0 else { return self }
+    var result = self
+    result.move(
+      to: CGPoint(
+        x: anchor.x + delta.width * 1344 / size.width,
+        y: anchor.y + delta.height * 2688 / size.height))
+    return result
+  }
+
+  // Bottom-centred coordinates in the chair texture. The hit area moves with the artwork.
+  var anchor: CGPoint {
+    if let position { return CGPoint(x: position.x, y: position.y) }
+    let base: CGPoint
+    switch spot {
+    case .table: base = CGPoint(x: 1010, y: 1590)
+    case .chair: base = CGPoint(x: 542, y: 1480)
+    case .rug: base = CGPoint(x: 380, y: 1830)
+    case .sill: base = CGPoint(x: 936, y: 1444)
+    case .shelf: base = CGPoint(x: 270, y: 972)
+    case .wall: base = CGPoint(x: 280, y: 656)
+    }
+    return CGPoint(x: base.x + offset * (spot == .chair ? 75 : 26), y: base.y)
+  }
+
+  var span: CGFloat {
+    switch spot {
+    case .table, .shelf, .sill: 138 * scale
+    case .chair, .rug: 210 * scale
+    case .wall: 168 * scale
+    }
+  }
 
   init(spot: Spot, source: Source) {
     id = UUID()
@@ -53,7 +105,7 @@ struct Belonging: Codable, Equatable, Identifiable, Sendable {
   }
 
   var valid: Bool {
-    guard (0.65...1.2).contains(scale), (-1...1).contains(offset),
+    guard position?.valid != false, (0.65...1.2).contains(scale), (-1...1).contains(offset),
       name.count <= 60, name.utf8.count <= 512, story.count <= 2000, story.utf8.count <= 16000
     else { return false }
     if case .photo(let bytes) = source {

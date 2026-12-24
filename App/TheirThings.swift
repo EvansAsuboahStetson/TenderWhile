@@ -38,7 +38,9 @@ struct TheirThings: View {
                   thumbnail(item).frame(width: 48, height: 48)
                   VStack(alignment: .leading) {
                     Text(item.title).font(.headline)
-                    Text(item.spot.rawValue).font(.subheadline).foregroundStyle(.secondary)
+                    Text(item.position == nil ? item.spot.rawValue : "Custom position").font(
+                      .subheadline
+                    ).foregroundStyle(.secondary)
                   }
                   Spacer()
                   Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
@@ -163,6 +165,9 @@ private struct ThingEditor: View {
   @State var item: Belonging
   @State private var before = false
   @State private var preview: UIImage?
+  @State private var backdrop: UIImage?
+  @GestureState private var translation: CGSize?
+  private let previewSize = CGSize(width: 280, height: 400)
   @State private var removing = false
   @State private var failed = false
   @State private var audio = WeatherAudio()
@@ -245,11 +250,14 @@ private struct ThingEditor: View {
       Atmosphere(
         scene: nil, returning: false, fromSeat: false, framed: model.chair.photo != nil,
         weather: nil, weatherAudio: audio, habitat: habitat,
-        furniture: before ? model.art : preview ?? model.art,
+        furniture: before ? model.art : (translation == nil ? preview : backdrop) ?? model.art,
         closeArt: nil, motion: nil, light: illumination.light, stone: false, walkStart: nil,
         seated: true, ambience: .paused, illumination: illumination
       )
-      .frame(width: 210, height: 300)
+      .frame(width: previewSize.width, height: previewSize.height)
+      .overlay {
+        if !before && !closer { dragLayer }
+      }
       .scaleEffect(
         closer ? 2.2 : 1,
         anchor: UnitPoint(
@@ -266,6 +274,13 @@ private struct ThingEditor: View {
             .frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
         }.accessibilityLabel(closer ? "Show room" : "Look closer").padding(6)
       }
+      if !before && !closer {
+        Text("Drag in the room to move your belonging.").font(.footnote)
+        if item.position != nil {
+          Button("Reset to " + item.spot.rawValue) { item.position = nil }
+            .frame(minHeight: 44)
+        }
+      }
       Picker("Room preview", selection: $before) {
         Text("Before").tag(true)
         Text("After").tag(false)
@@ -273,7 +288,12 @@ private struct ThingEditor: View {
     }.frame(maxWidth: .infinity)
       .task(id: visual) {
         before = false
-        try? await Task.sleep(for: .milliseconds(85))
+        if backdrop == nil {
+          backdrop = ChairArt.make(
+            model.chair.details, empty: model.tray.empty, paper: model.chair.paperID != nil,
+            sheet: model.chair.tableSheet, things: others)
+        }
+        if item.position == nil { try? await Task.sleep(for: .milliseconds(85)) }
         guard !Task.isCancelled else { return }
         preview = ChairArt.make(
           model.chair.details, empty: model.tray.empty, paper: model.chair.paperID != nil,
@@ -281,15 +301,43 @@ private struct ThingEditor: View {
       }
   }
 
+  // Keep the room texture still during a drag. Only the small image follows the finger.
+  private var dragLayer: some View {
+    ZStack {
+      Color.clear
+      if let translation, let image = item.picture {
+        let moved = item.translated(by: translation, in: previewSize)
+        let factor = moved.span / max(image.size.width, image.size.height)
+        let width = image.size.width * factor * previewSize.width / 1344
+        let height = image.size.height * factor * previewSize.height / 2688
+        Image(uiImage: image).resizable()
+          .frame(width: width, height: height)
+          .shadow(radius: 3, y: 2)
+          .position(
+            x: previewSize.width * (0.5 + (moved.anchor.x - 800) / 1344),
+            y: previewSize.height * (0.5 + (moved.anchor.y - 948) / 2688) - height / 2)
+      }
+    }
+    .contentShape(Rectangle())
+    .highPriorityGesture(
+      DragGesture(minimumDistance: 3)
+        .updating($translation) { value, state, _ in state = value.translation }
+        .onEnded { value in item = item.translated(by: value.translation, in: previewSize) }
+    )
+  }
+
   @ViewBuilder private var placement: some View {
     HStack {
-      Text("Spot")
+      Text(item.position == nil ? "Spot" : "Starting spot")
       Spacer()
       Picker("Spot", selection: $item.spot) {
         ForEach(Belonging.Spot.allCases, id: \.self) { spot in
           if !others.contains(where: { $0.spot == spot }) { Text(spot.rawValue).tag(spot) }
         }
-      }.labelsHidden()
+      }.labelsHidden().onChange(of: item.spot) { _, _ in
+        item.position = nil
+        item.offset = 0
+      }
     }
     if case .keepsake = item.source {
       HStack {
@@ -306,8 +354,18 @@ private struct ThingEditor: View {
     VStack(alignment: .leading) {
       Text("Size")
       Slider(value: $item.scale, in: 0.65...1.2, step: 0.05).accessibilityLabel("Size")
-      Text("Position")
-      Slider(value: $item.offset, in: -1...1, step: 0.1).accessibilityLabel("Position")
+      Text("Left to right")
+      Slider(
+        value: Binding(
+          get: { item.anchor.x }, set: { item.move(to: CGPoint(x: $0, y: item.anchor.y)) }),
+        in: Belonging.Position.horizontal
+      ).accessibilityLabel("Left to right")
+      Text("Top to bottom")
+      Slider(
+        value: Binding(
+          get: { item.anchor.y }, set: { item.move(to: CGPoint(x: item.anchor.x, y: $0)) }),
+        in: Belonging.Position.vertical
+      ).accessibilityLabel("Top to bottom")
     }
   }
 

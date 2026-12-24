@@ -1,0 +1,12 @@
+# Relaunch with the same isolated place used for dragBelonging.yaml.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- assertVisible: "Cup of tea"
+- tapOn: "Cup of tea"
+- assertVisible: "Sunday tea"
+- assertVisible: "Reset to Side table"
+- tapOn: "Reset to Side table"
+- tapOn: "Cancel"
+- tapOn: "Cup of tea"
+- assertVisible: "Reset to Side table"

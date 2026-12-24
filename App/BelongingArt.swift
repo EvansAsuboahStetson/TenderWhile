@@ -12,28 +12,6 @@ extension Belonging.Tint {
 }
 
 extension Belonging {
-  // Bottom-centred coordinates in the chair texture. The hit area moves with the artwork.
-  var anchor: CGPoint {
-    let base: CGPoint
-    switch spot {
-    case .table: base = CGPoint(x: 1010, y: 1590)
-    case .chair: base = CGPoint(x: 542, y: 1480)
-    case .rug: base = CGPoint(x: 380, y: 1830)
-    case .sill: base = CGPoint(x: 936, y: 1444)
-    case .shelf: base = CGPoint(x: 270, y: 972)
-    case .wall: base = CGPoint(x: 280, y: 656)
-    }
-    return CGPoint(x: base.x + offset * (spot == .chair ? 75 : 26), y: base.y)
-  }
-
-  var span: CGFloat {
-    switch spot {
-    case .table, .shelf, .sill: 138 * scale
-    case .chair, .rug: 210 * scale
-    case .wall: 168 * scale
-    }
-  }
-
   @MainActor func draw(in c: CGContext) {
     guard let picture = picture else { return }
     let factor = span / max(picture.size.width, picture.size.height)
@@ -44,7 +22,7 @@ extension Belonging {
     c.translateBy(x: anchor.x, y: anchor.y)
     let wood = UIColor(red: 0.32, green: 0.16, blue: 0.08, alpha: 1)
     let edge = UIColor(red: 0.74, green: 0.48, blue: 0.25, alpha: 1)
-    if spot == .table {
+    if position == nil && spot == .table {
       c.setFillColor(UIColor.black.withAlphaComponent(0.32).cgColor)
       c.fillEllipse(in: CGRect(x: -108, y: 157, width: 216, height: 40))
       c.setFillColor(wood.cgColor)
@@ -52,14 +30,14 @@ extension Belonging {
       c.fillEllipse(in: CGRect(x: -112, y: -17, width: 224, height: 56))
       c.setFillColor(edge.cgColor)
       c.fillEllipse(in: CGRect(x: -112, y: -30, width: 224, height: 56))
-    } else if spot == .shelf || spot == .sill {
+    } else if position == nil && (spot == .shelf || spot == .sill) {
       c.setFillColor(wood.cgColor)
       c.fill(CGRect(x: -115, y: 0, width: 230, height: 18))
       c.setFillColor(edge.cgColor)
       c.fill(CGRect(x: -115, y: -5, width: 230, height: 8))
     }
     let rect = CGRect(x: -w / 2, y: -h, width: w, height: h)
-    if spot == .wall {
+    if position == nil && spot == .wall {
       c.setShadow(offset: CGSize(width: 6, height: 8), blur: 12)
       c.setFillColor(wood.cgColor)
       c.fill(rect.insetBy(dx: -17, dy: -17))

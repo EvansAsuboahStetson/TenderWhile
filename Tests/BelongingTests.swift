@@ -39,6 +39,7 @@ import Testing
   item.story = "On the kitchen windowsill"
   item.tint = .sage
   item.offset = 0.4
+  item.move(to: CGPoint(x: 770, y: 1150))
   try room.place(item)
   let bytes = try #require(
     Data(
@@ -68,4 +69,32 @@ import Testing
   try store.write(remaining)
   try store.recover(removed)
   #expect(try store.room().things == [photo, item])
+}
+
+@Test func draggingUsesTheSeatedViewAndPreservesTheStartingSpot() throws {
+  var cup = Belonging(spot: .table, source: .keepsake(.tea))
+  cup.offset = -0.5
+  let data = try JSONEncoder().encode(cup)
+  let old = try JSONDecoder().decode(Belonging.self, from: data)
+  #expect(old.position == nil)
+  let size = CGSize(width: 336, height: 672)
+  var moved = old.translated(by: CGSize(width: -50, height: -100), in: size)
+  #expect(moved.anchor == CGPoint(x: 797, y: 1190))
+  #expect(
+    moved
+      == old.translated(by: CGSize(width: -25, height: -50), in: CGSize(width: 168, height: 336)))
+  moved.position = nil
+  #expect(moved == old)
+}
+
+@Test func draggedItemsStayInViewAndInvalidSavesAreRejected() throws {
+  var book = Belonging(spot: .chair, source: .keepsake(.book))
+  book.move(to: CGPoint(x: -10000, y: 9000))
+  #expect(book.anchor == CGPoint(x: 270, y: 1880))
+  book.move(to: CGPoint(x: 9000, y: -10000))
+  #expect(book.anchor == CGPoint(x: 1330, y: 360))
+  #expect(book.valid)
+  book.position = .init(x: 700, y: -1)
+  var room = RoomRecord()
+  #expect(throws: (any Error).self) { try room.place(book) }
 }
