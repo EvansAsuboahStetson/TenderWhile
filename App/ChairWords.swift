@@ -130,7 +130,8 @@ struct WordsArchive: View {
           }
           .confirmationDialog(
             entry.voice == nil
-              ? "Permanently delete these words?" : "Permanently delete this voice note?",
+              ? "Move these words to Recently Deleted?"
+              : "Move this voice note to Recently Deleted?",
             isPresented: $deleting, titleVisibility: .visible
           ) {
             Button("Delete", role: .destructive) {

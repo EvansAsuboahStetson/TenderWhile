@@ -1,0 +1,33 @@
+# Run in an isolated simulator with -chairQA -placesQA <new UUID>.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Tenderwhile.*"
+- tapOn: "Privacy"
+- assertVisible: "Require Face ID or passcode"
+- assertVisible: "Show in share sheet.*"
+- tapOn: "Back"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Switch places"
+- tapOn: "Create a place"
+- tapOn: "Name .*"
+- inputText: "Sample"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "Create place"
+- extendedWaitUntil:
+    visible: "Sit with Sample"
+    timeout: 15000
+- tapOn: "Tenderwhile.*"
+- tapOn: "Recently Deleted & Places"
+- tapOn: "Remove Sample"
+- tapOn: "Cancel"
+- assertVisible: "Remove Sample"
+- tapOn: "Remove Sample"
+- tapOn: "Move to Recently Deleted"
+- assertVisible: "Restore"
+- assertNotVisible: "Remove Sample"
+- tapOn: "Restore"
+- tapOn: "Restore item"
+- assertVisible: "Remove Sample"
+- assertVisible: "No deleted items"
+- tapOn: "Done"

@@ -460,6 +460,13 @@ extension ChairFile {
   extension ChairFile {
     // Keychain items can outlive an installation. Clear the handoff before publishing
     // a new installation's destination list. Never share the simulator fixture directory.
+    func pauseAndCollectShares() throws {
+      #if DEBUG && targetEnvironment(simulator)
+        if CommandLine.arguments.contains("-chairQA") { return }
+      #endif
+      try MomentHandoff.publish([])
+      try MomentHandoff.collect(receive)
+    }
     func syncShares(collect: Bool) throws {
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA") { return }
@@ -531,6 +538,7 @@ extension ChairFile {
     }
     let book = try places()
     names.remove("share-ready")
+    if names.remove(".removed") != nil { _ = try Self.children(removed.directory) }
     for id in book.ids where id != PlaceBook.lake { names.remove(id.uuidString) }
     for id in book.ids {
       let store = place(id)
@@ -542,6 +550,7 @@ extension ChairFile {
 
   private func inventory(_ id: UUID, _ files: Set<String>, into result: inout [MemoryFile]) throws {
     var remaining = files
+    if remaining.remove(".deleted") != nil { _ = try Self.children(deleted.directory) }
     remaining.remove("capture.m4a")
     if remaining.remove(file.lastPathComponent) != nil {
       result.append(try Self.inspect(file, .room, id))
@@ -913,4 +922,227 @@ extension ChairFile {
       return target
     }
   #endif
+}
+
+// MARK: - Recently Deleted
+
+struct DeletedItem: Identifiable, Equatable, Sendable {
+  struct Info: Codable, Equatable, Sendable {
+    enum Kind: Codable, Equatable, Sendable {
+      case memories
+      case envelope(UUID)
+      case song(UUID)
+      case place(UUID)
+    }
+    let id: UUID
+    let date: Date
+    let label: String
+    let kind: Kind
+  }
+  let owner: UUID
+  let info: Info
+  var id: UUID { info.id }
+  var isPlace: Bool {
+    if case .place = info.kind { return true }
+    return false
+  }
+}
+
+extension ChairFile {
+  private func folder(_ name: String) -> ChairFile {
+    ChairFile(directory: directory.appendingPathComponent(name, isDirectory: true))
+  }
+  private var deleted: ChairFile { folder(".deleted") }
+  private var removed: ChairFile { folder(".removed") }
+  private var infoURL: URL { directory.appendingPathComponent("info.json") }
+  private var deltaURL: URL { directory.appendingPathComponent("removed.json") }
+
+  private func prepare(_ kind: DeletedItem.Info.Kind, label: String) throws -> ChairFile {
+    _ = try protectedDirectory()
+    let info = DeletedItem.Info(id: UUID(), date: Date(), label: label, kind: kind)
+    let entry = folder(info.id.uuidString)
+    try entry.writeProtected(info, to: entry.infoURL)
+    return entry
+  }
+
+  func writeRecoverably(_ value: RoomRecord) throws {
+    guard value.valid else { throw Failure.invalid }
+    guard let delta = try RemovedMemories(before: room(), after: value) else {
+      return try write(value)
+    }
+    let entry = try deleted.prepare(.memories, label: delta.label)
+    do {
+      try entry.writeProtected(delta, to: entry.deltaURL)
+      try write(value)
+    } catch {
+      try? FileManager.default.removeItem(at: entry.directory)
+      throw error
+    }
+  }
+
+  func recycleSong(_ song: RoomSong) throws {
+    guard try readSong(song.id) == song else { throw Failure.invalid }
+    let target = try deleted.prepare(.song(song.id), label: "Record")
+    _ = try target.folder("Records").protectedDirectory()
+    try FileManager.default.moveItem(at: sleeve(song.id), to: target.sleeve(song.id))
+  }
+
+  func recycleMoment(_ id: UUID) throws {
+    _ = try moment(id)
+    let name = try entry(id).name
+    let target = try deleted.prepare(.envelope(id), label: "Envelope")
+    _ = try target.folder("Envelopes").protectedDirectory()
+    try FileManager.default.moveItem(
+      at: mail.appendingPathComponent(name), to: target.mail.appendingPathComponent(name))
+  }
+
+  private func listBin(owner: UUID?) throws -> [DeletedItem] {
+    try Self.children(directory).compactMap { name in
+      guard let id = UUID(uuidString: name), id.uuidString == name else { throw Failure.invalid }
+      let entry = folder(name)
+      let files = try Self.children(entry.directory)
+      guard files.contains("info.json") else { return nil }
+      _ = try Self.inspect(entry.infoURL, .room, nil)
+      let info = try JSONDecoder().decode(
+        DeletedItem.Info.self, from: Data(contentsOf: entry.infoURL))
+      guard info.id == id else { throw Failure.invalid }
+      if case .place(let place) = info.kind {
+        guard owner == nil, files.contains("contents") else { throw Failure.invalid }
+        return DeletedItem(owner: place, info: info)
+      }
+      guard let owner else { throw Failure.invalid }
+      // Interrupted moves with metadata alone never removed a live item.
+      switch info.kind {
+      case .memories: guard files.contains("removed.json") else { return nil }
+      case .envelope(let key):
+        guard try entry.envelopes().contains(where: { $0.id == key }) else { return nil }
+      case .song(let key):
+        guard try Self.children(entry.collection).contains(key.uuidString) else { return nil }
+      case .place: throw Failure.invalid
+      }
+      return DeletedItem(owner: owner, info: info)
+    }
+  }
+
+  func deletedItems() throws -> [DeletedItem] {
+    var items = try removed.listBin(owner: nil)
+    for id in try places().ids {
+      items += try place(id).deleted.listBin(owner: id)
+    }
+    return items.sorted { $0.info.date > $1.info.date }
+  }
+
+  private func checkedEntry(_ item: DeletedItem) throws -> ChairFile {
+    guard try deletedItems().contains(item) else { throw Failure.invalid }
+    let bin = item.isPlace ? removed : place(item.owner).deleted
+    return bin.folder(item.id.uuidString)
+  }
+
+  func purge(_ item: DeletedItem) throws {
+    try FileManager.default.removeItem(at: checkedEntry(item).directory)
+  }
+
+  // Leave the index, installation marker, other places and removed places at the root.
+  private static let localNames = [
+    "chair.json", "atmosphere.json", "visited", "Envelopes", "Records", ".deleted",
+  ]
+  private func moveContents(to target: ChairFile) throws {
+    let files = try Self.children(directory)
+    _ = try target.protectedDirectory()
+    for name in Self.localNames where files.contains(name) {
+      try FileManager.default.moveItem(
+        at: directory.appendingPathComponent(name),
+        to: target.directory.appendingPathComponent(name))
+    }
+  }
+
+  func removePlace(_ id: UUID) throws {
+    try editingLibrary { root in
+      var book = try root.places()
+      guard book.ids.contains(id) else { throw Failure.invalid }
+      let source = root.place(id)
+      let name = try source.placeLabel()
+      let label = id == PlaceBook.personal ? "Just me" : (name.isEmpty ? "Place" : name)
+      let entry = try root.removed.prepare(.place(id), label: label)
+      try source.moveContents(to: entry.folder("contents"))
+      try source.clearTemporaryCapture()
+      if id != PlaceBook.lake && FileManager.default.fileExists(atPath: source.directory.path) {
+        guard try Self.children(source.directory).isEmpty else { throw Failure.invalid }
+        try FileManager.default.removeItem(at: source.directory)
+      }
+      book.additional.removeAll { $0 == id }
+      if book.last == id { book.last = PlaceBook.lake }
+      try root.savePlaces(book)
+    }
+  }
+
+  private func clearTemporaryCapture() throws {
+    do {
+      try FileManager.default.removeItem(at: directory.appendingPathComponent("capture.m4a"))
+    } catch CocoaError.fileNoSuchFile {}
+  }
+
+  func recover(_ item: DeletedItem) throws {
+    try editingLibrary { root in
+      let entry = try root.checkedEntry(item)
+      let target = root.place(item.owner)
+      let fm = FileManager.default
+      switch item.info.kind {
+      case .place(let id):
+        var book = try root.places()
+        if id != PlaceBook.lake && id != PlaceBook.personal {
+          guard !book.ids.contains(id) else { throw Failure.invalid }
+          book.additional.append(id)
+        }
+        let files = try Self.children(target.directory)
+        guard files.isDisjoint(with: Self.localNames.filter { $0 != "visited" }) else {
+          throw Failure.invalid
+        }
+        if files.contains("visited") {
+          try fm.removeItem(at: target.directory.appendingPathComponent("visited"))
+        }
+        try entry.folder("contents").moveContents(to: target)
+        try root.savePlaces(book)
+      case .memories:
+        _ = try Self.inspect(entry.deltaURL, .room, item.owner)
+        let delta = try JSONDecoder().decode(
+          RemovedMemories.self, from: Data(contentsOf: entry.deltaURL))
+        try target.write(delta.restoring(into: target.room()))
+      case .envelope(let id):
+        guard try entry.moment(id).place == item.owner,
+          try !target.envelopes().contains(where: { $0.id == id })
+        else { throw Failure.invalid }
+        let name = try entry.entry(id).name
+        _ = try target.folder("Envelopes").protectedDirectory()
+        try fm.moveItem(
+          at: entry.mail.appendingPathComponent(name), to: target.mail.appendingPathComponent(name))
+      case .song(let id):
+        _ = try target.folder("Records").protectedDirectory()
+        try fm.moveItem(at: entry.sleeve(id), to: target.sleeve(id))
+      }
+      try fm.removeItem(at: entry.directory)
+    }
+  }
+
+  // Reuse the restore journal for multi-file edits. Only swap a validated sibling copy.
+  private func editingLibrary(_ edit: (ChairFile) throws -> Void) throws {
+    try withWorkspace {
+      _ = try protectedDirectory()
+      _ = try memoryInventory()
+      let fm = FileManager.default
+      try fm.copyItem(at: directory, to: staging.directory)
+      try edit(staging)
+      _ = try staging.memoryInventory()
+      _ = try staging.deletedItems()
+      try Task.checkCancellation()
+      try fm.moveItem(at: directory, to: previous)
+      do {
+        try fm.moveItem(at: staging.directory, to: directory)
+        try fm.moveItem(at: previous, to: workspace.folder("retired").directory)
+      } catch {
+        try recoverInterruptedRestore()
+        throw error
+      }
+    }
+  }
 }

@@ -22,7 +22,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - scrollUntilVisible:
     element: "Delete everything from this chair"
 - tapOn: "Delete everything from this chair"
-- assertVisible: ".*permanently deletes 1 letter.*"
+- assertVisible: ".*moves 1 letter.*"
 - tapOn: "Cancel"
 - tapOn: "Cancel"
 - tapOn: "Second chair"

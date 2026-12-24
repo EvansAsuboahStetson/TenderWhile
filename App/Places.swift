@@ -18,6 +18,15 @@ struct PlaceCard: Identifiable {
   var error = false
   var blocked = false
   var managingBackups = false
+  var managingMemories = false
+
+  func openMemories() {
+    current = nil
+    panel = nil
+    cards = []
+    arrival = nil
+    managingMemories = true
+  }
 
   func openBackups() {
     current = nil
@@ -131,7 +140,9 @@ struct PlacesHome: View {
       if let card = places.arrival {
         PlaceArrival(card: card) { places.arrival = nil }.id(card.id)
       }
-      if places.managingBackups {
+      if places.managingMemories {
+        MemoryManagement(places: places)
+      } else if places.managingBackups {
         BackupCenter(places: places)
       } else if places.blocked {
         VStack {
@@ -144,7 +155,11 @@ struct PlacesHome: View {
     .accessibilityHidden(phase != .active)
     .onAppear {
       places.reduced = still
-      if !places.managingBackups && places.current == nil && places.panel == nil { places.load() }
+      if !places.managingMemories && !places.managingBackups && places.current == nil
+        && places.panel == nil
+      {
+        places.load()
+      }
     }
     .onChange(of: still) { _, value in
       places.reduced = value

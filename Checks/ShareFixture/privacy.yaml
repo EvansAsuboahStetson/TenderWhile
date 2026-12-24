@@ -1,0 +1,33 @@
+# Dedicated empty simulator with Sample installed and the default sharing policy.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- launchApp
+- tapOn: "Tenderwhile.*"
+- tapOn: "Privacy"
+- tapOn: "Show in share sheet.*"
+- tapOn: "Place numbers"
+- tapOn: "Back"
+- launchApp:
+    appId: local.qa.ShareSample
+- tapOn: "Text"
+- waitForAnimationToEnd
+- tapOn:
+    point: "39%,75%"
+- assertVisible: "Leave in Place 1"
+- assertNotVisible: "Leave in Lake House"
+- tapOn: "Cancel"
+- launchApp
+- tapOn: "Tenderwhile.*"
+- tapOn: "Privacy"
+- tapOn: "Show in share sheet.*"
+- tapOn: "Off"
+- tapOn: "Back"
+- launchApp:
+    appId: local.qa.ShareSample
+- tapOn: "Text"
+- waitForAnimationToEnd
+- tapOn:
+    point: "39%,75%"
+- assertVisible: "Sharing is unavailable.*"
+- assertNotVisible: "Leave in .*"
+- assertNotVisible: "Example from the share sheet"

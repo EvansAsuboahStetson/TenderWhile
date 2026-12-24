@@ -30,7 +30,11 @@ import SwiftUI
   func finish(_ state: Envelope.State?) {
     guard let opened else { return }
     do {
-      if let state { try file.move(opened.id, to: state) } else { try file.removeMoment(opened.id) }
+      if let state {
+        try file.move(opened.id, to: state)
+      } else {
+        try file.recycleMoment(opened.id)
+      }
       self.opened = nil
       refresh()
     } catch { failed = true }

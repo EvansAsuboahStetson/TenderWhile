@@ -36,9 +36,9 @@ struct Tray: Codable, Equatable, Sendable {
     guard !items.isEmpty else {
       return "The tray will stay empty. Everything on the chair will stay."
     }
-    return "This will permanently delete "
+    return "This moves "
       + items.formatted(.list(type: .and))
-      + " from this phone. This can’t be undone. Everything on the chair will stay."
+      + " to Recently Deleted. Everything on the chair will stay."
   }
   var valid: Bool {
     (!empty || entries.isEmpty) && (draft?.valid ?? true) && entries.allSatisfy(\.valid)
@@ -100,5 +100,52 @@ enum TrayMotion {
     let t = min(1, max(0, fraction))
     if t < 0.38 { return sin(.pi * 0.5 * t / 0.38) }
     return 0.5 + 0.5 * cos(.pi * (t - 0.38) / 0.62)
+  }
+}
+
+public struct RemovedMemories: Codable, Sendable {
+  let chair: Chair
+  let writing: [UUID: [Int: String]]
+  let entries: [UnsentWords]
+  let draft: StoneNote?
+  public var label: String {
+    if chair != Chair() {
+      if chair.hasChosenSeat { return "Chair details and memories" }
+      if !chair.sheets.isEmpty { return "Photographs" }
+      if chair.day != nil { return "Meaningful date" }
+      return chair.words.first?.voice == nil ? "Letter" : "Voice note"
+    }
+    if !writing.isEmpty { return "Writing on a print" }
+    return entries.isEmpty ? "Stone draft" : "Stone entries"
+  }
+  public init?(before: RoomRecord, after: RoomRecord) {
+    guard before.valid, after.valid else { return nil }
+    chair = after.chair.removed(from: before.chair)
+    writing = after.chair.removedWriting(from: before.chair)
+    let ids = Set(after.tray.entries.map(\.id))
+    entries = before.tray.entries.filter { !ids.contains($0.id) }
+    // Keeping a draft converts it into a saved entry.
+    draft =
+      after.tray.draft == nil && after.tray.entries.count <= before.tray.entries.count
+      ? before.tray.draft : nil
+    if chair == Chair() && writing.isEmpty && entries.isEmpty && draft == nil { return nil }
+  }
+
+  public func restoring(into original: RoomRecord) throws -> RoomRecord {
+    var result = original
+    try result.chair.restore(chair, writing: writing)
+    try result.tray.restore(entries, draft: draft)
+    guard result.valid else { throw CocoaError(.fileWriteFileExists) }
+    return result
+  }
+}
+
+extension Tray {
+  fileprivate mutating func restore(_ saved: [UnsentWords], draft previous: StoneNote?) throws {
+    guard !saved.isEmpty || previous != nil else { return }
+    guard previous == nil || draft == nil else { throw Failure.invalidEntry }
+    empty = false
+    entries += saved
+    if let previous { draft = previous }
   }
 }

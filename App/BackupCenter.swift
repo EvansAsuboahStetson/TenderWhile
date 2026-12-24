@@ -107,7 +107,7 @@ struct BackupCenter: View {
         Button("Replace all places", role: .destructive) { restore() }
       } message: {
         Text(
-          "Current memories will be replaced, including anything saved since this backup. This cannot be undone. Save a separate backup first if you want to keep them."
+          "Current memories and Recently Deleted will be replaced, including anything saved since this backup. This cannot be undone. Save a separate backup first if you want to keep them."
         )
       }
     }
@@ -157,7 +157,7 @@ struct BackupCenter: View {
       }.accessibilityIdentifier("backup.restore")
     } footer: {
       Text(
-        "Backups are manual. Music library tracks are saved as references and may need reconnecting. Only saved changes are included."
+        "Backups are manual. Music library tracks are saved as references and may need reconnecting. Recently Deleted and privacy settings are excluded."
       )
     }
   }

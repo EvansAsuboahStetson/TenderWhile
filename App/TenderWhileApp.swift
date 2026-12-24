@@ -5,7 +5,7 @@ import SwiftUI
   @Environment(\.scenePhase) private var phase
   var body: some Scene {
     WindowGroup {
-      PlacesHome().overlay {
+      PrivateHome().overlay {
         if phase != .active { Color.black.ignoresSafeArea() }
       }
     }
@@ -663,6 +663,14 @@ struct VisitView: View {
             records.stop()
             places.openBackups()
           }
+          Button("Recently Deleted & Places") {
+            saveRoom()
+            guard !settingsFailure else { return }
+            visit.interrupt()
+            printFeedback.silence()
+            records.stop()
+            places.openMemories()
+          }.disabled(records.importing)
           Button("Privacy") { privacy = true }
           Button("Help") { visit.send(.help) }
           Button("Leave") { visit.send(.leave) }
@@ -1083,6 +1091,7 @@ struct VisitView: View {
     .sheet(isPresented: $privacy) {
       NavigationStack {
         List {
+          PrivacyControls()
           Text(
             "Backup & Restore lets you save an encrypted copy to Files. Anyone with the file and its password can open it. Keep the password separately."
           )
@@ -1090,7 +1099,7 @@ struct VisitView: View {
             "Places keep separate chairs, records, memories, stone notes, dates and room settings on this device. Our Songs stores imported copies, sleeve writing and pictures here. Apple Music plays through Apple’s player using a saved library reference. Anyone using the unlocked app can see place names and open each place."
           )
           Text(
-            "The share sheet shows place names. Anyone using the unlocked app can open envelopes. Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
+            "You can hide place names or turn off sharing. Anyone using the unlocked app can open envelopes. Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
           )
           Text(
             "Your chosen day stays on this device. Anyone using the unlocked app can inspect the clock. Optional reminders show Tenderwhile and a neutral message. Remove the date at the clock to cancel its reminder."
@@ -1162,7 +1171,7 @@ struct VisitView: View {
             "Tap a print on the table or in a saved memory to see its front. Choose Turn over to read, write or edit words on the back. Put collage away returns all the prints on that sheet to the drawer."
           )
           Text(
-            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Open Room settings to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away permanently deletes its entries and draft after confirmation. The chair stays separate."
+            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Open Room settings to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away moves its entries and draft to Recently Deleted after confirmation. The chair stays separate."
           )
           Text(
             "Open Room settings to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness. The room remembers your light, weather and lamp. Choose Automatic lamp in Room settings to let the light change its brightness again."

@@ -23,6 +23,7 @@ final class ShareController: UIViewController {
     host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(host.view)
     host.didMove(toParent: self)
+    guard !share.places.isEmpty else { return }
     guard let inputs = extensionContext?.inputItems as? [NSExtensionItem], inputs.count == 1,
       let input = inputs.first
     else {
@@ -145,6 +146,7 @@ final class ShareController: UIViewController {
 }
 
 private struct ShareView: View {
+  @State private var concealed = false
   @State private var finishLater = false
   let draft: ShareDraft
   let finish: (Bool) -> Void
@@ -155,8 +157,7 @@ private struct ShareView: View {
           Image(systemName: "envelope").font(.largeTitle).foregroundStyle(.orange.opacity(0.82))
             .accessibilityHidden(true)
           if draft.places.isEmpty || draft.saveError {
-            Text(
-              "Open TenderWhile to refresh your places, then try sharing again. Nothing was saved.")
+            Text("Sharing is unavailable. Check Privacy in TenderWhile. Nothing was saved.")
           } else if draft.failed {
             Text("Choose one photo, screenshot or thought of up to 1,000 characters.")
           } else if let content = draft.content {
@@ -217,6 +218,18 @@ private struct ShareView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(false) } }
       }
-    }.tint(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark)
+    }
+    // A UIKit-hosted extension has no SwiftUI app scene of its own.
+    .onReceive(NotificationCenter.default.publisher(for: .NSExtensionHostWillResignActive)) { _ in
+      concealed = true
+      draft.places = []
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .NSExtensionHostDidBecomeActive)) { _ in
+      draft.places = (try? MomentHandoff.choices()) ?? []
+      concealed = false
+    }
+    .accessibilityHidden(concealed)
+    .overlay { if concealed { Color.black.ignoresSafeArea() } }
+    .tint(.white).environment(\.colorScheme, .dark).preferredColorScheme(.dark)
   }
 }
