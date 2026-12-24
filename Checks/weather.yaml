@@ -1,9 +1,9 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - tapOn: "Just sit"
-- tapOn:
-    text: "Skip"
-    optional: true
+- extendedWaitUntil:
+    visible: "Quiet mode"
+    timeout: 20000
 - tapOn: "Weather.*"
 - tapOn: "Rain at Dusk"
 - tapOn: "Weather.*"
@@ -20,4 +20,6 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Weather.*"
 - tapOn: "Clear"
 - tapOn: "Back"
-- assertVisible: "Just sit"
+- extendedWaitUntil:
+    visible: "Just sit"
+    timeout: 20000

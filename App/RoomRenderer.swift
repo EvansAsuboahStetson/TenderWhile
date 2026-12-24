@@ -142,6 +142,9 @@ final class RoomRenderer {
         if buffer.status == .completed { Task { @MainActor in ready(walk) } }
       }
     }
+    #if DEBUG
+      FrameProbe.observe(command, surface: "room")
+    #endif
     command.present(drawable)
     command.commit()
   }

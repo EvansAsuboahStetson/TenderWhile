@@ -84,6 +84,9 @@ import SwiftUI
     enc.setFragmentBytes(&values, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     enc.endEncoding()
+    #if DEBUG
+      FrameProbe.observe(command, surface: "outdoor")
+    #endif
     command.present(drawable)
     command.commit()
   }

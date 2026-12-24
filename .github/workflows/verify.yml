@@ -1,0 +1,33 @@
+name: Verify TenderWhile
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check formatting, tests, assets and offline storage rules
+        run: sh Checks/verify.sh
+      - name: Build the simulator app and share extension
+        run: |
+          xcodebuild -project TenderWhile.xcodeproj -scheme TenderWhile \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Build the unsigned release for iPhone
+        run: |
+          xcodebuild -project TenderWhile.xcodeproj -scheme TenderWhile \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build

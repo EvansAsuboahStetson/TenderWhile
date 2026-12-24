@@ -52,6 +52,7 @@ struct VisitView: View {
   private func resetVisitControls() {
     records.stop()
     showingSongs = false
+    mail.cancelOpen()
     mail.opened = nil
     stoneSound = false
     slideSound = false
@@ -75,6 +76,7 @@ struct VisitView: View {
 
   private func changePhase(_ next: ScenePhase) {
     if next != .active {
+      mail.cancelOpen()
       records.pause()
       finishDeparture()
       saveRoom()
@@ -600,6 +602,7 @@ struct VisitView: View {
     }
     .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
     .onDisappear {
+      mail.cancelOpen()
       records.stop()
       weatherAudio.stop()
       surroundings.stop()
@@ -671,7 +674,7 @@ struct VisitView: View {
                 if let motion, !visit.motionPaused { Button("Recenter view") { motion.center() } }
               }
             }
-            windowOptions(illumination)
+            WindowOptions(visit: $visit, localSun: localSun, illumination: illumination)
           }
           Button("Backup & Restore") {
             saveRoom()
@@ -809,7 +812,7 @@ struct VisitView: View {
                 if !choosing {
                   HStack(spacing: 10) {
                     Menu {
-                      weatherOptions
+                      WeatherOptions(visit: $visit)
                     } label: {
                       Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)
                         .overlay(Circle().stroke(light.ink))
@@ -918,7 +921,7 @@ struct VisitView: View {
       } else if visit.place == .chair {
         GeometryReader { proxy in
           Menu {
-            windowOptions(illumination)
+            WindowOptions(visit: $visit, localSun: localSun, illumination: illumination)
           } label: {
             Color.clear.contentShape(Rectangle())
           }.accessibilityLabel("Window").accessibilityHint(
@@ -1229,90 +1232,6 @@ struct VisitView: View {
     }
   }
 
-  @ViewBuilder private func windowOptions(_ illumination: Illumination) -> some View {
-    Menu {
-      ForEach(Habitat.allCases, id: \.self) { habitat in
-        Button {
-          visit.send(.environment(habitat))
-        } label: {
-          if visit.preferences.environment == habitat {
-            Label(habitat.rawValue, systemImage: "checkmark")
-          } else {
-            Text(habitat.rawValue)
-          }
-        }
-      }
-    } label: {
-      Label("Environment", systemImage: "mountain.2")
-    }
-    if visit.place == .chair {
-      Toggle(
-        "Place sound",
-        isOn: Binding(
-          get: { visit.environmentAudio },
-          set: { if $0 != visit.environmentAudio { visit.send(.toggleEnvironmentSound) } }))
-    }
-    if visit.scene == nil && visit.preferences.lamp != nil {
-      Button("Automatic lamp") { visit.send(.automaticLamp) }
-    }
-    Menu {
-      weatherOptions
-    } label: {
-      Label("Weather", systemImage: "cloud")
-    }
-    Button {
-      visit.send(.lighting(nil))
-      #if DEBUG && targetEnvironment(simulator)
-        if CommandLine.arguments.contains("-sunStudy") { return }
-      #endif
-      localSun.update(active: true, ask: true)
-    } label: {
-      if visit.followsTime {
-        Label("Follow local time", systemImage: "checkmark")
-      } else {
-        Text("Follow local time")
-      }
-      if visit.followsTime, localSun.site != nil {
-        Text(illumination.phaseName)
-      } else {
-        Text(localSun.status)
-      }
-    }
-    ForEach(Light.allCases, id: \.self) { choice in
-      Button {
-        visit.send(.lighting(choice))
-      } label: {
-        if choice == visit.override && visit.weather == nil {
-          Label(choice.rawValue.capitalized, systemImage: "checkmark")
-        } else {
-          Text(choice.rawValue.capitalized)
-        }
-      }
-    }
-  }
-
-  @ViewBuilder private var weatherOptions: some View {
-    Button {
-      visit.send(.weather(nil))
-    } label: {
-      Label("Clear", systemImage: visit.weather == nil ? "checkmark" : "sun.max")
-    }
-    ForEach(Weather.allCases, id: \.self) { choice in
-      Button {
-        visit.send(.weather(choice))
-      } label: {
-        Label(choice.title, systemImage: visit.weather == choice ? "checkmark" : choice.icon)
-      }
-    }
-    Divider()
-    Toggle(
-      "Weather sound",
-      isOn: Binding(
-        get: { visit.weatherAudio },
-        set: { value in
-          if value != visit.weatherAudio { visit.send(.toggleWeatherAudio) }
-        }))
-  }
   private var stoneChoices: some View {
     VStack(spacing: 4) {
       if companion.unavailable {
