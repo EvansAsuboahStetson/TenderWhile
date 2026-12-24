@@ -13,7 +13,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Let it rest"
 - tapOn: "Open draft"
 - tapOn: "Discard draft"
-- assertVisible: "Only this draft.*"
+- assertVisible: "The saved draft.*"
 - tapOn: "Cancel"
 - assertVisible: "Temporary"
 - tapOn: "Discard draft"
@@ -21,7 +21,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "Write"
 - assertNotVisible: "Open draft"
 - tapOn: "Throw away"
-- assertVisible: ".*permanently delete 1 note.*"
+- assertVisible: ".*moves 1 note.*"
 - tapOn: "Cancel"
 - tapOn: "With this stone"
 - tapOn:

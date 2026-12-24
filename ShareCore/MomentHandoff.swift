@@ -35,8 +35,20 @@
       }
       guard status == errSecSuccess else { throw Failure.unavailable }
     }
+    static func privacy() throws -> PrivacyPolicy {
+      var request = query("privacy", "policy")
+      request[kSecReturnData as String] = true
+      var result: CFTypeRef?
+      let status = SecItemCopyMatching(request as CFDictionary, &result)
+      if status == errSecItemNotFound { return PrivacyPolicy() }
+      guard status == errSecSuccess, let data = result as? Data else { throw Failure.unavailable }
+      return try PropertyListDecoder().decode(PrivacyPolicy.self, from: data)
+    }
+    static func configure(_ policy: PrivacyPolicy) throws {
+      try write("privacy", "policy", PropertyListEncoder().encode(policy), replace: true)
+    }
     static func publish(_ places: [Destination]) throws {
-      if (try? choices()) == places { return }
+      let places = try privacy().visible(places)
       try write("places", "index", PropertyListEncoder().encode(places), replace: true)
     }
     static func choices() throws -> [Destination] {
@@ -46,7 +58,7 @@
       guard SecItemCopyMatching(q as CFDictionary, &result) == errSecSuccess,
         let data = result as? Data
       else { throw Failure.unavailable }
-      return try PropertyListDecoder().decode([Destination].self, from: data)
+      return try privacy().visible(PropertyListDecoder().decode([Destination].self, from: data))
     }
     static func deliver(_ item: Moment, to place: Destination) throws {
       guard item.place == place.id, item.valid, item.voice == nil, item.words == nil,

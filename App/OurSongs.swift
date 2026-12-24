@@ -46,7 +46,7 @@ import SwiftUI
   func remove() {
     stop()
     do {
-      try file.removeSong(current)
+      try file.recycleSong(current)
       records.removeAll { $0.id == current.id }
       if current.source == .instrumental { records.append(.included) }
       current = records.first { $0.id == RoomSong.included.id } ?? .included

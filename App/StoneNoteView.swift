@@ -218,7 +218,10 @@ struct StoneNoteView: View {
         if closing && model.tray.draft != nil {
           Text("Your earlier draft will stay with the stone.")
         } else if !closing {
-          Text("Only this draft will be lost. The stone and its saved entries will stay.")
+          Text(
+            model.tray.draft == nil
+              ? "Only these unsaved changes will be lost. Your saved entries will stay."
+              : "The saved draft moves to Recently Deleted. Unsaved edits will be lost.")
         }
       }
       .alert(

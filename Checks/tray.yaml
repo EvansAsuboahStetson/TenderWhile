@@ -15,7 +15,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "Record"
 - tapOn: "Back"
 - tapOn: "Throw away"
-- assertVisible: ".*permanently delete 1 note.*"
+- assertVisible: ".*moves 1 note.*"
 - takeScreenshot: throwWarning
 - tapOn: "Cancel"
 - tapOn: "With this stone"

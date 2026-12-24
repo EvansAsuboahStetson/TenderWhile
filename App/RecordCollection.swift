@@ -157,7 +157,7 @@ struct RecordCollection: View {
       Button("Cancel", role: .cancel) {}
     } message: {
       Text(
-        "This permanently deletes the saved note, picture and any imported copy. The original audio stays where it came from."
+        "The saved note, picture and any imported copy move to Recently Deleted. The original audio stays where it came from."
       )
     }
   }

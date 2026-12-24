@@ -51,3 +51,9 @@
 | TW-47 | Replace the store after confirmation and roll back failed or interrupted swaps | Tests/RecoveryTests.swift, docs/RECOVERY.md |
 | TW-48 | Backup & Restore, password confirmation, Files transfer, save date and destructive review | Tests/BackupSettingsTests.swift, Checks/backup.yaml, README.md |
 | TW-49 | Discard a stone draft independently and review chair contents before permanent deletion | Tests/DeletionSafetyTests.swift, Checks/discardDraft.yaml, Checks/chairDeletion.yaml, Checks/tray.yaml |
+| TW-50 | Opt-in device authentication before access and when changing the lock | App/PrivacyGate.swift, Tests/PrivacyTests.swift |
+| TW-51 | Immediate, one-minute or five-minute background lock | ShareCore/PrivacyPolicy.swift, Tests/PrivacyTests.swift |
+| TW-52 | Conceal the main window and modal presentations before snapshots | App/PrivacyGate.swift, docs/PRIVACY.md |
+| TW-53 | Hide destination names or pause sharing and recheck at delivery | ShareCore/MomentHandoff.swift, Checks/ShareFixture/privacy.yaml |
+| TW-54 | Remove an additional place or reset a built-in place and cancel reminders | Tests/RecentlyDeletedTests.swift, Checks/privacyRecovery.yaml |
+| TW-55 | Recover deleted material, reject conflicts and confirm permanent deletion | Tests/RecentlyDeletedTests.swift, App/MemoryManagement.swift |

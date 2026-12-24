@@ -73,8 +73,8 @@ public struct Chair: Codable, Equatable, Sendable {
     add(recordings, "recording")
     add(sheets.reduce(0) { $0 + $1.prints.count }, "print")
     add(sheets.reduce(0) { $0 + ($1.backs?.count ?? 0) }, "inscription")
-    return "This permanently deletes " + items.formatted(.list(type: .and))
-      + ". This can’t be undone. Everything with the stone will stay."
+    return "This moves " + items.formatted(.list(type: .and))
+      + " to Recently Deleted. Everything with the stone will stay."
   }
   mutating func putAway() {
     paperID = nil
@@ -160,4 +160,54 @@ protocol ChairStore {
   func room() throws -> RoomRecord
   func write(_ value: RoomRecord) throws
   func erase() throws
+}
+
+extension Chair {
+  // Keep only removed material. A deletion must not retain copies of unrelated memories.
+  func removed(from old: Chair) -> Chair {
+    var delta = Chair()
+    if name.isEmpty { delta.name = old.name }
+    if photo == nil { delta.photo = old.photo }
+    if day == nil { delta.day = old.day }
+    if !hasChosenSeat && old.isUnnamed { delta.choice = old.choice }
+    let ids = Set(words.map(\.id))
+    delta.words = old.words.filter { !ids.contains($0.id) }
+    let current = Dictionary(uniqueKeysWithValues: sheets.map { ($0.id, $0) })
+    let removed = old.sheets.filter { current[$0.id] == nil }
+    delta.collection = removed.isEmpty ? nil : removed
+    return delta
+  }
+
+  func removedWriting(from old: Chair) -> [UUID: [Int: String]] {
+    var removed = [UUID: [Int: String]]()
+    let current = Dictionary(uniqueKeysWithValues: sheets.map { ($0.id, $0) })
+    for sheet in old.sheets {
+      guard let next = current[sheet.id], let backs = sheet.backs else { continue }
+      for (index, text) in backs where next.back(index).isEmpty {
+        removed[sheet.id, default: [:]][index] = text
+      }
+    }
+    return removed
+  }
+
+  mutating func restore(_ delta: Chair, writing: [UUID: [Int: String]]) throws {
+    guard delta.name.isEmpty || name.isEmpty, delta.photo == nil || photo == nil,
+      delta.day == nil || day == nil, !delta.isUnnamed || !hasChosenSeat
+    else { throw Failure.invalid }
+    if !delta.name.isEmpty { name = delta.name }
+    if let image = delta.photo { photo = image }
+    if let date = delta.day { day = date }
+    if delta.isUnnamed { choice = delta.choice }
+    if !name.isEmpty || photo != nil { choice = nil }
+    words += delta.words
+    if !delta.sheets.isEmpty { collection = sheets + delta.sheets }
+    for (id, backs) in writing {
+      for (index, text) in backs {
+        guard let sheet = sheets.first(where: { $0.id == id }), sheet.back(index).isEmpty else {
+          throw Failure.invalid
+        }
+        try inscribe(text, sheet: id, index: index)
+      }
+    }
+  }
 }

@@ -102,7 +102,7 @@ import SwiftUI
   }
   private func commit(_ next: RoomRecord) throws {
     guard !unavailable else { throw CocoaError(.fileReadUnknown) }
-    try store.write(next)
+    try store.writeRecoverably(next)
     update(next)
   }
   private func update(_ value: RoomRecord) {
