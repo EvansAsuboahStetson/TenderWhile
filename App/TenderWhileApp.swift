@@ -656,6 +656,14 @@ struct VisitView: View {
             }
             windowOptions(illumination)
           }
+          Button("Backup & Restore") {
+            saveRoom()
+            guard !settingsFailure else { return }
+            visit.interrupt()
+            printFeedback.silence()
+            records.stop()
+            places.openBackups()
+          }
           Button("Privacy") { privacy = true }
           Button("Help") { visit.send(.help) }
           Button("Leave") { visit.send(.leave) }
@@ -1086,6 +1094,9 @@ struct VisitView: View {
     .sheet(isPresented: $privacy) {
       NavigationStack {
         List {
+          Text(
+            "Backup & Restore lets you save an encrypted copy to Files. Anyone with the file and its password can open it. Keep the password separately."
+          )
           Text(
             "Places keep separate chairs, records, memories, stone notes, dates and room settings on this device. Our Songs stores imported copies, sleeve writing and pictures here. Apple Music plays through Apple’s player using a saved library reference. Anyone using the unlocked app can see place names and open each place."
           )

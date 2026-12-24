@@ -427,3 +427,29 @@ Sharing normally leaves a closed envelope. Select Finish in TenderWhile before c
 Tap a sealed envelope and choose Break seal. The address uses the current chair name when available outside Just me. The envelope can go back into the drawer unopened. Paper sound shares the photograph sound switch and defaults off. Reduce Motion skips the lean, breeze, seal animation and paper feedback. Play voice note is always explicit. Add words or voice also works with earlier envelopes. Keep close and the drawer work as before.
 
 The app and extension built and passed signature verification with Xcode 27.2. All 87 tests passed via `sh Checks/verify.sh`. On the dedicated simulator the optional finish flow, editing, sealing and reopening passed. Run `MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test Checks/ShareFixture/finish.yaml` after establishing the Just me destination in the fixture above. A separate silent audio fixture verified manual play, stop, removal and resealing. Actual voice fidelity, permission denial, haptic timing and headphone routing require device checks.
+
+### Backup & Restore
+
+Open Tenderwhile, then Backup & Restore. This ends the current visit. Create
+backup saves all committed places together. Use a unique passphrase of at least
+15 characters and keep it somewhere safe. TenderWhile cannot reset it.
+Choose a location in Files outside the phone to protect against device loss.
+The last-save date is local to this installation. Backups are manual.
+
+Restore from Files opens a .tenderwhile file. Enter its password and tap Check
+backup to review the date and contents. Cancel leaves existing memories alone.
+Replace all places replaces the entire library, including Just me. Make a
+separate backup first. Set reminders again after restoring. Music library
+references can require reconnecting. See docs/RECOVERY.md for limits.
+
+For simulator checks use only a dedicated disposable simulator and a new
+fixture. Run Checks/backup.yaml after the following launch. The flow stops
+at the system save picker. Save in On My iPhone and select Restore from Files.
+Choose that exact test file. Try a wrong password first, then enter the sample
+password. Verify the review, cancel the alert, then confirm only on the isolated
+fixture. Tap Done and check the room. Never use a personal backup for this test.
+
+```sh
+xcrun simctl launch --terminate-running-process "$id" com.evansasuboah.tenderwhile.dev -chairQA -placesQA "$(uuidgen)" -previewReduceMotion
+MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$id" test --test-output-dir .build/settings Checks/backup.yaml
+```

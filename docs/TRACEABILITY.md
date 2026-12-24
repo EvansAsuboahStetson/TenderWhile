@@ -49,3 +49,4 @@
 | TW-45 | Export a password-protected archive and verify before publication | Tests/RecoveryTests.swift, docs/BACKUP-FORMAT.md |
 | TW-46 | Authenticate each frame, reconstruct and validate a private preview, bind confirmation to the reviewed file | Tests/RecoveryTests.swift |
 | TW-47 | Replace the store after confirmation and roll back failed or interrupted swaps | Tests/RecoveryTests.swift, docs/RECOVERY.md |
+| TW-48 | Backup & Restore, password confirmation, Files transfer, save date and destructive review | Tests/BackupSettingsTests.swift, Checks/backup.yaml, README.md |

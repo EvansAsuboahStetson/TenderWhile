@@ -34,8 +34,8 @@ optional file or prove that media will play.
 
 ## TW-45 through TW-47 · Encrypted recovery
 
-The storage API is internal. TW-48 will supply Files pickers, password entry,
-a summary and explicit confirmation. Use a stable root with edits, playback,
+TW-48 exposes the storage API through Backup & Restore. The screen replaces
+the visit until Done, then Places reloads its current store. Use a stable root with edits, playback,
 recording and write callbacks paused. The lock serializes backup operations
 and startup recovery only. Run expensive work off the UI thread.
 
@@ -63,8 +63,12 @@ Reconcile notification permissions and reminders before scheduling anything.
 
 ## Release checks
 
-The user interface must enforce a strong passphrase, repeat it on export
-and explain that a forgotten password cannot be recovered. Do not retain it.
+The create screen checks at least 15 characters after trimming outer whitespace,
+a maximum of 1,024 normalized UTF-8 bytes and a repeated match. The password
+is never persisted by TenderWhile. Backgrounding clears the input. After
+confirmation, a running replacement must finish or roll back before returning.
+The date under Backup & Restore records the last successful Files export from
+this installation. It cannot confirm the destination still exists or has synced.
 Allow space for a full staging copy and export. Rehearse low storage,
 interruption on real hardware, lock and unlock, queued shares, large libraries
 and a second-device restore. Validation checks stored structure and bytes,

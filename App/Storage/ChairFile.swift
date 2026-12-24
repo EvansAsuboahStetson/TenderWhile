@@ -766,6 +766,7 @@ extension ChairFile {
     guard url.isFileURL, !fm.fileExists(atPath: url.path),
       !path.hasPrefix(directory.resolvingSymlinksInPath().standardizedFileURL.path + "/"),
       !path.hasPrefix(workspace.directory.resolvingSymlinksInPath().standardizedFileURL.path + "/")
+        || path == transfer.directory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
     else { throw BackupError.invalidDestination }
     return try withWorkspace {
       #if os(iOS) && !SWIFT_PACKAGE
@@ -847,4 +848,69 @@ extension ChairFile {
       }
     }
   }
+}
+
+// Only the save date persists here. Never include picker URLs or passwords in the store.
+extension ChairFile {
+  private var transfer: ChairFile {
+    ChairFile(directory: workspace.directory.appendingPathComponent("transfer", isDirectory: true))
+  }
+
+  func clearTransfer() throws {
+    do { try FileManager.default.removeItem(at: transfer.directory) } catch CocoaError
+      .fileNoSuchFile
+    {}
+  }
+
+  func newExportURL() throws -> URL {
+    try clearTransfer()
+    let stamp = Date.now.formatted(.iso8601).replacingOccurrences(of: ":", with: "-")
+    _ = try workspace.protectedDirectory()
+    let folder = try transfer.protectedDirectory()
+    return folder.appendingPathComponent("TenderWhile-\(stamp).tenderwhile")
+  }
+
+  func recordExport(_ date: Date) throws {
+    try workspace.writeProtected(
+      date, to: workspace.directory.appendingPathComponent("last-export"))
+  }
+
+  func lastExport() -> Date? {
+    let url = workspace.directory.appendingPathComponent("last-export")
+    return try? JSONDecoder().decode(Date.self, from: Data(contentsOf: url))
+  }
+
+  #if os(iOS)
+    func importForPreview(_ source: URL) throws -> URL {
+      let scoped = source.startAccessingSecurityScopedResource()
+      defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+      try clearTransfer()
+      _ = try workspace.protectedDirectory()
+      let target = try transfer.protectedDirectory().appendingPathComponent("selected.tenderwhile")
+      var failure: NSError?
+      var result: Result<Void, Error>?
+      NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &failure) { url in
+        result = Result {
+          let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+          guard attrs[.type] as? FileAttributeType == .typeRegular,
+            let count = attrs[.size] as? Int, count <= 33 * 1024 * 1024 * 1024
+          else { throw BackupError.invalidDestination }
+          let input = try FileHandle(forReadingFrom: url)
+          defer { try? input.close() }
+          let prefix = try Self.readExactly(BackupCipher.magic.count, from: input)
+          guard prefix == BackupCipher.magic else { throw BackupError.damaged }
+          try Self.writeNew(target) { output in
+            try output.write(contentsOf: prefix)
+            try Self.stream(count - prefix.count) { length in
+              try output.write(contentsOf: Self.readExactly(length, from: input))
+            }
+          }
+        }
+      }
+      if let failure { throw failure }
+      guard let result else { throw BackupError.unavailable }
+      try result.get()
+      return target
+    }
+  #endif
 }
