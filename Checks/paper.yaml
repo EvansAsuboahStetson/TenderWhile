@@ -1,6 +1,6 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
-- tapOn: "Sit with me"
+- tapOn: "More ways to sit"
 - tapOn: "Go inside"
 - tapOn: "Leave some words"
 - inputText: "Example letter"

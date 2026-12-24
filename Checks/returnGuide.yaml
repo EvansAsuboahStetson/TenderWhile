@@ -1,0 +1,25 @@
+# Reopen the sample place from visitGuide.yaml, using the same -placesQA UUID.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertNotVisible: "Add a name or photo"
+- tapOn: "Remember"
+- assertVisible:
+    id: remember.item
+- tapOn: "All memories.*"
+- tapOn: "Voice notes"
+- assertVisible: "No matches in this place."
+- tapOn: "Show all memories"
+- assertVisible:
+    id: remember.item
+- tapOn: "Back"
+- tapOn: "Leave something"
+- tapOn: "Record a voice note.*"
+- assertVisible: "Record"
+- tapOn: "Back"
+- tapOn: "Set it down"
+- tapOn: "Help"
+- tapOn: "Sit with them"
+- assertVisible: "Choose the chair.*"
+- tapOn: "Back"
+- tapOn: "Just sit"
+- assertVisible: "Second chair"

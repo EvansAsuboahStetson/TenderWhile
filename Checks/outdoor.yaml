@@ -1,7 +1,7 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - assertVisible: "Just sit"
-- tapOn: "Sit with me"
+- tapOn: "More ways to sit"
 - assertVisible: "Go inside"
 - takeScreenshot: invitation
 - tapOn: "Sit outside"
@@ -15,7 +15,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Cancel"
 - tapOn: "I’m ready to go"
 - assertVisible: "Just sit"
-- tapOn: "Sit with me"
+- tapOn: "More ways to sit"
 - tapOn: "Sit outside"
 - assertVisible: "Light candle"
 - tapOn: "Play outdoor sound"

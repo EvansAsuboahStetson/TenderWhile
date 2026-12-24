@@ -1,7 +1,7 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - assertVisible: "Just sit"
-- tapOn: "Sit with me"
+- tapOn: "More ways to sit"
 - tapOn: "Go inside"
 - assertVisible: "Stay a little longer"
 - pressKey: Home

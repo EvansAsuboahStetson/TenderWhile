@@ -22,6 +22,7 @@ struct VisitView: View {
     #endif
   }
   @Environment(\.scenePhase) private var phase
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   private enum SceneControls { case visible, hidden, choices }
   @State private var controls = SceneControls.visible
@@ -176,26 +177,35 @@ struct VisitView: View {
   private var drawerProgress: Double {
     (drawerOpen || (landing && !closingPrint)) && !still ? 1 : 0
   }
-  @State private var foundDrawer = false
+  @State private var drawerMode = Memories.Mode.drawer
   @State private var privacy = false
   @State private var inspectingClock = false
   private var still: Bool { reduced || visit.motionPaused }
-  private func openDrawer() {
+  private func openDrawer() { presentDrawer(.drawer) }
+
+  private func presentDrawer(_ mode: Memories.Mode) {
     if companion.unavailable {
       editing = true
     } else {
-      foundDrawer = true
+      drawerMode = mode
       bringing = true
       withAnimation(still ? nil : .linear(duration: 1.08)) { drawerOpen = true }
     }
   }
-  private func closeDrawer(then action: Paper? = nil) {
+  private func closeDrawer(then action: Paper? = nil, stone: Bool = false) {
     guard drawerOpen else { return }
     withAnimation(still ? nil : .linear(duration: 1.02), completionCriteria: .removed) {
       drawerOpen = false
     } completion: {
       bringing = false
       paper = action
+      guard stone, visit.place == .room else { return }
+      visit.send(.hold)
+      switch companion.tray.noteRoute {
+      case .empty: restoring = true
+      case .resumeWriting: note = .write
+      case .record, .resumeVoice: note = .speak
+      }
     }
   }
 
@@ -627,6 +637,9 @@ struct VisitView: View {
             records.stop()
             places.browse()
           }
+          if visit.place == .room {
+            Button("Hold the stone") { visit.send(.hold) }
+          }
           if shareIssue {
             Button("Retry envelope delivery") { updateShares(collect: true) }
           }
@@ -675,15 +688,27 @@ struct VisitView: View {
           Button("Help") { visit.send(.help) }
           Button("Leave") { visit.send(.leave) }
         } label: {
-          HStack(spacing: 6) {
-            Text("Tenderwhile")
-            Image(systemName: "chevron.down").font(.caption)
+          if typeSize.isAccessibilitySize {
+            Image(systemName: "ellipsis.circle").font(.system(size: 28))
+              .frame(width: 48, height: 48)
+          } else {
+            HStack(spacing: 6) {
+              Text("Tenderwhile")
+              Image(systemName: "chevron.down").font(.caption)
+            }.frame(minHeight: 48)
           }
-          .frame(minHeight: 48)
         }.disabled(walking).accessibilityLabel("Tenderwhile").accessibilityValue(
           visit.followsTime && localSun.site != nil ? illumination.phaseName : light.rawValue)
         Spacer()
-        Button("Leave") { visit.send(.leave) }.frame(minWidth: 48, minHeight: 48)
+        Button {
+          visit.send(.leave)
+        } label: {
+          if typeSize.isAccessibilitySize {
+            Image(systemName: "rectangle.portrait.and.arrow.right").font(.system(size: 26))
+          } else {
+            Text("Leave")
+          }
+        }.frame(minWidth: 48, minHeight: 48).accessibilityLabel("Leave")
       }.padding(.horizontal, 18)
       GeometryReader { bounds in
         ScrollView {
@@ -712,23 +737,50 @@ struct VisitView: View {
                 height: max(
                   0,
                   bounds.size.height
-                    * (visit.place == .room ? 0.55 : (visit.scene == nil ? 0.62 : 0.48)) - 40)
+                    * (visit.place == .room
+                      ? (typeSize.isAccessibilitySize ? 0.16 : 0.57)
+                      : (visit.scene == nil ? 0.62 : 0.48)) - 40)
               ).allowsHitTesting(
                 false)
               if visit.place == .room {
-                Text("You’re free to\nmiss them here.")
-                  .font(.largeTitle.weight(.light))
-                  .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 30)
+                VStack(alignment: .leading, spacing: 4) {
+                  Text("You’re free to\nmiss them here.")
+                    .font(.largeTitle.weight(.light))
+                    .accessibilityAddTraits(.isHeader)
+                  if !companion.unavailable
+                    && companion.room.offersIntroduction(
+                      personal: mail.place == PlaceBook.personal, hasMail: !mail.items.isEmpty)
+                  {
+                    Button {
+                      showChairMenu = false
+                      editing = true
+                    } label: {
+                      Label("Add a name or photo", systemImage: "plus.circle")
+                        .frame(minHeight: 44)
+                    }.accessibilityHint("Optional. You can sit without setting anything up.")
+                  }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 30)
+                  .padding(.vertical, typeSize.isAccessibilitySize ? 14 : 0)
+                  .background {
+                    if typeSize.isAccessibilitySize {
+                      LinearGradient(
+                        colors: [
+                          light.wall.opacity(0), light.wall, light.wall, light.wall.opacity(0),
+                        ], startPoint: .top, endPoint: .bottom
+                      ).padding(.vertical, -60)
+                    }
+                  }
+                  .shadow(color: light.wall.opacity(0.7), radius: 3)
               }
             }
             Spacer(minLength: 0)
             if visit.place == .room {
-              ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { choices(light) }.fixedSize()
-                VStack { choices(light) }
+              if !bringing {
+                EntranceActions(
+                  chair: companion.chair, light: light, personal: mail.place == PlaceBook.personal,
+                  sit: startVisit, outside: sitOutside, inside: { together(.beside) },
+                  leave: { presentDrawer(.leave) }, remember: { presentDrawer(.remember) })
               }
-              TogetherMenu(
-                chair: companion.chair, selected: nil, outside: sitOutside, choose: together)
             } else {
               if walking {
                 // Keep the final step's hit target clear of Back as the controls change.
@@ -794,7 +846,7 @@ struct VisitView: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
-    .accessibilityHidden(quiet)
+    .accessibilityHidden(quiet || bringing)
     .opacity(quiet || bringing || openedPrint != nil || paper == .write ? 0 : 1)
     .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
     .statusBarHidden(quiet)
@@ -845,9 +897,9 @@ struct VisitView: View {
       }
     }
     .overlay {
-      if visit.place == .room {
+      if visit.place == .room && !typeSize.isAccessibilitySize {
         EntranceTargets(
-          hint: !foundDrawer, sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer
+          sit: startVisit, hold: { visit.send(.hold) }, drawer: openDrawer
         )
         .ignoresSafeArea()
       } else if visit.place == .chair {
@@ -881,7 +933,9 @@ struct VisitView: View {
           }
         ).ignoresSafeArea()
       }
-      if visit.place != .stone && !walking {
+      if visit.place != .stone && !walking
+        && !(visit.place == .room && typeSize.isAccessibilitySize)
+      {
         if visit.place == .room || visit.place == .chair {
           WindowClock(
             motion: motion, seated: visit.place == .chair, light: illumination,
@@ -971,10 +1025,12 @@ struct VisitView: View {
             feedback: printFeedback,
             writing: $writingBack, write: { closeDrawer(then: .write) },
             words: { closeDrawer(then: .drawer) }, close: { closeDrawer() },
-            preparingPictures: $preparingPictures
+            preparingPictures: $preparingPictures, mode: $drawerMode,
+            openNote: { closeDrawer(stone: true) }
           )
           .frame(maxHeight: 610).padding(.top, 90)
           .accessibilityElement(children: .contain)
+          .accessibilityAddTraits(.isModal)
           .accessibilityAction(.escape) { closeDrawer() }
           .transition(.opacity)
         }
@@ -1151,35 +1207,7 @@ struct VisitView: View {
         get: { visit.showingHelp }, set: { if !$0 && visit.showingHelp { visit.send(.back) } })
     ) {
       NavigationStack {
-        List {
-          Text(
-            "While seated inside, tap the music note to open Our Songs. Returning to the main room pauses music. Outside, tap the vinyl on the table to play or pause. Choose Our Songs to change the record. Tap the record to play or pause. Done keeps music playing during the visit. Choose Sit with me, then Sit outside or Go inside. Go inside walks you back to the indoor chair. Skip walk takes you straight to your seat in either direction. Outside, tap the candle to light it or put it out. Tap the view to bring back the controls. Outdoor sound starts off. When the controls fade, tap to stay, leave some words or walk back to the room. Change scenes in Room settings. Tap the window to choose weather or light. Weather sound stays off until you turn it on. Returning to the app silences it. Turn on Footsteps or stone sounds in Room settings for this visit. Pause stills the view and sound. Clear returns to your room light."
-          )
-          Text(
-            "Choose Switch places in the Tenderwhile menu to create a place or open Their Places. Choose how the app opens there. Change Environment in Room settings or at the window. Place sound is optional while seated. Just me has its own room."
-          )
-          Text(
-            "Tap the brass clock or choose A day that matters in About this chair. Save one date or set a single quiet reminder. Tap the clock again to change or remove it."
-          )
-          Text(
-            "While seated, turn your phone to look around. Tap the target to recenter. You can turn off Look around in Room settings."
-          )
-          Text(
-            "From another app, share one picture or selected text to TenderWhile. While seated, tap the envelope and break the seal. Choose Finish in TenderWhile when sharing to add words or your own voice before sealing. Photograph sound also controls paper sounds. Keep close leaves it within reach. Put away keeps it in the drawer. Tap the second chair to add a name or photograph. Tap again to choose whether to sit together, write, bring a memory or open About this chair. Touch and hold to edit. Tap blank paper to write, or a folded letter to read. Tap the brass drawer pull or portrait to bring a memory or revisit saved words and pictures."
-          )
-          Text(
-            "Tap a print on the table or in a saved memory to see its front. Choose Turn over to read, write or edit words on the back. Put collage away returns all the prints on that sheet to the drawer."
-          )
-          Text(
-            "Tap the stone to pick it up. You can lift your finger. Flick across the tray to watch it return. Open Room settings to change the slide and set-down sounds. Throw away leaves the tray empty until you ask for another stone. Tap the tray while seated to come back. Choose With this stone to read or play saved entries. Throwing the stone away moves its entries and draft to Recently Deleted after confirmation. The chair stays separate."
-          )
-          Text(
-            "Open Room settings to switch footstep sounds or change the room light. Tap the lamp to switch it on or off, or slide up and down on it to adjust brightness. The room remembers your light, weather and lamp. Choose Automatic lamp in Room settings to let the light change its brightness again."
-          )
-          Text(
-            "This room has no live support. If you are in immediate danger, contact local emergency services."
-          )
-        }.navigationTitle("Help")
+        VisitHelp().navigationTitle("Help")
           .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Back") { visit.send(.back) } }
             ToolbarItem(placement: .primaryAction) { Button("Leave") { visit.send(.leave) } }
@@ -1323,22 +1351,6 @@ struct VisitView: View {
   @ViewBuilder private var trayButtons: some View {
     Button("Slide across") { visit.send(.glide(1)) }.frame(minHeight: 44)
     Button("Throw away") { throwing = true }.frame(minHeight: 44).disabled(companion.unavailable)
-  }
-  @ViewBuilder private func choices(_ light: Light) -> some View {
-    pill(empty ? "Empty tray" : "Hold the stone", .hold, light, filled: true)
-    Button(action: startVisit) {
-      HStack(spacing: 6) {
-        Text("Just sit")
-        if !reduced {
-          Image(systemName: audible ? "speaker.wave.1" : "speaker.slash").font(.caption)
-            .accessibilityHidden(true)
-        }
-      }.padding(.horizontal, 23).padding(.vertical, 15).overlay(Capsule().stroke(light.ink))
-    }.accessibilityHint(
-      !reduced
-        ? (audible
-          ? "Walk to the chair with footsteps."
-          : "Footsteps are off. Change sound in Room settings.") : "")
   }
   private func pill(_ label: String, _ action: Visit.Action, _ light: Light, filled: Bool = false)
     -> some View
