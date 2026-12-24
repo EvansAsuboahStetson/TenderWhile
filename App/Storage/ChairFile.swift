@@ -361,8 +361,8 @@ extension ChairFile {
   import ShareCore
 #endif
 
-struct Envelope: Identifiable, Equatable {
-  enum State: String { case sealed, kept, drawer }
+struct Envelope: Identifiable, Equatable, Sendable {
+  enum State: String, Codable, Sendable { case sealed, kept, drawer }
   let id: UUID
   let date: Date
   let state: State
@@ -477,11 +477,18 @@ extension ChairFile {
 
 // A read-only list of committed files. Never use archive-provided paths for restoration.
 struct MemoryFile: Equatable, Sendable {
-  enum Kind: Sendable { case places, room, preferences, visited, sleeve, audio, envelope }
+  enum Kind: String, Codable, Sendable {
+    case places, room, preferences, visited, sleeve, audio, envelope
+  }
   let place: UUID?
   let kind: Kind
   let url: URL
   let bytes: Int
+  enum Detail: Equatable, Sendable {
+    case record(UUID, String?)
+    case envelope(Envelope)
+  }
+  var detail: Detail?
 }
 
 extension ChairFile {
@@ -507,6 +514,16 @@ extension ChairFile {
 
   // Call on the root store while writes are paused. The lake shares the root with the index.
   func memoryInventory() throws -> [MemoryFile] {
+    try indexedFiles().files
+  }
+
+  func backupPlan(created: Date, appVersion: String) throws -> BackupPlan {
+    let inventory = try indexedFiles()
+    return try BackupPlan(
+      places: inventory.places, files: inventory.files, created: created, appVersion: appVersion)
+  }
+
+  private func indexedFiles() throws -> (places: [UUID], files: [MemoryFile]) {
     var names = try Self.children(directory)
     var result = [MemoryFile]()
     if names.remove(indexURL.lastPathComponent) != nil {
@@ -520,7 +537,7 @@ extension ChairFile {
       let files = id == PlaceBook.lake ? names : try Self.children(store.directory)
       try store.inventory(id, files, into: &result)
     }
-    return result
+    return (book.ids, result)
   }
 
   private func inventory(_ id: UUID, _ files: Set<String>, into result: inout [MemoryFile]) throws {
@@ -563,12 +580,16 @@ extension ChairFile {
       var files = try Self.children(folder)
       let metadata = folder.appendingPathComponent("sleeve.json")
       guard files.remove(metadata.lastPathComponent) != nil else { throw Failure.invalid }
-      result.append(try Self.inspect(metadata, .sleeve, place))
+      var sleeveFile = try Self.inspect(metadata, .sleeve, place)
       let song = try readSong(id)
+      sleeveFile.detail = .record(id, nil)
+      if case .file(let format) = song.source { sleeveFile.detail = .record(id, format) }
+      result.append(sleeveFile)
       if case .file = song.source {
         let audio = try audioURL(song)
         guard files.remove(audio.lastPathComponent) != nil else { throw Failure.invalid }
-        let item = try Self.inspect(audio, .audio, place)
+        var item = try Self.inspect(audio, .audio, place)
+        item.detail = .record(id, nil)
         guard item.bytes <= RoomSong.maxSize else { throw Failure.invalid }
         result.append(item)
       }
@@ -584,7 +605,9 @@ extension ChairFile {
         throw Failure.invalid
       }
       let url = mail.appendingPathComponent(entry.name)
-      result.append(try Self.inspect(url, .envelope, place))
+      var file = try Self.inspect(url, .envelope, place)
+      file.detail = .envelope(entry)
+      result.append(file)
       let item = try JSONDecoder().decode(Moment.self, from: Data(contentsOf: url))
       guard item.valid, item.id == entry.id, item.date == entry.date, item.place == place else {
         throw Failure.invalid
