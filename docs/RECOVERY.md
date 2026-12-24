@@ -32,24 +32,40 @@ missing or oversized local tracks stop the audit. No automatic repair or deletio
 The checks verify structure and file sizes. They cannot detect every missing
 optional file or prove that media will play.
 
-## Proposed recovery sequence for later milestones
+## TW-45 through TW-47 · Encrypted recovery
 
-1. Coordinate the app and share extension. Drain pending shares, pause mutations
-   and define a cutoff so later shares stay queued. Resolve unsaved edits.
-2. Inventory once, then stage a consistent protected snapshot. Avoid loading the
-   whole library at once. Release the write pause as soon as staging is complete.
-3. Define a versioned manifest with typed identifiers and lengths. Never put
-   absolute paths into it. Use a reviewed authenticated encryption format.
-   Verify the exported file before reporting success.
-4. Restore to a separate protected location. Bound sizes and counts, reject
-   unsupported versions, duplicate identities and path escapes. Authenticate
-   before trusting content. Rebuild paths from validated identifiers.
-5. Run the inventory against staging, compare with the manifest and show a
-   summary before replacement. Keep the live store intact on any failure.
-6. Make replacement restartable with rollback. Retain the previous store until
-   checks after reopening succeed. Reconcile queued shares without discarding
-   deliveries for places absent from the restored archive.
+The storage API is internal. TW-48 will supply Files pickers, password entry,
+a summary and explicit confirmation. Use a stable root with edits, playback,
+recording and write callbacks paused. The lock serializes backup operations
+and startup recovery only. Run expensive work off the UI thread.
 
-Before shipping, test wrong passwords, interrupted writes and swaps, low space,
-old archives, large libraries, concurrent shares, locked devices and recovery
-on a second phone. A successful inventory alone does not establish recoverability.
+1. Call exportBackup with a new app-owned local file outside the store. The
+   iOS adapter collects available shares before inventory. Later shares queue
+   in the Keychain. Keep writes paused through export. The adapter encrypts
+   each inventory file in order, reads the result into protected staging,
+   compares the inventory and ciphertext fingerprint, then moves the verified
+   file to its destination. Publishing to a Files provider is a separate step.
+2. Call validateBackup for an authenticated preview. This rebuilds and checks
+   an isolated store, then discards staging. It never promotes that store.
+3. Explain that restore replaces all places. After confirmation pass the
+   returned preview to restoreBackup. The archive must validate again and
+   match the exact reviewed bytes. Rebuild the active views after success.
+4. The old directory moves to previous before incoming becomes live.
+   Reopen the new library and compare its inventory. Only a successful check
+   allows previous to become retired. Failure or startup with previous still
+   present rolls back. A cleanup failure can leave protected scratch data
+   until the next successful cleanup. This is not a permanent undo feature.
+
+The restore carries forward the local share-ready marker. No credentials
+or queued shares are imported from the archive. Refresh destinations after
+restore. Shares for unavailable destinations remain queued for resolution.
+Reconcile notification permissions and reminders before scheduling anything.
+
+## Release checks
+
+The user interface must enforce a strong passphrase, repeat it on export
+and explain that a forgotten password cannot be recovered. Do not retain it.
+Allow space for a full staging copy and export. Rehearse low storage,
+interruption on real hardware, lock and unlock, queued shares, large libraries
+and a second-device restore. Validation checks stored structure and bytes,
+not audio playback, image rendering or external music availability.

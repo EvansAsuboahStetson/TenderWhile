@@ -23,6 +23,7 @@ struct PlaceCard: Identifiable {
 
   func load() {
     do {
+      try root.recoverInterruptedRestore()
       book = try root.places()
       try? root.syncShares(collect: true)
       blocked = false
