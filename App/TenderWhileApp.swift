@@ -90,7 +90,8 @@ struct VisitView: View {
     }
     guard let awaySince else { return }
     let editingDraft =
-      mail.editing || editing || paper == .write || note != nil || preparingPictures || writingBack
+      mail.editing || editing || thingsPanel != nil || paper == .write || note != nil
+      || preparingPictures || writingBack
       || inspectingClock
     var transaction = Transaction(animation: nil)
     transaction.disablesAnimations = true
@@ -232,6 +233,7 @@ struct VisitView: View {
       bringing = false
     }
   }
+  @State private var thingsPanel: ThingsPanel?
   @State private var editing = false
   @State private var glideAfterNote = false
   @State private var note: NoteKind?
@@ -513,7 +515,8 @@ struct VisitView: View {
     }
     .onChange(
       of: visit.soundscape(
-        active: phase == .active && places.panel == nil && !editing && !inspectingClock
+        active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
+          && !inspectingClock
           && paper == nil && !bringing && mail.opened == nil),
       initial: true
     ) {
@@ -522,7 +525,8 @@ struct VisitView: View {
     }
     .onChange(
       of: visit.environmentSound(
-        active: phase == .active && places.panel == nil && !editing && !inspectingClock
+        active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
+          && !inspectingClock
           && paper == nil && !bringing && mail.opened == nil), initial: true
     ) { _, choice in
       surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
@@ -651,6 +655,10 @@ struct VisitView: View {
           }
           if shareIssue {
             Button("Retry envelope delivery") { updateShares(collect: true) }
+          }
+          if visit.place == .room || (visit.place == .chair && visit.scene == nil) {
+            Button("Their Things", systemImage: "shippingbox") { thingsPanel = ThingsPanel() }
+              .disabled(companion.unavailable)
           }
           Menu("Room settings") {
             if visit.place == .stone {
@@ -932,6 +940,7 @@ struct VisitView: View {
         }.ignoresSafeArea()
         ChairTarget(
           motion: motion, scene: visit.scene, chair: companion.chair,
+          things: companion.room.things, inspect: { thingsPanel = ThingsPanel(item: $0) },
           paper: {
             if companion.unavailable {
               editing = true
@@ -1068,7 +1077,8 @@ struct VisitView: View {
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,
         ambience: visit.ambience(
-          active: phase == .active && places.panel == nil && !editing && !inspectingClock
+          active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
+            && !inspectingClock
             && paper == nil && !bringing
             && openedPrint == nil,
           reduced: reduced),
@@ -1159,6 +1169,11 @@ struct VisitView: View {
     .fullScreenCover(isPresented: $inspectingClock) {
       DayView(
         model: companion, habitat: visit.preferences.environment, light: illumination, still: still)
+    }
+    .sheet(item: $thingsPanel) { panel in
+      TheirThings(
+        model: companion, panel: panel, habitat: visit.preferences.environment,
+        illumination: illumination)
     }
     .sheet(isPresented: $privacy) {
       NavigationStack {

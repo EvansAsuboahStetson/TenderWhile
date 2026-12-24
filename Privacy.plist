@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Photograph a belonging to place in your room. The picture stays on this device unless you export a backup.</string>
   <key>NSFaceIDUsageDescription</key>
   <string>Unlock your private places and memories in TenderWhile.</string>
   <key>UTExportedTypeDeclarations</key>

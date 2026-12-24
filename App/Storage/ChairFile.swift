@@ -62,7 +62,7 @@ struct ChairFile: Sendable {
     case 1:
       let details = try decoder.decode(Original.self, from: data).chair
       chair = Chair(name: details.name, photo: details.photo)
-    case let version where (3...7).contains(version):
+    case let version where (3...8).contains(version):
       let room =
         try version == 3
         ? RoomRecord.previous(data) : decoder.decode(RoomRecord.self, from: data).upgraded()
