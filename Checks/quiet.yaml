@@ -1,6 +1,6 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
-- tapOn: "Sit with me"
+- tapOn: "More ways to sit"
 - tapOn: "Go inside"
 - extendedWaitUntil:
     visible:
@@ -29,4 +29,4 @@ appId: com.evansasuboah.tenderwhile.dev
 - extendedWaitUntil:
     visible: "Just sit"
     timeout: 30000
-- assertVisible: "Sit with me"
+- assertVisible: "More ways to sit"

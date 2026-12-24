@@ -1,7 +1,7 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - tapOn:
-    text: "Sit with me"
+    text: "More ways to sit"
     waitToSettleTimeoutMs: 100
 - tapOn:
     text: "Sit outside"

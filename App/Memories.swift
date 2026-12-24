@@ -13,6 +13,15 @@ struct Memories: View {
   let words: () -> Void
   let close: () -> Void
   @Binding var preparingPictures: Bool
+  enum Mode: String {
+    case drawer = "Bring a memory"
+    case leave = "Leave something"
+    case remember = "Remember"
+  }
+  @Binding var mode: Mode
+  let openNote: () -> Void
+  @State private var opened: MemoryRow?
+  @State private var filter: MemoryFilter = .all
   @Environment(\.scenePhase) private var phase
   @State private var picking = false
   @State private var picks: [PhotosPickerItem] = []
@@ -42,100 +51,130 @@ struct Memories: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 20) {
-          if prints.isEmpty && !loading {
-            EnvelopeShelf(mail: mail)
-            Button(action: write) {
-              option("Written card", "Face down until you open it.", "envelope")
+        if mode == .remember {
+          RememberList(
+            rows: model.room.memories(envelopes: mail.items.map { ($0.id, $0.date) }),
+            filter: $filter, add: { mode = .leave }
+          ) { row in
+            switch row.kind {
+            case .letter, .stone, .recording, .chairVoice: opened = row
+            case .photos: selected = model.chair.sheets.first { $0.id == row.source }
+            case .envelope:
+              if let item = mail.items.first(where: { $0.id == row.source }) { mail.open(item) }
             }
           }
-          Button {
-            picking = true
-          } label: {
-            option(
-              prints.isEmpty ? "Photos" : "Change pictures",
-              "Choose 1–4 pictures in the order you want.", "photo.on.rectangle.angled")
-          }.disabled(loading)
-            .photosPicker(
-              isPresented: $picking, selection: $picks, maxSelectionCount: 4,
-              selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current)
-          #if DEBUG && targetEnvironment(simulator)
-            if prints.isEmpty && CommandLine.arguments.contains("-chairQA")
-              && CommandLine.arguments.contains("-memoryQA")
-            {
-              HStack {
-                Button("Sample photograph") {
-                  Task {
-                    if let source = Light.outlook[.dusk]?.jpegData(compressionQuality: 0.5),
-                      let copy = try? await ChairPhoto.thumbnail(source)
-                    {
-                      prints = [copy]
-                    }
-                  }
+        } else {
+          VStack(alignment: .leading, spacing: 20) {
+            if prints.isEmpty && !loading {
+              if mode == .drawer { EnvelopeShelf(mail: mail) }
+              Button(action: write) {
+                option(
+                  mode == .leave ? "Write a letter" : "Written card",
+                  "Face down until you open it.", "envelope")
+              }
+            }
+            Button {
+              picking = true
+            } label: {
+              option(
+                prints.isEmpty ? "Photos" : "Change pictures",
+                "Choose 1–4 pictures in the order you want.", "photo.on.rectangle.angled")
+            }.disabled(loading)
+              .photosPicker(
+                isPresented: $picking, selection: $picks, maxSelectionCount: 4,
+                selectionBehavior: .ordered, matching: .images, preferredItemEncoding: .current)
+            if mode == .leave && prints.isEmpty && !loading {
+              Button(action: openNote) {
+                switch model.tray.noteRoute {
+                case .record: option("Record a voice note", "Keep it with the stone.", "mic")
+                case .empty:
+                  option("Bring back the stone", "Return to the tray to record a note.", "circle")
+                case .resumeWriting, .resumeVoice:
+                  option(
+                    "Open stone draft", "Finish your draft before recording another note.", "pencil"
+                  )
                 }
-                Button("Sample prints") {
-                  Task {
-                    var copies: [Data] = []
-                    for light in Light.allCases {
-                      if let source = Light.outlook[light]?.jpegData(compressionQuality: 0.5),
-                        let data = try? await ChairPhoto.thumbnail(source)
+              }
+              ShareInstructions()
+            }
+            #if DEBUG && targetEnvironment(simulator)
+              if prints.isEmpty && CommandLine.arguments.contains("-chairQA")
+                && CommandLine.arguments.contains("-memoryQA")
+              {
+                HStack {
+                  Button("Sample photograph") {
+                    Task {
+                      if let source = Light.outlook[.dusk]?.jpegData(compressionQuality: 0.5),
+                        let copy = try? await ChairPhoto.thumbnail(source)
                       {
-                        copies.append(data)
+                        prints = [copy]
                       }
                     }
-                    prints = copies
+                  }
+                  Button("Sample prints") {
+                    Task {
+                      var copies: [Data] = []
+                      for light in Light.allCases {
+                        if let source = Light.outlook[light]?.jpegData(compressionQuality: 0.5),
+                          let data = try? await ChairPhoto.thumbnail(source)
+                        {
+                          copies.append(data)
+                        }
+                      }
+                      prints = copies
+                    }
                   }
                 }
               }
+            #endif
+            if loading { ProgressView("Preparing prints…") }
+            if loadError {
+              Text("One of these pictures couldn’t be opened. Try choosing again.")
             }
-          #endif
-          if loading { ProgressView("Preparing prints…") }
-          if loadError {
-            Text("One of these pictures couldn’t be opened. Try choosing again.")
-          }
-          if !prints.isEmpty {
-            PrintPreview(prints: prints)
-            Text(
-              "Anyone who opens the unlocked room can see face-up prints. Small copies stay on this device. Nothing is sent."
-            )
-            .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
-            Button("Leave face up") { save { try model.bring(prints, onTable: true) } }
-              .buttonStyle(.borderedProminent).tint(.brown).controlSize(.large)
-            Button("Keep in drawer") { save { try model.bring(prints, onTable: false) } }
-              .frame(minHeight: 44)
-          } else if model.chair.hasKeepsakes && !loading {
-            Divider()
-            Text("In the drawer").font(.system(.title2, design: .serif))
-            if !model.chair.words.isEmpty {
-              Button(action: words) {
-                Label("Words I’ve left", systemImage: "envelope.open").frame(minHeight: 44)
+            if !prints.isEmpty {
+              PrintPreview(prints: prints)
+              Text(
+                "Anyone who opens the unlocked room can see face-up prints. Small copies stay on this device. Nothing is sent."
+              )
+              .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
+              Button("Leave face up") { save { try model.bring(prints, onTable: true) } }
+                .buttonStyle(.borderedProminent).tint(.brown).controlSize(.large)
+              Button("Keep in drawer") { save { try model.bring(prints, onTable: false) } }
+                .frame(minHeight: 44)
+            } else if mode == .drawer && model.chair.hasKeepsakes && !loading {
+              Divider()
+              Text("In the drawer").font(.system(.title2, design: .serif))
+              if !model.chair.words.isEmpty {
+                Button(action: words) {
+                  Label("Words I’ve left", systemImage: "envelope.open").frame(minHeight: 44)
+                }
+              }
+              ForEach(model.chair.sheets) { sheet in
+                Button {
+                  selected = sheet
+                } label: {
+                  HStack(spacing: 14) {
+                    Image(systemName: "photo.stack")
+                    VStack(alignment: .leading, spacing: 4) {
+                      Text(sheet.date, format: .dateTime.month().day().year().hour().minute())
+                      Text(
+                        (sheet.prints.count == 1 ? "1 print · " : "\(sheet.prints.count) prints · ")
+                          + (sheet.id == model.chair.tableSheet?.id
+                            ? "On the table" : "In the drawer")
+                      )
+                      .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption)
+                  }.frame(minHeight: 50).contentShape(Rectangle())
+                }.accessibilityIdentifier("savedCollage")
               }
             }
-            ForEach(model.chair.sheets) { sheet in
-              Button {
-                selected = sheet
-              } label: {
-                HStack(spacing: 14) {
-                  Image(systemName: "photo.stack")
-                  VStack(alignment: .leading, spacing: 4) {
-                    Text(sheet.date, format: .dateTime.month().day().year().hour().minute())
-                    Text(
-                      (sheet.prints.count == 1 ? "1 print · " : "\(sheet.prints.count) prints · ")
-                        + (sheet.id == model.chair.tableSheet?.id
-                          ? "On the table" : "In the drawer")
-                    )
-                    .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
-                  }
-                  Spacer()
-                  Image(systemName: "chevron.right").font(.caption)
-                }.frame(minHeight: 50).contentShape(Rectangle())
-              }.accessibilityIdentifier("savedCollage")
-            }
-          }
-        }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+          }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+        }
       }
       .background(lining).toolbarBackground(.hidden, for: .navigationBar)
-      .navigationTitle("Bring a memory").navigationBarTitleDisplayMode(.inline)
+      .navigationTitle(mode.rawValue).navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { close() } } }
       .navigationDestination(item: $selected) { sheet in
         detail(sheet)
@@ -172,6 +211,12 @@ struct Memories: View {
     }
     .onChange(of: picking || loading || !prints.isEmpty || !picks.isEmpty) { _, active in
       preparingPictures = active
+    }
+    .fullScreenCover(item: $opened) { row in
+      WordsArchive(
+        stone: row.kind == .stone || row.kind == .recording,
+        model: model, opened: row.source
+      ) { opened = nil }
     }
     .onDisappear { preparingPictures = false }
     .task(id: picks) {

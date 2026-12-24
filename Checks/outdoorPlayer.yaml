@@ -1,6 +1,6 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
-- tapOn: "Sit with me"
+- tapOn: "More ways to sit"
 - assertVisible: "Go inside"
 - tapOn:
     text: "Sit outside"

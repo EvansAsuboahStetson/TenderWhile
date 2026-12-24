@@ -1,0 +1,24 @@
+# Launch an isolated simulator with -chairQA -placesQA <new UUID> -previewReduceMotion.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- assertVisible: "Just sit"
+- tapOn: "Add a name or photo"
+- assertVisible: "Who is this chair for.*"
+- tapOn: "Cancel"
+- tapOn: "Remember"
+- assertVisible: "Your memories will be here."
+- tapOn: "Leave a first memory"
+- tapOn: "Share from another app.*"
+- scrollUntilVisible:
+    element: "In Photos or another app.*"
+- scrollUntilVisible:
+    element: "Write a letter.*"
+    direction: UP
+- tapOn: "Write a letter.*"
+- inputText: "Sample letter"
+- waitForAnimationToEnd
+- tapOn: "Leave here"
+- tapOn: "Remember"
+- tapOn:
+    id: "remember.item"
+- assertVisible: "Sample letter"

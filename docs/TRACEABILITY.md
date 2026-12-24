@@ -57,3 +57,9 @@
 | TW-53 | Hide destination names or pause sharing and recheck at delivery | ShareCore/MomentHandoff.swift, Checks/ShareFixture/privacy.yaml |
 | TW-54 | Remove an additional place or reset a built-in place and cancel reminders | Tests/RecentlyDeletedTests.swift, Checks/privacyRecovery.yaml |
 | TW-55 | Recover deleted material, reject conflicts and confirm permanent deletion | Tests/RecentlyDeletedTests.swift, App/MemoryManagement.swift |
+| TW-56 | Optional chair setup on an empty place, no setup required | Room/MemoryRow.swift, Tests/VisitGuideTests.swift, Checks/visitGuide.yaml |
+| TW-57 | Sitting, leaving something and remembering from the entrance | App/VisitGuide.swift, Checks/returnGuide.yaml |
+| TW-58 | Place-specific dated list and type filters with direct access to saved items | App/Memories.swift, Tests/VisitGuideTests.swift |
+| TW-59 | Contextual share instructions that respect sharing and lock choices | App/VisitGuide.swift, Checks/visitGuide.yaml |
+| TW-60 | Short expandable help topics | App/VisitGuide.swift, Checks/returnGuide.yaml |
+| TW-61 | Adaptive actions, VoiceOver hints, larger text, contrast and reduced motion | App/VisitGuide.swift, App/TenderWhileApp.swift, Checks/visitGuide.yaml |
