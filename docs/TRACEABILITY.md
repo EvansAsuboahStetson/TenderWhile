@@ -45,3 +45,4 @@
 | TW-41 | Share one ordinary moment to a chosen place while the app is closed. Keep it sealed at either seat, put it away, reopen or explicitly delete. | Tests/EnvelopeTests.swift, Checks/ShareFixture/envelopes.yaml, device share review pending |
 | TW-42 | Open a named envelope deliberately, finish a shared draft with optional words and voice, preserve older envelopes and keep playback manual | Tests/EnvelopeTests.swift, Checks/ShareFixture/finish.yaml, Checks/ShareFixture/envelopes.yaml |
 | TW-43 | Inventory committed memories by place without changing saved data. Reject incomplete or inconsistent records. | Tests/InventoryTests.swift, docs/RECOVERY.md |
+| TW-44 | Define the versioned inner backup header, typed entries and ordered payload lengths. Preserve ownership and reject unsupported versions. | Tests/BackupFormatTests.swift, docs/BACKUP-FORMAT.md |
