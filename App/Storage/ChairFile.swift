@@ -474,3 +474,122 @@ extension ChairFile {
     }
   }
 #endif
+
+// A read-only list of committed files. Never use archive-provided paths for restoration.
+struct MemoryFile: Equatable, Sendable {
+  enum Kind: Sendable { case places, room, preferences, visited, sleeve, audio, envelope }
+  let place: UUID?
+  let kind: Kind
+  let url: URL
+  let bytes: Int
+}
+
+extension ChairFile {
+  private static func children(_ folder: URL) throws -> Set<String> {
+    let fm = FileManager.default
+    let attributes: [FileAttributeKey: Any]
+    do {
+      attributes = try fm.attributesOfItem(atPath: folder.path)
+    } catch CocoaError.fileReadNoSuchFile { return [] }
+    guard attributes[.type] as? FileAttributeType == .typeDirectory else { throw Failure.invalid }
+    return Set(try fm.contentsOfDirectory(atPath: folder.path)).subtracting([".DS_Store"])
+  }
+
+  private static func inspect(_ url: URL, _ kind: MemoryFile.Kind, _ place: UUID?) throws
+    -> MemoryFile
+  {
+    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+    guard attributes[.type] as? FileAttributeType == .typeRegular,
+      let bytes = attributes[.size] as? Int, bytes > 0
+    else { throw Failure.invalid }
+    return MemoryFile(place: place, kind: kind, url: url, bytes: bytes)
+  }
+
+  // Call on the root store while writes are paused. The lake shares the root with the index.
+  func memoryInventory() throws -> [MemoryFile] {
+    var names = try Self.children(directory)
+    var result = [MemoryFile]()
+    if names.remove(indexURL.lastPathComponent) != nil {
+      result.append(try Self.inspect(indexURL, .places, nil))
+    }
+    let book = try places()
+    names.remove("share-ready")
+    for id in book.ids where id != PlaceBook.lake { names.remove(id.uuidString) }
+    for id in book.ids {
+      let store = place(id)
+      let files = id == PlaceBook.lake ? names : try Self.children(store.directory)
+      try store.inventory(id, files, into: &result)
+    }
+    return result
+  }
+
+  private func inventory(_ id: UUID, _ files: Set<String>, into result: inout [MemoryFile]) throws {
+    var remaining = files
+    remaining.remove("capture.m4a")
+    if remaining.remove(file.lastPathComponent) != nil {
+      result.append(try Self.inspect(file, .room, id))
+      _ = try room()
+    }
+    if remaining.remove(atmosphere.lastPathComponent) != nil {
+      result.append(try Self.inspect(atmosphere, .preferences, id))
+      _ = try loadPreferences()
+    }
+    if id == PlaceBook.personal, remaining.remove("visited") != nil {
+      let marker = directory.appendingPathComponent("visited")
+      result.append(try Self.inspect(marker, .visited, id))
+      guard try JSONDecoder().decode(Bool.self, from: Data(contentsOf: marker)) else {
+        throw Failure.invalid
+      }
+    }
+    if remaining.remove(collection.lastPathComponent) != nil {
+      try inventoryRecords(id, into: &result)
+    }
+    if remaining.remove(mail.lastPathComponent) != nil {
+      try inventoryEnvelopes(id, into: &result)
+    }
+    // An unknown or unindexed file could be a memory from another release.
+    guard remaining.isEmpty else { throw Failure.invalid }
+  }
+
+  private func inventoryRecords(_ place: UUID, into result: inout [MemoryFile]) throws {
+    for name in try Self.children(collection).sorted() {
+      // addSong commits a sleeve by renaming a hidden UUID directory.
+      if name.hasPrefix("."), UUID(uuidString: String(name.dropFirst())) != nil {
+        _ = try Self.children(collection.appendingPathComponent(name))
+        continue
+      }
+      guard let id = UUID(uuidString: name), id.uuidString == name else { throw Failure.invalid }
+      let folder = sleeve(id)
+      var files = try Self.children(folder)
+      let metadata = folder.appendingPathComponent("sleeve.json")
+      guard files.remove(metadata.lastPathComponent) != nil else { throw Failure.invalid }
+      result.append(try Self.inspect(metadata, .sleeve, place))
+      let song = try readSong(id)
+      if case .file = song.source {
+        let audio = try audioURL(song)
+        guard files.remove(audio.lastPathComponent) != nil else { throw Failure.invalid }
+        let item = try Self.inspect(audio, .audio, place)
+        guard item.bytes <= RoomSong.maxSize else { throw Failure.invalid }
+        result.append(item)
+      }
+      guard files.isEmpty else { throw Failure.invalid }
+    }
+  }
+
+  private func inventoryEnvelopes(_ place: UUID, into result: inout [MemoryFile]) throws {
+    var names = try Self.children(mail)
+    var seen = Set<UUID>()
+    for entry in try envelopes().sorted(by: { $0.name < $1.name }) {
+      guard names.remove(entry.name) != nil, seen.insert(entry.id).inserted else {
+        throw Failure.invalid
+      }
+      let url = mail.appendingPathComponent(entry.name)
+      result.append(try Self.inspect(url, .envelope, place))
+      let item = try JSONDecoder().decode(Moment.self, from: Data(contentsOf: url))
+      guard item.valid, item.id == entry.id, item.date == entry.date, item.place == place else {
+        throw Failure.invalid
+      }
+    }
+    guard names.isEmpty else { throw Failure.invalid }
+  }
+}
