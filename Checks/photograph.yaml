@@ -3,9 +3,9 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Photograph"
 - tapOn: "Sample photograph"
 - scrollUntilVisible:
-    element: "Leave face up"
+    element: "Save face up on table"
     direction: DOWN
-- tapOn: "Leave face up"
+- tapOn: "Save face up on table"
 - tapOn:
     id: "tablePrint0"
 - assertVisible: "Turn over"
@@ -43,12 +43,12 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "Write on the back"
 - tapOn: "Turn back"
 - tapOn: "Return to drawer"
-- tapOn: "Leave face up"
+- tapOn: "Save face up on table"
 - assertVisible:
     id: "tablePrint0"
 - tapOn: "Photograph"
 - tapOn: "Sample prints"
-- tapOn: "Leave face up"
+- tapOn: "Save face up on table"
 - tapOn:
     id: "tablePrint1"
 - tapOn: "Put collage away"

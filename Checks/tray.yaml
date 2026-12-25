@@ -6,10 +6,10 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Unsent words"
 - inputText: "Example"
 - hideKeyboard
-- tapOn: "Let it rest"
+- tapOn: "Save draft"
 - assertVisible: "Open draft"
 - tapOn: "Open draft"
-- tapOn: "Keep it"
+- tapOn: "Save memory"
 - assertVisible: "Speak"
 - tapOn: "Speak"
 - assertVisible: "Record"

@@ -47,6 +47,10 @@ struct FamilyRoom: Identifiable {
       creator?.recordName == CKCurrentUserDefaultName
       || (creator != nil && creator == share?.currentUserParticipant?.userIdentity.userRecordID)
   }
+  func canDelete(_ record: CKRecord) -> Bool {
+    record.recordType == "FamilyMemory" && record.recordID.zoneID == id
+      && FamilyPolicy.canDelete(owned: owned, writable: writable, mine: mine(record))
+  }
   func sender(_ record: CKRecord) -> String {
     if mine(record) { return "You" }
     let creator = record.creatorUserRecordID
@@ -171,6 +175,14 @@ private struct InviteSheet: UIViewControllerRepresentable {
   }
   var entries: [CKRecord] = []
   var message: String?
+  private var operation: Task<Void, Never>?
+  func invalidate() {
+    operation?.cancel()
+    selected = nil
+    rooms = []
+    account = ""
+    invite = nil
+  }
   var busy = false
   var invite: CKShare?
   func database(_ owned: Bool) -> CKDatabase {
@@ -180,11 +192,20 @@ private struct InviteSheet: UIViewControllerRepresentable {
     guard !busy else { return }
     busy = true
     message = nil
-    Task {
-      defer { busy = false }
-      do { try await action() } catch {
+    operation = Task {
+      defer {
+        busy = false
+        operation = nil
+      }
+      do {
+        try Task.checkCancellation()
+        try await action()
+      } catch {
+        guard !Task.isCancelled else { return }
         switch (error as? CKError)?.code {
-        case .notAuthenticated: message = "Sign in to iCloud in Settings to use family rooms."
+        case .notAuthenticated:
+          invalidate()
+          message = "Sign in to iCloud in Settings to use family rooms."
         case .permissionFailure, .zoneNotFound, .unknownItem:
           selected = nil
           entries = []
@@ -199,7 +220,14 @@ private struct InviteSheet: UIViewControllerRepresentable {
     }
   }
   func load() async throws {
-    if account.isEmpty { account = try await container.userRecordID().recordName }
+    let activeAccount = try await container.userRecordID().recordName
+    try Task.checkCancellation()
+    guard account.isEmpty || account == activeAccount else {
+      invalidate()
+      message = "iCloud account changed. Refresh to load rooms."
+      return
+    }
+    account = activeAccount
     var found: [FamilyRoom] = []
     for owned in [true, false] {
       let db = database(owned)
@@ -209,17 +237,26 @@ private struct InviteSheet: UIViewControllerRepresentable {
         let header = CKRecord.ID(recordName: "Room", zoneID: id)
         let sharing = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: id)
         let records = try await db.records(for: [header, sharing])
-        guard let record = try records[header]?.get(), let title = record["title"] as? String else {
-          continue
-        }
+        // A room can be interrupted between zone creation and its first header save.
+        let title: String
+        do {
+          guard let record = try records[header]?.get(), let label = record["title"] as? String
+          else { continue }
+          title = label
+        } catch let error as CKError where error.code == .unknownItem { continue }
+        guard let shareResult = records[sharing] else { throw CocoaError(.fileReadCorruptFile) }
         let share: CKShare?
-        do { share = try records[sharing]?.get() as? CKShare } catch let error as CKError
-          where error.code == .unknownItem && owned
-        { share = nil }
+        do {
+          guard let value = try shareResult.get() as? CKShare else {
+            throw CocoaError(.fileReadCorruptFile)
+          }
+          share = value
+        } catch let error as CKError where error.code == .unknownItem { share = nil }
         guard owned || share != nil else { continue }
         found.append(FamilyRoom(id: id, owned: owned, title: title, share: share))
       }
     }
+    try Task.checkCancellation()
     rooms = found.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     if let selected {
       self.selected = rooms.first { $0.id == selected.id }
@@ -232,6 +269,7 @@ private struct InviteSheet: UIViewControllerRepresentable {
     let header = CKRecord(
       recordType: "FamilyRoom", recordID: .init(recordName: "Room", zoneID: zone.zoneID))
     header["title"] = name
+    try Task.checkCancellation()
     _ = try await db.save(header)
     try await load()
     selected = rooms.first { $0.id == zone.zoneID }
@@ -240,24 +278,33 @@ private struct InviteSheet: UIViewControllerRepresentable {
     var cursor = token
     var rows = byID
     var flame = lit
+    var changed = false
     repeat {
       do {
         let page = try await database(room.owned).recordZoneChanges(
           inZoneWith: room.id, since: cursor,
           desiredKeys: ["words", "signature", "kind", "candle"], resultsLimit: 100)
+        try Task.checkCancellation()
         for (id, result) in page.modificationResultsByID {
           let item = try result.get().record
           if item.recordType == "FamilyMemory" {
+            changed = true
             rows[id.recordName] = item
             thumbnails.removeObject(forKey: id.recordName as NSString)
           } else if id.recordName == "Room" {
             flame = (item["candle"] as? NSNumber)?.boolValue ?? false
           }
         }
-        for deletion in page.deletions { rows[deletion.recordID.recordName] = nil }
+        for deletion in page.deletions {
+          let key = deletion.recordID.recordName
+          if rows.removeValue(forKey: key) != nil { changed = true }
+          thumbnails.removeObject(forKey: key as NSString)
+        }
         cursor = page.changeToken
         if !page.moreComing { break }
       } catch let error as CKError where error.code == .changeTokenExpired && cursor != nil {
+        changed = true
+        thumbnails.removeAllObjects()
         rows = [:]
         cursor = nil
         flame = false
@@ -265,28 +312,76 @@ private struct InviteSheet: UIViewControllerRepresentable {
       }
     } while true
     guard selected?.id == room.id else { return }
-    byID = rows
     token = cursor
     lit = flame
-    rebuild(room)
+    if changed {
+      byID = rows
+      rebuild(room)
+    }
   }
   // Another device may have shared a formerly private zone while this draft was open.
   func save(_ note: CKRecord, in room: FamilyRoom) async throws -> Bool {
+    guard note.recordID.zoneID == room.id, try await checkAccess(room) else { return false }
+    _ = try await database(room.owned).save(note)
+    return true
+  }
+
+  func delete(_ record: CKRecord, in room: FamilyRoom) async throws {
+    guard room.canDelete(record), selected?.id == room.id else { return }
+    let db = database(room.owned)
+    let latest = try await db.records(for: [record.recordID], desiredKeys: ["kind"])
+    let verified: CKRecord?
+    do {
+      verified = try latest[record.recordID]?.get()
+    } catch let error as CKError where error.code == .unknownItem {
+      try await read(room)
+      message = "This memory is no longer in the room."
+      return
+    }
+    guard let item = verified, room.canDelete(item),
+      FamilyPolicy.matchesRevision(expected: record.recordChangeTag, current: item.recordChangeTag)
+    else {
+      try await load()
+      message = "This memory changed. Review it before deleting."
+      return
+    }
+    guard try await checkAccess(room) else { return }
+    _ = try await db.deleteRecord(withID: record.recordID)
+    try await read(room)
+  }
+
+  private func checkAccess(_ room: FamilyRoom) async throws -> Bool {
+    try Task.checkCancellation()
+    guard selected?.id == room.id, !account.isEmpty else { return false }
+    let activeAccount = try await container.userRecordID().recordName
+    try Task.checkCancellation()
+    guard activeAccount == account else {
+      invalidate()
+      message = "iCloud account changed. Refresh to load rooms."
+      return false
+    }
     let db = database(room.owned)
     let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: room.id)
     let current: CKShare?
-    do { current = try await db.record(for: id) as? CKShare } catch let error as CKError
+    do {
+      guard let value = try await db.record(for: id) as? CKShare else {
+        throw CocoaError(.fileReadCorruptFile)
+      }
+      current = value
+    } catch let error as CKError
       where error.code == .unknownItem && room.owned
     { current = nil }
+    try Task.checkCancellation()
     guard room.writable, room.id == selected?.id,
-      current?.recordChangeTag == room.share?.recordChangeTag,
+      (current == nil && room.share == nil)
+        || FamilyPolicy.matchesRevision(
+          expected: room.share?.recordChangeTag, current: current?.recordChangeTag),
       room.owned || current?.currentUserParticipant?.permission == .readWrite
     else {
       try await load()
-      message = "Room access changed. Review who can see this memory before saving."
+      message = "Room access changed. Review sharing before trying again."
       return false
     }
-    _ = try await db.save(note)
     return true
   }
   func manage(_ room: FamilyRoom) async throws {
@@ -300,6 +395,7 @@ private struct InviteSheet: UIViewControllerRepresentable {
     share[CKShare.SystemFieldKey.title] = room.title
     let saved = try await database(true).save(share)
     try await load()
+    try Task.checkCancellation()
     invite = saved as? CKShare
   }
 }
@@ -319,7 +415,23 @@ struct FamilyRooms: View {
   @State private var confirmShare = false
   @State private var removing: CKRecord?
   @State private var showInvite = false
+  @Environment(\.dismiss) private var dismiss
+  private enum Destination { case rooms, close }
+  @State private var discardTarget: Destination?
+  private var hasDraft: Bool {
+    FamilyPolicy.needsDiscardConfirmation(
+      words: words, hasPhoto: photo != nil, hasClip: clip != nil)
+  }
+  private func leave(_ target: Destination) {
+    guard !preparing && !store.busy else { return }
+    if hasDraft { discardTarget = target } else { finish(target) }
+  }
+  private func finish(_ target: Destination) {
+    clearDraft()
+    if target == .rooms { store.selected = nil } else { dismiss() }
+  }
   @Environment(\.scenePhase) private var phase
+  @Environment(\.colorScheme) private var scheme
   private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
   var body: some View {
     Group {
@@ -332,20 +444,46 @@ struct FamilyRooms: View {
         }
       }
     }
-    .listSectionSpacing(10)
+    .scrollContentBackground(.hidden)
+    .background(FamilyPaper().ignoresSafeArea())
+    .listSectionSpacing(12)
     .contentMargins(.top, 6, for: .scrollContent)
-    .tint(.brown)
+    .tint(
+      scheme == .dark
+        ? Color(red: 0.96, green: 0.76, blue: 0.54) : Color(red: 0.42, green: 0.22, blue: 0.11)
+    )
     .disabled(store.busy)
-    .overlay { if store.busy { ProgressView() } }
+    .overlay {
+      if store.busy {
+        ProgressView("Updating family rooms…").padding().background(
+          .regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+      }
+    }
+    .interactiveDismissDisabled(hasDraft || preparing || store.busy)
+    .alert(
+      "Discard this unsaved memory?",
+      isPresented: Binding(
+        get: { discardTarget != nil }, set: { if !$0 { discardTarget = nil } }
+      ), presenting: discardTarget
+    ) { target in
+      Button("Discard memory", role: .destructive) { finish(target) }
+      Button("Keep editing", role: .cancel) {}
+    }
     .navigationTitle(store.selected?.scope ?? "Family rooms").navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      Button("Refresh", systemImage: "arrow.clockwise") { refresh() }.disabled(store.busy)
+      ToolbarItem(placement: .cancellationAction) {
+        Button("Done") { leave(.close) }.disabled(store.busy || preparing)
+      }
+      ToolbarItem(placement: .primaryAction) {
+        Button("Refresh", systemImage: "arrow.clockwise") { refresh() }.disabled(store.busy)
+      }
     }
     .onAppear { refresh() }
     .onChange(of: phase) { _, next in if next == .active && !showInvite { refresh() } }
     .onReceive(NotificationCenter.default.publisher(for: .CKAccountChanged)) { _ in
       Invitations.shared.pending = nil
       signature = ""
+      store.invalidate()
       store = FamilyStore()
       clearDraft()
       name = ""
@@ -377,6 +515,8 @@ struct FamilyRooms: View {
     current.run { try await current.load() }
   }
   private func clearDraft() {
+    discardTarget = nil
+    confirmShare = false
     composing = false
     clip = nil
     movie = nil
@@ -390,13 +530,45 @@ struct FamilyRooms: View {
       Section("Invitation") {
         Text(pending.share[CKShare.SystemFieldKey.title] as? String ?? "Family room")
         Button("Accept invitation") {
-          store.run {
-            _ = try await store.container.accept(pending)
-            Invitations.shared.pending = nil
-            try await store.load()
+          let current = store
+          current.run {
+            _ = try await current.container.accept(pending)
+            try Task.checkCancellation()
+            if Invitations.shared.pending?.share.recordID == pending.share.recordID {
+              Invitations.shared.pending = nil
+            }
+            try await current.load()
           }
         }
         Button("Dismiss", role: .cancel) { Invitations.shared.pending = nil }
+      }
+    }
+    FamilyCover()
+      .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+      .listRowSeparator(.hidden)
+    if !store.rooms.isEmpty {
+      Section("Your rooms") {
+        ForEach(store.rooms) { room in
+          Button {
+            clearDraft()
+            store.selected = room
+            store.run { try await store.load() }
+          } label: {
+            HStack(spacing: 14) {
+              Image(systemName: room.share == nil ? "lock" : "person.2")
+                .frame(width: 40, height: 46)
+                .background(.brown.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+              VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: room.title).font(.system(.headline, design: .serif)).foregroundStyle(
+                  .primary)
+                Text(room.scope).font(.subheadline).foregroundStyle(.secondary)
+              }
+              Spacer()
+              Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+            }.padding(.vertical, 6).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        }
       }
     }
     Section {
@@ -413,28 +585,13 @@ struct FamilyRooms: View {
         "Only the notes, photos, recordings and films you add here go to iCloud. These rooms are separate from your local places and backups."
       )
     }
-    Section("Your rooms") {
-      ForEach(store.rooms) { room in
-        Button {
-          clearDraft()
-          store.selected = room
-          store.run { try await store.load() }
-        } label: {
-          VStack(alignment: .leading) {
-            Text(room.title)
-            Text(room.scope).font(.caption)
-          }
-        }
-      }
-    }
   }
   @ViewBuilder private func detail(_ room: FamilyRoom) -> some View {
     FamilyLibrary(room: room, store: store, remove: { removing = $0 }) {
       if let message = store.message { Text(message).foregroundStyle(.secondary) }
       HStack {
         Button("All rooms", systemImage: "chevron.left") {
-          store.selected = nil
-          clearDraft()
+          leave(.rooms)
         }.disabled(preparing)
         Spacer()
         Button(
@@ -530,13 +687,14 @@ struct FamilyRooms: View {
                   result in
                   guard case .success(let url) = result else { return }
                   preparing = true
+                  let current = store
                   Task {
                     defer { preparing = false }
                     do {
                       let file = try await FamilyClip.copy(url)
-                      guard store.selected?.id == room.id else { return }
+                      guard current === store, store.selected?.id == room.id else { return }
                       clip = file
-                    } catch { store.message = "Choose playable audio or video up to 50 MB." }
+                    } catch { current.message = "Choose playable audio or video up to 50 MB." }
                   }
                 }
             }.disabled(preparing || photo != nil || clip != nil)
@@ -586,17 +744,20 @@ struct FamilyRooms: View {
         }
       }
     }.id(room.id)
-      .confirmationDialog(
+      .alert(
         "Delete this memory from the room on all devices?",
         isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
         presenting: removing
       ) { record in
         Button("Delete", role: .destructive) {
-          store.run {
-            _ = try await store.database(room.owned).deleteRecord(withID: record.recordID)
-            try await store.read(room)
-          }
+          let current = store
+          current.run { try await current.delete(record, in: room) }
         }
+        Button("Cancel", role: .cancel) {}
+      } message: { _ in
+        Text(
+          "Everyone in this room will lose access to this memory. Recently Deleted and personal backups cannot restore it. Copies already saved elsewhere will remain."
+        )
       }
   }
   private func photoReset() {

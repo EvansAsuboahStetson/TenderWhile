@@ -5,12 +5,12 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Unsent words"
 - inputText: "Keep this"
 - hideKeyboard
-- tapOn: "Keep it"
+- tapOn: "Save memory"
 - tapOn: "Write"
 - tapOn: "Unsent words"
 - inputText: "Temporary"
 - hideKeyboard
-- tapOn: "Let it rest"
+- tapOn: "Save draft"
 - tapOn: "Open draft"
 - tapOn: "Discard draft"
 - assertVisible: "The saved draft.*"

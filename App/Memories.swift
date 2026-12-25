@@ -66,11 +66,18 @@ struct Memories: View {
         } else {
           VStack(alignment: .leading, spacing: 20) {
             if prints.isEmpty && !loading {
-              if mode == .drawer { EnvelopeShelf(mail: mail) }
+              if mode == .drawer {
+                EnvelopeShelf(mail: mail)
+              } else {
+                Label(
+                  "Memories stay on this device. Open Remember to find them.", systemImage: "lock"
+                )
+                .font(.subheadline).foregroundStyle(.white.opacity(0.92))
+              }
               Button(action: write) {
                 option(
-                  mode == .leave ? "Write a letter" : "Written card",
-                  "Face down until you open it.", "envelope")
+                  "Write a letter",
+                  "Save a folded letter on the table or in the drawer.", "envelope")
               }
             }
             Button {
@@ -86,7 +93,8 @@ struct Memories: View {
             if mode == .leave && prints.isEmpty && !loading {
               Button(action: openNote) {
                 switch model.tray.noteRoute {
-                case .record: option("Record a voice note", "Keep it with the stone.", "mic")
+                case .record:
+                  option("Record a voice note", "Save a recording with the stone.", "mic")
                 case .empty:
                   option("Bring back the stone", "Return to the tray to record a note.", "circle")
                 case .resumeWriting, .resumeVoice:
@@ -137,9 +145,9 @@ struct Memories: View {
                 "Anyone who opens the unlocked room can see face-up prints. Small copies stay on this device. Nothing is sent."
               )
               .font(.subheadline).foregroundStyle(.primary.opacity(0.89))
-              Button("Leave face up") { save { try model.bring(prints, onTable: true) } }
+              Button("Save face up on table") { save { try model.bring(prints, onTable: true) } }
                 .buttonStyle(.borderedProminent).tint(.brown).controlSize(.large)
-              Button("Keep in drawer") { save { try model.bring(prints, onTable: false) } }
+              Button("Save in drawer") { save { try model.bring(prints, onTable: false) } }
                 .frame(minHeight: 44)
             } else if mode == .drawer && model.chair.hasKeepsakes && !loading {
               Divider()
@@ -173,9 +181,24 @@ struct Memories: View {
           }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }
       }
+      .id(mode)
       .background(lining).toolbarBackground(.hidden, for: .navigationBar)
       .navigationTitle(mode.rawValue).navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { close() } } }
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Back") { close() } }
+        if mode != .drawer {
+          ToolbarItem(placement: .primaryAction) {
+            Button {
+              filter = .all
+              mode = mode == .remember ? .leave : .remember
+            } label: {
+              Label(
+                mode == .remember ? "Leave something" : "Remember",
+                systemImage: mode == .remember ? "square.and.pencil" : "book.closed")
+            }.disabled(picking || loading || !prints.isEmpty || !picks.isEmpty)
+          }
+        }
+      }
       .navigationDestination(item: $selected) { sheet in
         detail(sheet)
       }
@@ -253,7 +276,8 @@ struct Memories: View {
           Button("Put away") { save { try model.putAway() } }.frame(minHeight: 44)
         } else {
           Text("Face-up prints are visible to anyone who opens the unlocked room.")
-          Button("Leave face up") { save { try model.display(sheet.id) } }.frame(minHeight: 44)
+          Button("Save face up on table") { save { try model.display(sheet.id) } }.frame(
+            minHeight: 44)
         }
         Button(sheet.prints.count == 1 ? "Delete photograph" : "Delete collage", role: .destructive)
         { deleting = true }.frame(minHeight: 44)

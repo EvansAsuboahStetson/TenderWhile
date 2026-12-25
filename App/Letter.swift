@@ -86,7 +86,7 @@ struct WordPage: View {
           Button("Cancel") { if text == start || blank { dismiss() } else { discard = true } }
           Spacer()
           Menu {
-            Button("Keep privately") { save(.drawer) }.disabled(blank)
+            Button("Save in drawer") { save(.drawer) }.disabled(blank)
             Toggle("Paper sound", isOn: $sound)
             Button("Let go", role: .destructive) { discard = true }
           } label: {
@@ -138,7 +138,7 @@ struct WordPage: View {
         Button {
           save(.table)
         } label: {
-          Label("Leave here", systemImage: "envelope").font(.headline)
+          Label("Save on table", systemImage: "envelope").font(.headline)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(ink).background(Color(red: 1, green: 0.93, blue: 0.79), in: Capsule())
         }.disabled(blank).opacity(blank ? 0.57 : 1)

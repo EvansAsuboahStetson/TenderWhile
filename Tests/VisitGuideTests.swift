@@ -50,3 +50,22 @@ import Testing
   #expect(rows.filter(MemoryFilter.envelopes.includes).count == 1)
   #expect(rows.filter(MemoryFilter.photos.includes).isEmpty)
 }
+
+@Test func memoryMonthsRespectLocalDatesAndFilters() throws {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = try #require(TimeZone(secondsFromGMT: -18000))
+  let january = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+  let rows = [
+    MemoryRow(kind: .photos, source: UUID(), date: january.addingTimeInterval(1)),
+    MemoryRow(kind: .letter, source: UUID(), date: january),
+    MemoryRow(kind: .recording, source: UUID(), date: january.addingTimeInterval(-1)),
+  ]
+  let months = MemoryFilter.all.months(in: rows, calendar: calendar)
+  #expect(months.count == 2)
+  #expect(months.first?.id == january)
+  #expect(months.flatMap(\.rows).map(\.id) == rows.map(\.id))
+  #expect(
+    MemoryFilter.recordings.months(in: rows, calendar: calendar).map(\.id)
+      == [months.last?.id].compactMap { $0 })
+  #expect(MemoryFilter.envelopes.months(in: rows, calendar: calendar).isEmpty)
+}

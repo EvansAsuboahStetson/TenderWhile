@@ -17,6 +17,7 @@ struct BackupCenter: View {
   @State private var repeated = ""
   @State private var selection: URL?
   @State private var preview: BackupPreview?
+  @State private var currentPlaces: [UUID]?
   @State private var picker: Picker?
   @State private var confirming = false
   @State private var progress: String?
@@ -24,6 +25,16 @@ struct BackupCenter: View {
   @State private var lastExport: Date?
   @State private var interrupted = false
   @FocusState private var editing: Bool
+
+  private var replacementWarning: String {
+    guard let currentPlaces, let manifest = preview?.manifest else {
+      return "The current places could not be compared with this backup."
+    }
+    let missing = manifest.placesMissingFromBackup(current: currentPlaces)
+    if missing == 0 { return "Changes made after this backup will be lost." }
+    if missing == 1 { return "One current place is missing from this backup and will be removed." }
+    return "\(missing) current places are missing from this backup and will be removed."
+  }
 
   private var title: String {
     switch page {
@@ -65,11 +76,12 @@ struct BackupCenter: View {
         }
       }
       .disabled(progress != nil)
+      .accessibilityHidden(progress != nil)
       .overlay {
         if let progress {
           ZStack {
             Color.black.opacity(0.5).ignoresSafeArea()
-            ProgressView(progress).padding(24).background(
+            ProgressView(progress).accessibilityAddTraits(.isModal).padding(24).background(
               .regularMaterial, in: RoundedRectangle(cornerRadius: 18))
           }
         }
@@ -107,7 +119,7 @@ struct BackupCenter: View {
         Button("Replace all places", role: .destructive) { restore() }
       } message: {
         Text(
-          "Current memories and Recently Deleted will be replaced, including anything saved since this backup. This cannot be undone. Save a separate backup first if you want to keep them."
+          "\(replacementWarning) Restoring replaces all personal places and clears Recently Deleted. This cannot be undone. Save a separate backup first to keep current memories."
         )
       }
     }
@@ -130,14 +142,20 @@ struct BackupCenter: View {
       Label("Keep a copy of your memories", systemImage: "lock.shield")
         .font(.title3.weight(.medium))
       Text(
-        "Save all places, belongings, letters, photos, recordings and settings in one password-protected file. Choose a location outside this iPhone to protect against loss."
+        "Save personal places, belongings, letters, photos, recordings and settings in one password-protected file. Choose a location outside this iPhone to protect against loss."
       )
       .foregroundStyle(.secondary)
+      #if FAMILY_CONNECTIONS
+        Text("Family rooms stay in iCloud and are excluded from this backup.")
+      #endif
       if let lastExport {
         Text(
           "Last saved from this iPhone: \(lastExport.formatted(date: .abbreviated, time: .shortened))"
         )
         .font(.footnote)
+        Text(
+          "This date records a past export. To check the file, choose Restore from Files, then Check backup. You can finish without restoring."
+        ).font(.footnote)
       } else {
         Text("No backup recorded on this iPhone.").font(.footnote)
       }
@@ -194,11 +212,21 @@ struct BackupCenter: View {
   }
 
   @ViewBuilder private func review(_ manifest: BackupManifest) -> some View {
+    Section("Before you restore") {
+      Label(replacementWarning, systemImage: "exclamationmark.triangle")
+        .accessibilityIdentifier("backup.impact")
+      Text("Recently Deleted will be cleared. Family rooms and app lock settings stay unchanged.")
+      Button("Finish checking without restoring") {
+        reset("Backup checked. Your places are unchanged.")
+      }.accessibilityIdentifier("backup.checkOnly")
+    }
     Section("Verified backup") {
       LabeledContent(
         "Created", value: manifest.created.formatted(date: .abbreviated, time: .shortened))
       LabeledContent("App version", value: manifest.appVersion)
-      LabeledContent("Additional places", value: String(manifest.places.count - 2))
+      LabeledContent("Personal places", value: String(manifest.places.count))
+      LabeledContent(
+        "Imported audio files", value: String(manifest.entries.filter { $0.kind == .audio }.count))
       LabeledContent(
         "Saved room records", value: String(manifest.entries.filter { $0.kind == .room }.count))
       LabeledContent(
@@ -226,6 +254,7 @@ struct BackupCenter: View {
     password = ""
     repeated = ""
     preview = nil
+    currentPlaces = nil
     selection = nil
     message = notice
     try? places.root.clearTransfer()
@@ -292,8 +321,9 @@ struct BackupCenter: View {
   private func check() {
     guard let url = selection else { return }
     let pass = password
-    work("Checking every saved file…") {
-      try $0.validateBackup(at: url, password: pass)
+    work("Checking every saved file…") { store in
+      let checked = try store.validateBackup(at: url, password: pass)
+      return (checked, try? store.places().ids)
     } completion: { result in
       guard !interrupted else {
         reset()
@@ -301,7 +331,8 @@ struct BackupCenter: View {
       }
       switch result {
       case .success(let verified):
-        preview = verified
+        preview = verified.0
+        currentPlaces = verified.1
         page = .review
       case .failure(let error):
         password = ""
@@ -315,7 +346,7 @@ struct BackupCenter: View {
     guard let url = selection, let verified = preview, !password.isEmpty else { return }
     let pass = password
     password = ""
-    let previous = places.book.ids
+    let previous = currentPlaces ?? places.book.ids
     work("Restoring your places…") { store in
       try store.restoreBackup(at: url, password: pass, confirming: verified)
     } completion: { result in

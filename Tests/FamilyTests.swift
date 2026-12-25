@@ -102,3 +102,26 @@ import Testing
   selection.reconcile(available: [])
   #expect(selection.current == nil && selection.ids.isEmpty)
 }
+
+@Test func familyDeletionRequiresOwnershipOrWriteAccessToOwnContribution() {
+  #expect(FamilyPolicy.canDelete(owned: true, writable: true, mine: false))
+  #expect(FamilyPolicy.canDelete(owned: false, writable: true, mine: true))
+  #expect(!FamilyPolicy.canDelete(owned: false, writable: true, mine: false))
+  #expect(!FamilyPolicy.canDelete(owned: false, writable: false, mine: true))
+  #expect(!FamilyPolicy.canDelete(owned: false, writable: false, mine: false))
+}
+
+@Test func changedOrUnverifiedFamilyRecordsRequireAnotherReview() {
+  #expect(FamilyPolicy.matchesRevision(expected: "a", current: "a"))
+  #expect(!FamilyPolicy.matchesRevision(expected: "a", current: "b"))
+  #expect(!FamilyPolicy.matchesRevision(expected: nil, current: nil))
+  #expect(!FamilyPolicy.matchesRevision(expected: "", current: ""))
+  #expect(!FamilyPolicy.matchesRevision(expected: "a", current: nil))
+}
+
+@Test func attachmentsAloneNeedDiscardConfirmation() {
+  #expect(!FamilyPolicy.needsDiscardConfirmation(words: " \n", hasPhoto: false, hasClip: false))
+  #expect(FamilyPolicy.needsDiscardConfirmation(words: "Hi", hasPhoto: false, hasClip: false))
+  #expect(FamilyPolicy.needsDiscardConfirmation(words: "", hasPhoto: true, hasClip: false))
+  #expect(FamilyPolicy.needsDiscardConfirmation(words: "", hasPhoto: false, hasClip: true))
+}

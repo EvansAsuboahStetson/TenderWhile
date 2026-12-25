@@ -67,9 +67,9 @@ extension Weather {
       finishFade()
       if let previous = player {
         fading = previous
-        previous.setVolume(0, fadeDuration: 0.75)
+        previous.setVolume(0, fadeDuration: 1.25)
         fadeTask = Task { @MainActor [weak self] in
-          do { try await Task.sleep(for: .milliseconds(790)) } catch { return }
+          do { try await Task.sleep(for: .milliseconds(1300)) } catch { return }
           self?.finishFade()
         }
       }
@@ -78,7 +78,7 @@ extension Weather {
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-testSpatial") { return }
       #endif
-      next.setVolume(weather == nil ? 0.40 : 0.52, fadeDuration: 1.35)
+      next.setVolume(weather == nil ? 0.40 : 0.52, fadeDuration: fading == nil ? 1.65 : 1.25)
     } catch { stop() }
   }
 }

@@ -158,3 +158,17 @@ import Testing
   #expect(photo.surface == .sill && photo.displaySpan == 138)
   #expect(photo.spot == .wall && photo.angle == 38)
 }
+
+@Test func snapFindsSpaceBesideAnExistingKeepsake() {
+  let cup = Belonging(spot: .chair, source: .keepsake(.tea))
+  var candle = Belonging(spot: .shelf, source: .keepsake(.candle))
+  candle.move(to: CGPoint(x: 670, y: 1450))
+  let placed = candle.settling(nearby: [cup])
+  #expect(placed.surface == .chair)
+  #expect(placed.restingPoint.x - cup.restingPoint.x > 120)
+  #expect(placed.settling(nearby: [cup]) == placed)
+  candle.move(to: cup.restingPoint)
+  #expect(candle.settling(nearby: [cup]) == candle)
+  candle.move(to: CGPoint(x: 600, y: 1810))
+  #expect(candle.settling(nearby: [cup]).surface == .rug)
+}

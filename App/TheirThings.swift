@@ -381,7 +381,13 @@ private struct ThingEditor: View {
     .highPriorityGesture(
       DragGesture(minimumDistance: 3)
         .updating($translation) { value, state, _ in state = value.translation }
-        .onEnded { value in item = dragged(value.translation) }
+        .onEnded { value in
+          let placed = dragged(value.translation)
+          if snap, let surface = placed.surface, surface != item.surface {
+            UISelectionFeedbackGenerator().selectionChanged()
+          }
+          item = placed
+        }
     )
   }
 

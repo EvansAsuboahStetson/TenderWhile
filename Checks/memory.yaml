@@ -3,9 +3,9 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Photograph"
 - takeScreenshot: bring
 - tapOn: "Sample prints"
-- assertVisible: "Leave face up"
+- assertVisible: "Save face up on table"
 - takeScreenshot: preview
-- tapOn: "Leave face up"
+- tapOn: "Save face up on table"
 - assertVisible:
     id: "tablePrint3"
 - takeScreenshot: prints
@@ -26,12 +26,12 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn:
     id: "savedCollage"
     index: 0
-- tapOn: "Leave face up"
+- tapOn: "Save face up on table"
 - assertVisible:
     id: "tablePrint0"
 - tapOn: "Photograph"
-- tapOn: "Written card.*"
-- assertVisible: "Leave here"
+- tapOn: "Write a letter.*"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
 - assertVisible:
     id: "tablePrint0"

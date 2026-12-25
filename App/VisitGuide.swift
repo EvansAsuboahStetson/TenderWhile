@@ -101,11 +101,11 @@ struct VisitHelp: View {
       Section("Start here") {
         topic(
           "Sit with them",
-          "Choose the chair to sit down or the sun to sit outside. From the indoor chair, choose Quiet mode. Tap the view to change scenes or exit Quiet mode without leaving your seat."
+          "Choose the chair to sit down or the sun to sit outside. From the indoor chair, choose Quiet mode. Tap anywhere to show choices. Use the speaker for weather sound or choose Change scene. Exit quiet mode returns you to the same seat."
         )
         topic(
           "Leave something",
-          "Write a letter, add up to four photos or record a voice note. Keep it saves a stone entry. Let it rest keeps a draft."
+          "Write a letter, add up to four photos or record a voice note. Choose Save memory to find a stone note in Remember. Save draft keeps it with the stone for later."
         )
         topic(
           "Remember",
@@ -135,6 +135,18 @@ struct VisitHelp: View {
           "While seated, tap the music note for Our Songs. Outside, tap the record to play or pause. Room settings includes footsteps and stone sounds."
         )
       }
+      #if FAMILY_CONNECTIONS
+        Section("Family") {
+          topic(
+            "Family rooms",
+            "Choose Family rooms in the Tenderwhile menu. Only memories you add there go to iCloud. Everyone who joins a shared room can see earlier and future memories."
+          )
+          topic(
+            "Sit Together",
+            "Choose Telephone to share the view and candle during a SharePlay call. Your memories stay private."
+          )
+        }
+      #endif
       Section("Privacy and recovery") {
         topic(
           "Protect your memories",
@@ -168,43 +180,47 @@ struct RememberList: View {
   @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    let matches = rows.filter(filter.includes)
+    let months = filter.months(in: rows)
     LazyVStack(alignment: .leading, spacing: 12) {
       if rows.isEmpty {
         Text("Your memories will be here.").font(.system(.title2, design: .serif))
-        Text("Letters, photographs, stone notes and envelopes stay with this place.")
+        Text("Letters, photos, voice notes and envelopes you save here stay on this device.")
         Button("Leave a first memory", action: add).frame(minHeight: 48).buttonStyle(.bordered)
         ShareInstructions()
       } else {
         Picker("Show", selection: $filter) {
           ForEach(MemoryFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.menu).frame(minHeight: 44).accessibilityHint("Filter by type of memory.")
-        if matches.isEmpty {
+        if months.isEmpty {
           Text("No matches in this place.")
           Button("Show all memories") { filter = .all }.frame(minHeight: 44)
         }
-        ForEach(matches) { row in
-          Button {
-            open(row)
-          } label: {
-            HStack(spacing: 14) {
-              if !type.isAccessibilitySize {
-                Image(systemName: symbol(row.kind)).font(.title2).frame(width: 32)
-                  .accessibilityHidden(true)
-              }
-              VStack(alignment: .leading, spacing: 5) {
-                Text(row.title).font(.system(.headline, design: .serif))
-                Text(row.date.formatted(date: .abbreviated, time: .shortened))
-                  .font(.subheadline).foregroundStyle(.white.opacity(0.85))
-              }
-              Spacer()
-              Image(systemName: "chevron.right").accessibilityHidden(true)
-            }.padding(14).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-              .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 14))
-              .contentShape(Rectangle())
-          }.multilineTextAlignment(.leading).buttonStyle(.plain)
-            .accessibilityElement(children: .combine).accessibilityHint("Open memory")
-            .accessibilityIdentifier("remember.item")
+        ForEach(months) { month in
+          Text(month.id, format: .dateTime.month(.wide).year())
+            .font(.headline).padding(.top, 4).accessibilityAddTraits(.isHeader)
+          ForEach(month.rows) { row in
+            Button {
+              open(row)
+            } label: {
+              HStack(spacing: 14) {
+                if !type.isAccessibilitySize {
+                  Image(systemName: symbol(row.kind)).font(.title2).frame(width: 32)
+                    .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                  Text(row.title).font(.system(.headline, design: .serif))
+                  Text(row.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                }
+                Spacer()
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+              }.padding(14).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                .background(.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
+            }.multilineTextAlignment(.leading).buttonStyle(.plain)
+              .accessibilityElement(children: .combine).accessibilityHint("Open memory")
+              .accessibilityIdentifier("remember.item")
+          }
         }
       }
     }.padding(22).foregroundStyle(.white)

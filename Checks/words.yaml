@@ -31,5 +31,5 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Leave some words"
 - inputText: "Example 123"
 - waitForAnimationToEnd
-- tapOn: "Leave here"
+- tapOn: "Save on table"
 - assertVisible: "Second chair"

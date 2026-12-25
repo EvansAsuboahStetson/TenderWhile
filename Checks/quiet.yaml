@@ -10,17 +10,20 @@ appId: com.evansasuboah.tenderwhile.dev
       id: "restingScene"
     timeout: 45000
 - tapOn:
-    point: "51%,49%"
+    point: "48%,34%"
 - assertVisible: "Stay a little longer"
 - assertVisible: "Leave some words"
 - assertVisible: "I’m ready to go"
+- assertVisible: "Weather sound.*"
+- tapOn: "Weather sound.*"
+- tapOn: "Weather sound.*"
 - takeScreenshot: quietChoice
 - tapOn: "Stay a little longer"
 - assertNotVisible: "Leave some words"
 - tapOn:
     point: "51%,49%"
 - tapOn: "Leave some words"
-- assertVisible: "Leave here"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
 - extendedWaitUntil:
     visible:

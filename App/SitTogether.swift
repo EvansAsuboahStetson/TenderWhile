@@ -132,18 +132,6 @@ struct TelephonePanel: View {
               #endif
               Button("Preview sitting together") { preview = true }
             }
-            Divider()
-            #if FAMILY_CONNECTIONS
-              NavigationLink {
-                FamilyRooms()
-              } label: {
-                Label(
-                  Invitations.shared.pending == nil ? "Family rooms" : "Review family invitation",
-                  systemImage: "person.2")
-              }
-              Text("Family rooms use iCloud. Add only the memories you want to keep there.").font(
-                .footnote)
-            #endif
           }
         }.padding(24)
       }

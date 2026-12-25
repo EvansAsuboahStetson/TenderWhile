@@ -32,7 +32,7 @@ extension Belonging {
     let x = anchor.x
     let y = anchor.y
     var choices: [(Spot, CGPoint)] = []
-    if (380...866).contains(x) {
+    if (380...866).contains(x) && abs(y - Self.cushion(x)) < 120 {
       let seatX = min(750.0, max(448.0, x))
       choices.append((.chair, CGPoint(x: seatX, y: Self.cushion(seatX))))
     }
@@ -48,6 +48,26 @@ extension Belonging {
       preset.position = nil
       preset.offset = 0
       choices.append((target, preset.anchor))
+    }
+    // On broad surfaces try the nearest clear edge of an occupied footprint.
+    // Preserve free placement if there is no close fit.
+    if let (target, point) = choices.first, target == .rug || target == .chair {
+      let limits: ClosedRange<Double> = target == .rug ? 270...1120 : 448...750
+      var placed = self
+      placed.attachment = target
+      let occupied = others.filter { $0.surface == target && $0.id != id }.map {
+        ($0.restingPoint.x, (placed.displaySpan + $0.displaySpan) * 0.44 + 6)
+      }
+      var positions = [point.x]
+      for (center, radius) in occupied {
+        positions.append(contentsOf: [center - radius, center + radius])
+      }
+      choices.removeFirst()
+      for candidate in positions where limits.contains(candidate) {
+        guard occupied.allSatisfy({ abs(candidate - $0.0) >= $0.1 - 0.001 }) else { continue }
+        choices.append(
+          (target, CGPoint(x: candidate, y: target == .chair ? Self.cushion(candidate) : point.y)))
+      }
     }
     var nearest = 110.0
     for (target, point) in choices {

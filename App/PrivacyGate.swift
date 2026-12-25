@@ -104,7 +104,10 @@ struct PrivacyControls: View {
       .font(.footnote)
       if let message = session.message { Text(message) }
     }
-    Section("Share extension") {
+    Section("Sharing into TenderWhile") {
+      Text(
+        "This setting controls what appears when you use Share in another app. It does not change who can access a family room."
+      ).font(.footnote)
       if policy.locked {
         Text("Sharing into TenderWhile is paused while app lock is enabled.")
       } else {

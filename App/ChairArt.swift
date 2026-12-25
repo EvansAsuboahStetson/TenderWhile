@@ -196,11 +196,6 @@ import UIKit
         c.restoreGState()
       }
       if let memory { drawSheet(memory, together: scene != nil, in: c) }
-      if scene == .storm {
-        prop(
-          CGRect(x: 516, y: 638, width: 725, height: 604),
-          CGRect(x: -135, y: 1680, width: 1800, height: 1240))
-      }
       let pull = drawerCenter(scene != nil)
       c.saveGState()
       c.translateBy(x: pull.x, y: pull.y)
@@ -232,6 +227,11 @@ import UIKit
       c.setFillColor(UIColor(red: 1, green: 0.98, blue: 0.8, alpha: 0.95).cgColor)
       c.fill(CGRect(x: -108, y: -10, width: 216, height: 5))
       c.restoreGState()
+      if scene == .storm {
+        prop(
+          CGRect(x: 516, y: 638, width: 725, height: 604),
+          CGRect(x: -135, y: 1680, width: 1800, height: 1240))
+      }
       if scene == nil {
         for item in things.sorted(by: { $0.restingPoint.y < $1.restingPoint.y }) {
           item.draw(in: c)

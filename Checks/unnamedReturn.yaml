@@ -3,7 +3,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Just sit"
 - tapOn: "Second chair"
 - tapOn: "Leave some words"
-- assertVisible: "Leave here"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
 - tapOn: "Second chair"
 - tapOn: "About this chair"

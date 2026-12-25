@@ -117,12 +117,12 @@ struct StoneNoteView: View {
           }
           if let note {
             VStack(spacing: 8) {
-              Button("Keep it") { save { try model.keep(note) } }.frame(minHeight: 44)
+              Button("Save memory") { save { try model.keep(note) } }.frame(minHeight: 44)
               Text("Save with this stone. Throwing it away deletes this entry too.").font(.footnote)
                 .foregroundStyle(
                   .secondary)
               Divider()
-              Button("Let it rest") {
+              Button("Save draft") {
                 save {
                   try model.changeTray { $0.draft = note }
                   rest()

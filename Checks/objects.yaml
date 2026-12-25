@@ -2,20 +2,20 @@ appId: com.evansasuboah.tenderwhile.dev
 ---
 - takeScreenshot: entrance
 - tapOn: "Open drawer"
-- assertVisible: "Written card.*"
+- assertVisible: "Write a letter.*"
 - takeScreenshot: drawer
 - tapOn: "Back"
 - tapOn: "Your chair"
 - assertVisible: "Blank paper"
 - takeScreenshot: seat
 - tapOn: "Blank paper"
-- assertVisible: "Leave here"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
 - tapOn: "Window"
 - assertVisible: "Weather"
 - tapOn: "Amber"
 - tapOn: "Open drawer"
-- assertVisible: "Written card.*"
+- assertVisible: "Write a letter.*"
 - tapOn: "Back"
 - tapOn: "Tenderwhile.*"
 - assertVisible: "Room settings"

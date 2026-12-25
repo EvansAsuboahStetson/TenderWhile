@@ -14,7 +14,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Leave some words"
 - inputText: "Example"
 - waitForAnimationToEnd
-- tapOn: "Leave here"
+- tapOn: "Save on table"
 - extendedWaitUntil:
     visible: "Second chair"
     timeout: 15000
