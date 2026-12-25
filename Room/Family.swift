@@ -25,9 +25,10 @@ enum FamilyPolicy {
     return "Added by " + author
   }
 
-  static func valid(text: String, photo: Data?) -> Bool {
+  static func valid(text: String, photo: Data?, hasClip: Bool = false) -> Bool {
     let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    return (!words.isEmpty || photo != nil) && text.count <= 1500 && text.utf8.count <= 12000
+    return (!words.isEmpty || photo != nil || hasClip) && !(hasClip && photo != nil)
+      && text.count <= 1500 && text.utf8.count <= 12000
       && (photo.map { (1...750000).contains($0.count) } ?? true)
   }
 }
@@ -36,4 +37,74 @@ enum FamilyPolicy {
 struct SharedSeat: Codable, Equatable, Sendable {
   var view: Habitat = .lake
   var candle = false
+}
+
+enum FamilyShelf: String, CaseIterable {
+  case recent = "Recently added"
+  case all = "Bookshelf"
+  case photo = "Album"
+  case note = "Desk"
+  case audio = "Radio"
+  case video = "Cinema"
+  case stars = "Favourites"
+  case anniversary = "On this day"
+  var key: String { String(describing: self) }
+  var icon: String {
+    switch self {
+    case .recent: "clock"
+    case .all: "books.vertical.fill"
+    case .photo: "photo.on.rectangle.angled"
+    case .note: "envelope.fill"
+    case .audio: "radio.fill"
+    case .video: "movieclapper.fill"
+    case .stars: "heart.fill"
+    case .anniversary: "calendar"
+    }
+  }
+}
+
+struct FamilyIndexItem: Identifiable, Sendable {
+  let id: String
+  let author: String
+  let date: Date?
+  let kind: String
+
+  func matches(_ shelf: FamilyShelf, favourites: Set<String>, today: Date, calendar: Calendar)
+    -> Bool
+  {
+    switch shelf {
+    case .all, .recent: return true
+    case .stars: return favourites.contains(id)
+    case .anniversary:
+      guard let date, date < today else { return false }
+      let past = calendar.dateComponents([.year, .month, .day], from: date)
+      let now = calendar.dateComponents([.year, .month, .day], from: today)
+      return past.year != now.year && past.month == now.month && past.day == now.day
+    default: return kind == shelf.key
+    }
+  }
+}
+
+struct FamilyVolumes {
+  static let size = 20
+  let items: [FamilyIndexItem]
+  var count: Int { (items.count + Self.size - 1) / Self.size }
+  // The newest volume is shown first. Older volumes stay put as entries arrive.
+  func volume(_ number: Int) -> ArraySlice<FamilyIndexItem> {
+    guard number > 0, number <= count else { return [] }
+    let end = items.count - (number - 1) * Self.size
+    return items[max(0, end - Self.size)..<end]
+  }
+  init(
+    _ newestFirst: [FamilyIndexItem], shelf: FamilyShelf, author: String? = nil,
+    year: Int? = nil, favourites: Set<String> = [], today: Date = Date(),
+    calendar: Calendar = .current
+  ) {
+    let filtered = newestFirst.lazy.filter { item in
+      if let author, item.author != author { return false }
+      if let year, item.date.map({ calendar.component(.year, from: $0) }) != year { return false }
+      return item.matches(shelf, favourites: favourites, today: today, calendar: calendar)
+    }
+    items = Array(filtered.prefix(shelf == .recent ? 5 : newestFirst.count))
+  }
 }

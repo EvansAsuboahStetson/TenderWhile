@@ -46,3 +46,46 @@ import Testing
     FamilyPolicy.credit(mine: false, signature: "you", givenName: nil) == "Added by a family member"
   )
 }
+
+@Test func aGrowingFamilyShelfKeepsEarlierVolumesAndBoundsRecentItems() {
+  let rows = (1...10001).reversed().map {
+    FamilyIndexItem(id: String($0), author: "A", date: nil, kind: "photo")
+  }
+  let all = FamilyVolumes(rows, shelf: .all)
+  #expect(all.count == 501)
+  #expect(all.volume(501).map(\.id) == ["10001"])
+  #expect(all.volume(1).first?.id == "20")
+  #expect(all.volume(0).isEmpty)
+  #expect(all.volume(502).isEmpty)
+  #expect(
+    FamilyVolumes(rows, shelf: .recent).items.map(\.id) == [
+      "10001", "10000", "9999", "9998", "9997",
+    ])
+}
+
+@Test func familyDiscoveryUsesAuthorIdentityAndPreviousYears() {
+  let calendar = Calendar(identifier: .gregorian)
+  func day(_ year: Int) -> Date {
+    calendar.date(from: DateComponents(year: year, month: 3, day: 2))!
+  }
+  let rows = [
+    FamilyIndexItem(id: "1", author: "A", date: day(2026), kind: "audio"),
+    FamilyIndexItem(id: "2", author: "B", date: day(2024), kind: "photo"),
+    FamilyIndexItem(id: "3", author: "A", date: nil, kind: "note"),
+  ]
+  #expect(
+    FamilyVolumes(rows, shelf: .anniversary, today: day(2026), calendar: calendar).items.map(\.id)
+      == ["2"])
+  #expect(
+    FamilyVolumes(rows, shelf: .stars, author: "A", favourites: ["2", "3"]).items.map(\.id) == ["3"]
+  )
+  #expect(
+    FamilyVolumes(rows, shelf: .photo, year: 2024, calendar: calendar).items.map(\.id) == ["2"])
+  #expect(FamilyVolumes(rows, shelf: .audio, author: "B").items.isEmpty)
+}
+
+@Test func audioOrVideoCanStandAloneButCannotHideASecondAttachment() {
+  #expect(FamilyPolicy.valid(text: "", photo: nil, hasClip: true))
+  #expect(!FamilyPolicy.valid(text: "", photo: Data([1]), hasClip: true))
+  #expect(!FamilyPolicy.valid(text: String(repeating: "a", count: 1501), photo: nil, hasClip: true))
+}
