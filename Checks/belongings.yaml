@@ -1,0 +1,24 @@
+# Launch a new isolated place with -chairQA -placesQA UUID -previewReduceMotion.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Just sit"
+- tapOn: "Tenderwhile.*"
+- tapOn: "Their Things"
+- assertVisible: "Choose a photo"
+- takeScreenshot: thingsCollection
+- tapOn: "Cup of tea"
+- assertVisible: "Place a belonging"
+- takeScreenshot: thingsPreview
+- tapOn: "Before"
+- tapOn: "After"
+- tapOn: "Place"
+- assertVisible: "In this room"
+- tapOn: "Done"
+- assertVisible: "Cup of tea"
+- takeScreenshot: thingsSeated
+- tapOn: "Cup of tea"
+- assertVisible: "The story"
+- tapOn: "What do you remember?"
+- inputText: "Sunday tea"
+- tapOn: "Save"
+- assertVisible: "Cup of tea"

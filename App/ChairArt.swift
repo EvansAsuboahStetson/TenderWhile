@@ -7,7 +7,7 @@ import UIKit
   }
   static func make(
     _ chair: Chair, empty: Bool = false, scene: Together? = nil, paper: Bool = false,
-    sheet memory: MemorySheet? = nil
+    sheet memory: MemorySheet? = nil, things: [Belonging] = []
   )
     -> UIImage
   {
@@ -222,6 +222,9 @@ import UIKit
       c.setFillColor(UIColor(red: 1, green: 0.98, blue: 0.8, alpha: 0.95).cgColor)
       c.fill(CGRect(x: -108, y: -10, width: 216, height: 5))
       c.restoreGState()
+      if scene == nil {
+        for item in things.sorted(by: { $0.anchor.y < $1.anchor.y }) { item.draw(in: c) }
+      }
     }
   }
   static func drawerCenter(_ together: Bool) -> CGPoint {

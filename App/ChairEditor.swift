@@ -100,6 +100,16 @@ import SwiftUI
     change(&next.tray)
     try commit(next)
   }
+  func place(_ item: Belonging) throws {
+    var next = room
+    try next.place(item)
+    try commit(next)
+  }
+  func removeThing(_ id: UUID) throws {
+    var next = room
+    next.removeThing(id)
+    try commit(next)
+  }
   private func commit(_ next: RoomRecord) throws {
     guard !unavailable else { throw CocoaError(.fileReadUnknown) }
     try store.writeRecoverably(next)
@@ -107,13 +117,14 @@ import SwiftUI
   }
   private func update(_ value: RoomRecord) {
     unavailable = false
-    if value.chair.details != chair.details || value.tray.empty != tray.empty
+    if value.things != room.things || value.chair.details != chair.details
+      || value.tray.empty != tray.empty
       || value.chair.tableSheet?.id != chair.tableSheet?.id
       || (value.chair.paperID == nil) != (chair.paperID == nil)
     {
       art = ChairArt.make(
         value.chair.details, empty: value.tray.empty, paper: value.chair.paperID != nil,
-        sheet: value.chair.tableSheet)
+        sheet: value.chair.tableSheet, things: value.things)
       room = value
       stage(scene)
       return
@@ -300,6 +311,8 @@ struct ChairTarget: View {
   let motion: SeatMotion?
   let scene: Together?
   let chair: Chair
+  let things: [Belonging]
+  let inspect: (Belonging) -> Void
   let paper, tray, drawer, openChair, edit: () -> Void
   private var together: Bool { scene != nil }
 
@@ -333,6 +346,20 @@ struct ChairTarget: View {
           .accessibilityAction(named: "About this chair", edit)
           .frame(width: w * 0.41, height: h * 0.22)
           .position(project(together ? 456 : 540, 1464, gaze, proxy.size))
+        if !together {
+          ForEach(things) { item in
+            Button {
+              inspect(item)
+            } label: {
+              Color.clear.contentShape(Rectangle())
+            }
+            .accessibilityLabel(item.title).accessibilityHint(
+              "Read the story or edit this belonging"
+            )
+            .frame(width: max(44, w * item.span / 1344), height: max(44, h * item.span / 2688))
+            .position(project(item.anchor.x, item.anchor.y - item.span * 0.45, gaze, proxy.size))
+          }
+        }
         if chair.photo != nil {
           Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
             .accessibilityLabel("Photograph")

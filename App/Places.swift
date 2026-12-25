@@ -72,13 +72,16 @@ struct PlaceCard: Identifiable {
     withAnimation(next == .quick && !still ? .easeOut(duration: 0.33) : nil) { panel = next }
   }
 
-  func setOpening(_ choice: PlaceBook.Opening) {
-    do {
-      var next = book
-      next.opening = choice
-      try root.savePlaces(next)
-      book = next
-    } catch { self.error = true }
+  var openingPreference: PlaceBook.Opening {
+    get { book.opening }
+    set {
+      do {
+        var next = book
+        next.opening = newValue
+        try root.savePlaces(next)
+        book = next
+      } catch { self.error = true }
+    }
   }
 
   func create(name: String, settings: RoomPreferences) {
@@ -301,7 +304,7 @@ private let ivory = Color(red: 1, green: 0.938, blue: 0.824)
 private let brass = Color(red: 0.91, green: 0.68, blue: 0.38)
 
 private struct PlaceBrowser: View {
-  let places: Places
+  @Bindable var places: Places
   let panel: Places.Panel
   @Environment(\.dynamicTypeSize) private var type
   @State private var name = ""
@@ -366,7 +369,7 @@ private struct PlaceBrowser: View {
 
   private var opening: some View {
     Menu {
-      Picker("Opening", selection: Binding(get: { places.book.opening }, set: places.setOpening)) {
+      Picker("Opening", selection: $places.openingPreference) {
         ForEach(PlaceBook.Opening.allCases, id: \.self) { Text($0.rawValue).tag($0) }
       }
     } label: {

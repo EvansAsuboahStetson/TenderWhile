@@ -56,10 +56,11 @@ struct Tray: Codable, Equatable, Sendable {
 }
 
 public struct RoomRecord: Codable, Equatable, Sendable {
-  private(set) var version = 7
+  private(set) var version = 8
+  var belongings: [Belonging]?
   public func upgraded() -> Self {
     var result = self
-    if (4...6).contains(version) { result.version = 7 }
+    if (4...7).contains(version) { result.version = 8 }
     return result
   }
   public var chair: Chair
@@ -83,7 +84,7 @@ public struct RoomRecord: Codable, Equatable, Sendable {
     return result
   }
   public var valid: Bool {
-    version == 7 && (chair == Chair() || chair.valid) && tray.valid
+    version == 8 && validThings && (chair == Chair() || chair.valid) && tray.valid
   }
   mutating func keep(_ note: StoneNote, id: UUID, at date: Date) throws {
     switch note {
@@ -108,7 +109,9 @@ public struct RemovedMemories: Codable, Sendable {
   let writing: [UUID: [Int: String]]
   let entries: [UnsentWords]
   let draft: StoneNote?
+  let belongings: [Belonging]?
   public var label: String {
+    if belongings?.isEmpty == false { return "Belonging" }
     if chair != Chair() {
       if chair.hasChosenSeat { return "Chair details and memories" }
       if !chair.sheets.isEmpty { return "Photographs" }
@@ -120,6 +123,8 @@ public struct RemovedMemories: Codable, Sendable {
   }
   public init?(before: RoomRecord, after: RoomRecord) {
     guard before.valid, after.valid else { return nil }
+    let kept = Set(after.things.map(\.id))
+    belongings = before.things.filter { !kept.contains($0.id) }
     chair = after.chair.removed(from: before.chair)
     writing = after.chair.removedWriting(from: before.chair)
     let ids = Set(after.tray.entries.map(\.id))
@@ -128,11 +133,17 @@ public struct RemovedMemories: Codable, Sendable {
     draft =
       after.tray.draft == nil && after.tray.entries.count <= before.tray.entries.count
       ? before.tray.draft : nil
-    if chair == Chair() && writing.isEmpty && entries.isEmpty && draft == nil { return nil }
+    if belongings?.isEmpty != false && chair == Chair() && writing.isEmpty && entries.isEmpty
+      && draft == nil
+    {
+      return nil
+    }
   }
 
   public func restoring(into original: RoomRecord) throws -> RoomRecord {
     var result = original
+    result.belongings = (result.belongings ?? []) + (belongings ?? [])
+    if result.things.isEmpty { result.belongings = nil }
     try result.chair.restore(chair, writing: writing)
     try result.tray.restore(entries, draft: draft)
     guard result.valid else { throw CocoaError(.fileWriteFileExists) }

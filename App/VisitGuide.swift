@@ -115,6 +115,10 @@ struct VisitHelp: View {
       }
       Section("Your room") {
         topic(
+          "Their Things",
+          "Open Their Things from the Tenderwhile menu. Choose a photo or a keepsake, pick a spot and add a story. Tap Place to save. Sit in the indoor chair and tap the belonging to revisit it. Removed belongings go to Recently Deleted."
+        )
+        topic(
           "Places and chairs",
           "Choose Switch places in the Tenderwhile menu to create a place or open Just me. Touch and hold the second chair to edit its name or photo. Tap the clock to remember a date."
         )
