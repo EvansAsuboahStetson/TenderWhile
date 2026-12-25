@@ -2,6 +2,9 @@ import AVFoundation
 import SwiftUI
 
 @main struct TenderWhileApp: App {
+  #if FAMILY_CONNECTIONS
+    @UIApplicationDelegateAdaptor(FamilyAppDelegate.self) private var familyDelegate
+  #endif
   @Environment(\.scenePhase) private var phase
   var body: some Scene {
     WindowGroup {
@@ -161,6 +164,9 @@ struct VisitView: View {
   }
   @State private var records: OurSongs
   @State private var showingSongs = false
+  @State private var phone = FamilyCall()
+  @State private var showingPhone = false
+  @AppStorage("showFamilyTelephone") private var displayPhone = false
 
   init(places: Places, id: UUID) {
     self.places = places
@@ -524,7 +530,7 @@ struct VisitView: View {
       .onChange(
         of: visit.soundscape(
           active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
-            && !inspectingClock
+            && !inspectingClock && !showingPhone
             && paper == nil && !bringing && mail.opened == nil),
         initial: true
       ) {
@@ -534,7 +540,7 @@ struct VisitView: View {
       .onChange(
         of: visit.environmentSound(
           active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
-            && !inspectingClock
+            && !inspectingClock && !showingPhone
             && paper == nil && !bringing && mail.opened == nil), initial: true
       ) { _, choice in
         surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
@@ -672,6 +678,13 @@ struct VisitView: View {
             Button("Retry envelope delivery") { updateShares(collect: true) }
           }
           if visit.place == .room || (visit.place == .chair && visit.scene == nil) {
+            Button(
+              phone.incoming != nil
+                ? "Join Sit Together"
+                : Invitations.shared.pending != nil ? "Family invitation" : "Telephone",
+              systemImage: "phone"
+            ) { showingPhone = true }
+            Toggle("Show telephone in room", isOn: $displayPhone)
             Button("Their Things", systemImage: "shippingbox") { thingsPanel = ThingsPanel() }
               .disabled(companion.unavailable)
           }
@@ -956,6 +969,7 @@ struct VisitView: View {
         ChairTarget(
           motion: motion, scene: visit.scene, chair: companion.chair,
           things: companion.room.things, inspect: { thingsPanel = ThingsPanel(item: $0) },
+          telephone: displayPhone ? { showingPhone = true } : nil,
           paper: {
             if companion.unavailable {
               editing = true
@@ -1093,7 +1107,7 @@ struct VisitView: View {
         seated: visit.place == .chair,
         ambience: visit.ambience(
           active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
-            && !inspectingClock
+            && !inspectingClock && !showingPhone
             && paper == nil && !bringing
             && openedPrint == nil,
           reduced: reduced),
@@ -1168,6 +1182,25 @@ struct VisitView: View {
     .sheet(item: $mail.opened) { item in
       OpenMoment(
         item: item, mail: mail, still: still, name: companion.chair.name, feedback: printFeedback)
+    }
+    .task { await phone.listen() }
+    .onDisappear { phone.leave() }
+    .onChange(of: phone.incoming?.id) { _, id in
+      if id != nil && !quiet && visit.scene == nil && !editing && !showingSongs
+        && places.panel == nil
+      {
+        showingPhone = true
+      }
+    }
+    .onChange(of: Invitations.shared.pending?.share.recordID) { _, id in
+      if id != nil && !quiet && visit.scene == nil && !editing && !showingSongs
+        && places.panel == nil
+      {
+        showingPhone = true
+      }
+    }
+    .sheet(isPresented: $showingPhone, onDismiss: { phone.leave() }) {
+      TelephonePanel(call: phone).onAppear { records.pause() }
     }
     .sheet(isPresented: $showingSongs) {
       RecordCollection(player: records, still: still, illumination: illumination)

@@ -41,6 +41,7 @@ extension Light {
     }
   }
   private static let artwork = tiles(roomAtlas)
+  static var familyPicture: UIImage? { artwork[.dusk] }
   static let outlook = tiles(lakeAtlas)
   private static func tiles(_ source: UIImage?) -> [Light: UIImage] {
     guard let atlas = source?.cgImage else { return [:] }
