@@ -1,6 +1,6 @@
 # Telephone and family rooms
 
-Open Telephone in the Tenderwhile menu. Show telephone in room adds a rotary phone above the clock while seated. Preview sitting together is local. It does not contact anyone.
+Open Telephone in the Tenderwhile menu. Choose Family rooms directly from that menu in the connected build to review invitations and open iCloud rooms. In Room settings, Show telephone in room adds a rotary phone above the clock while seated. Preview sitting together is local. It does not contact anyone.
 
 ## Development setup
 

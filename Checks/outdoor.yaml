@@ -9,7 +9,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - takeScreenshot: dock
 - tapOn: "Show choices"
 - tapOn: "Leave some words"
-- assertVisible: "Leave here"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
 - tapOn: "I’m ready to go"
 - assertVisible: "Just sit"

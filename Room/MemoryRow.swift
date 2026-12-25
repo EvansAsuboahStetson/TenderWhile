@@ -78,3 +78,23 @@ enum MemoryFilter: String, CaseIterable {
     }
   }
 }
+
+struct MemoryMonth: Identifiable {
+  let id: Date
+  var rows: [MemoryRow]
+}
+
+extension MemoryFilter {
+  // The place index is newest first. Keep its order within each local calendar month.
+  func months(in rows: [MemoryRow], calendar: Calendar = .current) -> [MemoryMonth] {
+    var result: [MemoryMonth] = []
+    for row in rows where includes(row) {
+      let start = calendar.dateInterval(of: .month, for: row.date)?.start ?? row.date
+      if result.last?.id != start {
+        result.append(MemoryMonth(id: start, rows: []))
+      }
+      result[result.count - 1].rows.append(row)
+    }
+    return result
+  }
+}

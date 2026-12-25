@@ -27,7 +27,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertNotVisible: "Words I’ve left"
 - takeScreenshot: quietPanel
 - tapOn: "Bring a memory"
-- assertVisible: "Photo collage.*"
+- assertVisible: "Photos.*"
 - tapOn: "Back"
 - tapOn: "Second chair"
 - tapOn: "Quiet mode"

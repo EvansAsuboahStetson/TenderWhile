@@ -130,9 +130,12 @@ struct BackupCenter: View {
       Label("Keep a copy of your memories", systemImage: "lock.shield")
         .font(.title3.weight(.medium))
       Text(
-        "Save all places, belongings, letters, photos, recordings and settings in one password-protected file. Choose a location outside this iPhone to protect against loss."
+        "Save personal places, belongings, letters, photos, recordings and settings in one password-protected file. Choose a location outside this iPhone to protect against loss."
       )
       .foregroundStyle(.secondary)
+      #if FAMILY_CONNECTIONS
+        Text("Family rooms stay in iCloud and are excluded from this backup.")
+      #endif
       if let lastExport {
         Text(
           "Last saved from this iPhone: \(lastExport.formatted(date: .abbreviated, time: .shortened))"

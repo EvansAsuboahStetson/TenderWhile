@@ -9,7 +9,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - inputText: "Example letter"
 - waitForAnimationToEnd
 - takeScreenshot: writing
-- tapOn: "Leave here"
+- tapOn: "Save on table"
 - assertVisible: "Open folded paper"
 - takeScreenshot: folded
 - assertNotVisible: "Example letter"
@@ -25,7 +25,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - inputText: "Private example"
 - waitForAnimationToEnd
 - tapOn: "More options"
-- tapOn: "Keep privately"
+- tapOn: "Save in drawer"
 - assertVisible: "Second chair"
 - assertNotVisible: "Open folded paper"
 - tapOn: "Open drawer"

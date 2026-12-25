@@ -20,7 +20,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn:
     point: "51%,49%"
 - tapOn: "Leave some words"
-- assertVisible: "Leave here"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
 - extendedWaitUntil:
     visible:

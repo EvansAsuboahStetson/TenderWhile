@@ -12,7 +12,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Let go"
 - tapOn: "Keep writing"
 - assertVisible: "Example"
-- tapOn: "Leave here"
+- tapOn: "Save on table"
 - assertVisible: "Open folded paper"
 - tapOn: "Open folded paper"
 - assertVisible: "Example"

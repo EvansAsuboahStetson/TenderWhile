@@ -165,7 +165,15 @@ struct VisitView: View {
   @State private var records: OurSongs
   @State private var showingSongs = false
   @State private var phone = FamilyCall()
-  @State private var showingPhone = false
+  private enum Connection: String, Identifiable {
+    case telephone
+    #if FAMILY_CONNECTIONS
+      case family
+    #endif
+    var id: String { rawValue }
+  }
+  @State private var connection: Connection?
+  private var showingPhone: Bool { connection != nil }
   @AppStorage("showFamilyTelephone") private var displayPhone = false
 
   init(places: Places, id: UUID) {
@@ -198,12 +206,17 @@ struct VisitView: View {
     } else {
       drawerMode = mode
       bringing = true
-      withAnimation(still ? nil : .linear(duration: 1.08)) { drawerOpen = true }
+      withAnimation(still ? nil : .linear(duration: mode == .drawer ? 1.08 : 0.32)) {
+        drawerOpen = true
+      }
     }
   }
   private func closeDrawer(then action: Paper? = nil, stone: Bool = false) {
     guard drawerOpen else { return }
-    withAnimation(still ? nil : .linear(duration: 1.02), completionCriteria: .removed) {
+    withAnimation(
+      still ? nil : .linear(duration: drawerMode == .drawer ? 1.02 : 0.25),
+      completionCriteria: .removed
+    ) {
       drawerOpen = false
     } completion: {
       bringing = false
@@ -230,7 +243,10 @@ struct VisitView: View {
     tuckedPhoto = image
   }
   private func finishTuck() {
-    withAnimation(still ? nil : .linear(duration: 1.02), completionCriteria: .removed) {
+    withAnimation(
+      still ? nil : .linear(duration: drawerMode == .drawer ? 1.02 : 0.25),
+      completionCriteria: .removed
+    ) {
       closingPrint = true
     } completion: {
       tuckedPhoto = nil
@@ -678,17 +694,22 @@ struct VisitView: View {
             Button("Retry envelope delivery") { updateShares(collect: true) }
           }
           if visit.place == .room || (visit.place == .chair && visit.scene == nil) {
-            Button(
-              phone.incoming != nil
-                ? "Join Sit Together"
-                : Invitations.shared.pending != nil ? "Family invitation" : "Telephone",
-              systemImage: "phone"
-            ) { showingPhone = true }
-            Toggle("Show telephone in room", isOn: $displayPhone)
+            Section {
+              #if FAMILY_CONNECTIONS
+                Button(
+                  Invitations.shared.pending == nil ? "Family rooms" : "Review family invitation",
+                  systemImage: "person.2"
+                ) { connection = .family }
+              #endif
+              Button(
+                phone.incoming == nil ? "Telephone" : "Join Sit Together", systemImage: "phone"
+              ) { connection = .telephone }
+            }
             Button("Their Things", systemImage: "shippingbox") { thingsPanel = ThingsPanel() }
               .disabled(companion.unavailable)
           }
           Menu("Room settings") {
+            Toggle("Show telephone in room", isOn: $displayPhone)
             if visit.place == .stone {
               Toggle("Slide sound", isOn: $slideSound)
               Toggle("Set-down sound", isOn: $stoneSound)
@@ -729,8 +750,6 @@ struct VisitView: View {
             places.openMemories()
           }.disabled(records.importing)
           Button("Privacy") { privacy = true }
-          Button("Help") { visit.send(.help) }
-          Button("Leave") { visit.send(.leave) }
         } label: {
           if typeSize.isAccessibilitySize {
             Image(systemName: "ellipsis.circle").font(.system(size: 28))
@@ -782,7 +801,8 @@ struct VisitView: View {
                   0,
                   bounds.size.height
                     * (visit.place == .room
-                      ? (typeSize.isAccessibilitySize ? 0.16 : 0.57)
+                      ? (typeSize.isAccessibilitySize
+                        ? 0.10 : (bounds.size.height < 660 ? 0.43 : 0.57))
                       : (visit.scene == nil ? 0.62 : 0.48)) - 40)
               ).allowsHitTesting(
                 false)
@@ -795,6 +815,8 @@ struct VisitView: View {
                     && companion.room.offersIntroduction(
                       personal: mail.place == PlaceBook.personal, hasMail: !mail.items.isEmpty)
                   {
+                    Text("You can sit right away. No setup needed.")
+                      .font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     Button {
                       showChairMenu = false
                       editing = true
@@ -969,7 +991,7 @@ struct VisitView: View {
         ChairTarget(
           motion: motion, scene: visit.scene, chair: companion.chair,
           things: companion.room.things, inspect: { thingsPanel = ThingsPanel(item: $0) },
-          telephone: displayPhone ? { showingPhone = true } : nil,
+          telephone: displayPhone ? { connection = .telephone } : nil,
           paper: {
             if companion.unavailable {
               editing = true
@@ -1090,7 +1112,9 @@ struct VisitView: View {
         }
       }
       .animation(
-        still ? nil : .easeInOut(duration: 0.26).delay(drawerOpen ? 0.78 : 0), value: drawerOpen)
+        still
+          ? nil : .easeInOut(duration: 0.26).delay(drawerOpen && drawerMode == .drawer ? 0.78 : 0),
+        value: drawerOpen)
     }
     .opacity(departure == nil ? 1 : 0)
     .allowsHitTesting(departure == nil)
@@ -1187,20 +1211,36 @@ struct VisitView: View {
     .onDisappear { phone.leave() }
     .onChange(of: phone.incoming?.id) { _, id in
       if id != nil && !quiet && visit.scene == nil && !editing && !showingSongs
-        && places.panel == nil
+        && places.panel == nil && connection == nil && !bringing && paper == nil
       {
-        showingPhone = true
+        connection = .telephone
       }
     }
-    .onChange(of: Invitations.shared.pending?.share.recordID) { _, id in
-      if id != nil && !quiet && visit.scene == nil && !editing && !showingSongs
-        && places.panel == nil
-      {
-        showingPhone = true
+    #if FAMILY_CONNECTIONS
+      .onChange(of: Invitations.shared.pending?.share.recordID) { _, id in
+        if id != nil && !quiet && visit.scene == nil && !editing && !showingSongs
+          && places.panel == nil && connection == nil && !bringing && paper == nil
+        {
+          connection = .family
+        }
       }
-    }
-    .sheet(isPresented: $showingPhone, onDismiss: { phone.leave() }) {
-      TelephonePanel(call: phone).onAppear { records.pause() }
+    #endif
+    .sheet(item: $connection) { route in
+      Group {
+        switch route {
+        case .telephone: TelephonePanel(call: phone).onDisappear { phone.leave() }
+        #if FAMILY_CONNECTIONS
+          case .family:
+            NavigationStack {
+              FamilyRooms().toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                  Button("Done") { connection = nil }
+                }
+              }
+            }
+        #endif
+        }
+      }.onAppear { records.pause() }
     }
     .sheet(isPresented: $showingSongs) {
       RecordCollection(player: records, still: still, illumination: illumination)
@@ -1227,6 +1267,11 @@ struct VisitView: View {
       NavigationStack {
         List {
           PrivacyControls()
+          #if FAMILY_CONNECTIONS
+            Text(
+              "Family rooms use iCloud. Anyone who joins a shared room can see its earlier and future memories. Your personal places stay separate. Backup & Restore and Recently Deleted cover personal places only."
+            )
+          #endif
           Text(
             "Backup & Restore lets you save an encrypted copy to Files. Anyone with the file and its password can open it. Keep the password separately."
           )
@@ -1234,7 +1279,7 @@ struct VisitView: View {
             "Places keep separate chairs, records, memories, stone notes, dates and room settings on this device. Our Songs stores imported copies, sleeve writing and pictures here. Apple Music plays through Apple’s player using a saved library reference. Anyone using the unlocked app can see place names and open each place."
           )
           Text(
-            "You can hide place names or turn off sharing. Anyone using the unlocked app can open envelopes. Names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
+            "You can hide place names or turn off sharing. Anyone using the unlocked app can open envelopes. In personal places, names, small copies of pictures, words and recordings stay on this device. Face-up prints and portraits are visible in the room. Anyone using the unlocked app can open the drawer and turn a print over to read the writing on its back. That writing stays on this device."
           )
           Text(
             "Your chosen day stays on this device. Anyone using the unlocked app can inspect the clock. Optional reminders show Tenderwhile and a neutral message. Remove the date at the clock to cancel its reminder."

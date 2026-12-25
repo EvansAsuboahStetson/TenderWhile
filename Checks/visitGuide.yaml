@@ -2,12 +2,16 @@
 appId: com.evansasuboah.tenderwhile.dev
 ---
 - assertVisible: "Just sit"
+- assertVisible: "You can sit right away.*"
 - tapOn: "Add a name or photo"
 - assertVisible: "Who is this chair for.*"
 - tapOn: "Cancel"
 - tapOn: "Remember"
 - assertVisible: "Your memories will be here."
 - tapOn: "Leave a first memory"
+- tapOn: "Remember"
+- assertVisible: "Your memories will be here."
+- tapOn: "Leave something"
 - tapOn: "Share from another app.*"
 - scrollUntilVisible:
     element: "In Photos or another app.*"
@@ -17,7 +21,7 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Write a letter.*"
 - inputText: "Sample letter"
 - waitForAnimationToEnd
-- tapOn: "Leave here"
+- tapOn: "Save on table"
 - tapOn: "Remember"
 - tapOn:
     id: "remember.item"

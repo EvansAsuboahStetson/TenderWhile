@@ -2,8 +2,8 @@ appId: com.evansasuboah.tenderwhile.dev
 ---
 - takeScreenshot: hint
 - tapOn: "Open drawer"
-- assertVisible: "Written card.*"
-- assertVisible: "Photo collage.*"
+- assertVisible: "Write a letter.*"
+- assertVisible: "Photos.*"
 - takeScreenshot: opened
 - tapOn: "Close drawer"
 - assertVisible: "Your chair"
@@ -17,10 +17,10 @@ appId: com.evansasuboah.tenderwhile.dev
     timeout: 18000
 - takeScreenshot: seatedPull
 - tapOn: "Open drawer"
-- assertVisible: "Written card.*"
-- assertVisible: "Photo collage.*"
+- assertVisible: "Write a letter.*"
+- assertVisible: "Photos.*"
 - tapOn: "Back"
 - assertVisible: "Blank paper"
 - tapOn: "Blank paper"
-- assertVisible: "Leave here"
+- assertVisible: "Save on table"
 - tapOn: "Cancel"
