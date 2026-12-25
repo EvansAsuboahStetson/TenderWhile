@@ -94,69 +94,80 @@ struct WordsArchive: View {
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } } }
       .navigationDestination(item: $selected) { id in
         if let entry = entries.first(where: { $0.id == id }) {
-          ScrollView {
-            if let bytes = entry.voice {
-              VoicePlayback(data: bytes).padding(28)
-            } else {
-              Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
-                .foregroundStyle(
-                  stone ? Color.primary : Color(red: 0.19, green: 0.115, blue: 0.064)
-                )
-                .frame(minHeight: stone ? 0 : 350, alignment: .topLeading)
-                .background { if !stone { Stationery() } }.padding(stone ? 0 : 18)
-            }
-            if !stone && model.chair.paperID == id {
-              Button {
-                do {
-                  try model.putAway()
-                  dismiss()
-                } catch { putAwayFailed = true }
-              } label: {
-                Label("Put away", systemImage: "tray.and.arrow.down").frame(minHeight: 44)
-              }.accessibilityHint("Keep this letter in Words I’ve left and clear the table.")
-            }
-          }
-          .background(Color.orange.opacity(0.055))
-          .navigationBarTitleDisplayMode(.inline)
-          .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
-          .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-              Button {
-                deleting = true
-              } label: {
-                Image(systemName: "trash")
-              }.accessibilityLabel("Delete these words")
-            }
-          }
-          .confirmationDialog(
-            entry.voice == nil
-              ? "Move these words to Recently Deleted?"
-              : "Move this voice note to Recently Deleted?",
-            isPresented: $deleting, titleVisibility: .visible
-          ) {
-            Button("Delete", role: .destructive) {
-              do {
-                if stone { try model.changeTray { $0.remove(id) } } else { try model.remove(id) }
-                selected = nil
-                if direct || (!stone && model.chair == Chair()) {
-                  finish()
-                } else if entries.isEmpty {
-                  dismiss()
-                }
-              } catch { failed = true }
-            }
-            Button("Cancel", role: .cancel) {}
-          }
-          .alert("The paper couldn’t be put away.", isPresented: $putAwayFailed) {
-            Button("Back", role: .cancel) {}
-          }
-          .alert("Your words couldn’t be deleted.", isPresented: $failed) {
-            Button("Back", role: .cancel) {}
-          }
+          detail(entry)
         }
       }
     }
     .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
+  }
+
+  @ViewBuilder private func content(_ entry: UnsentWords) -> some View {
+    if let bytes = entry.voice {
+      VoicePlayback(data: bytes).padding(28)
+    } else {
+      let ink: Color = stone ? .primary : Color(red: 0.19, green: 0.115, blue: 0.064)
+      let inset: CGFloat = stone ? 0 : 18
+      let height: CGFloat = stone ? 0 : 350
+      Text(entry.text).font(.system(.title3, design: .serif)).lineSpacing(6)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(24).privacySensitive()
+        .foregroundStyle(ink)
+        .frame(minHeight: height, alignment: .topLeading)
+        .background { if !stone { Stationery() } }
+        .padding(inset)
+    }
+  }
+
+  private func detail(_ entry: UnsentWords) -> some View {
+    let id = entry.id
+    return ScrollView {
+      content(entry)
+      if !stone && model.chair.paperID == id {
+        Button {
+          do {
+            try model.putAway()
+            dismiss()
+          } catch { putAwayFailed = true }
+        } label: {
+          Label("Put away", systemImage: "tray.and.arrow.down").frame(minHeight: 44)
+        }.accessibilityHint("Keep this letter in Words I’ve left and clear the table.")
+      }
+    }
+    .background(Color.orange.opacity(0.055))
+    .navigationBarTitleDisplayMode(.inline)
+    .navigationTitle(entry.date.formatted(date: .abbreviated, time: .shortened))
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button {
+          deleting = true
+        } label: {
+          Image(systemName: "trash")
+        }.accessibilityLabel("Delete these words")
+      }
+    }
+    .confirmationDialog(
+      entry.voice == nil
+        ? "Move these words to Recently Deleted?"
+        : "Move this voice note to Recently Deleted?",
+      isPresented: $deleting, titleVisibility: .visible
+    ) {
+      Button("Delete", role: .destructive) {
+        do {
+          if stone { try model.changeTray { $0.remove(id) } } else { try model.remove(id) }
+          selected = nil
+          if direct || (!stone && model.chair == Chair()) {
+            finish()
+          } else if entries.isEmpty {
+            dismiss()
+          }
+        } catch { failed = true }
+      }
+      Button("Cancel", role: .cancel) {}
+    }
+    .alert("The paper couldn’t be put away.", isPresented: $putAwayFailed) {
+      Button("Back", role: .cancel) {}
+    }
+    .alert("Your words couldn’t be deleted.", isPresented: $failed) {
+      Button("Back", role: .cancel) {}
+    }
   }
 }

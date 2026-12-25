@@ -355,7 +355,7 @@ struct VisitView: View {
     return visit.illumination(at: date, site: localSun.site)
   }
 
-  var body: some View {
+  private var roomTimeline: some View {
     TimelineView(.periodic(from: clockStart, by: useSite && localSun.site != nil ? 15 : 60)) {
       tick in
       let illumination = lighting(tick.date)
@@ -475,82 +475,91 @@ struct VisitView: View {
         }
       #endif
     }
-    .task(id: visit.preferences) {
-      guard let lastSaved, visit.preferences != lastSaved else { return }
-      // Coalesce a continuous lamp drag. Preset changes save immediately.
-      if visit.preferences.light == lastSaved.light
-        && visit.preferences.weather == lastSaved.weather
-        && visit.preferences.environment == lastSaved.environment
-      {
-        do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
-      }
-      guard !Task.isCancelled else { return }
-      saveRoom()
-    }
-    .onChange(of: visit.place) { _, place in
-      if place == .outside {
+  }
+
+  private var configuredRoom: some View {
+    roomTimeline
+      .task(id: visit.preferences) {
+        guard let lastSaved, visit.preferences != lastSaved else { return }
+        // Coalesce a continuous lamp drag. Preset changes save immediately.
+        if visit.preferences.light == lastSaved.light
+          && visit.preferences.weather == lastSaved.weather
+          && visit.preferences.environment == lastSaved.environment
+        {
+          do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        }
+        guard !Task.isCancelled else { return }
         saveRoom()
-        resetVisitControls()
       }
-    }
-    .alert("Room settings couldn’t be saved or restored.", isPresented: $settingsFailure) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text("You can still use the room. Your chair and stone are stored separately.")
-    }
-    .onChange(of: useSite, initial: true) { _, active in
-      localSun.update(active: active)
-    }
-    .onChange(of: visit.scene) { _, scene in
-      controls = .visible
-      companion.stage(scene)
-    }
-    .onChange(of: inScene) { _, active in if !active && phase == .active { controls = .visible } }
-    .onChange(of: keepVisible) { _, value in if value { controls = .visible } }
-    .task(id: inScene && !keepVisible && controls == .visible ? visit.scene : nil) {
-      guard inScene, !keepVisible, controls == .visible else { return }
-      do { try await Task.sleep(for: .seconds(4)) } catch { return }
-      guard !Task.isCancelled, controls == .visible else { return }
-      controls = .hidden
-    }
-    .onChange(
-      of: visit.soundscape(
-        active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
-          && !inspectingClock
-          && paper == nil && !bringing && mail.opened == nil),
-      initial: true
-    ) {
-      _, choice in
-      weatherAudio.play(choice)
-    }
-    .onChange(
-      of: visit.environmentSound(
-        active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
-          && !inspectingClock
-          && paper == nil && !bringing && mail.opened == nil), initial: true
-    ) { _, choice in
-      surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
-    }
-    .task(id: departure) {
-      guard let route = departure else {
-        records.distance(visit.place == .outdoor)
-        return
+      .onChange(of: visit.place) { _, place in
+        if place == .outside {
+          saveRoom()
+          resetVisitControls()
+        }
       }
-      do {
-        try await Task.sleep(
-          for: .seconds(max(0, route.start + route.delay + 1.1 - CACurrentMediaTime())))
-        try Task.checkCancellation()
-        if departure == route { records.distance(!route.inward) }
-      } catch { return }
-    }
-    .onChange(of: visit.place) { _, place in
-      if departure == nil { records.distance(place == .outdoor) }
-      if place == .stone || place == .room { records.pause() }
-    }
-    .onChange(of: visit.showingHelp || places.panel != nil || visit.motionPaused) { _, pause in
-      if pause { records.pause() }
-    }
-    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
+      .alert("Room settings couldn’t be saved or restored.", isPresented: $settingsFailure) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text("You can still use the room. Your chair and stone are stored separately.")
+      }
+      .onChange(of: useSite, initial: true) { _, active in
+        localSun.update(active: active)
+      }
+      .onChange(of: visit.scene) { _, scene in
+        controls = .visible
+        companion.stage(scene)
+      }
+      .onChange(of: inScene) { _, active in if !active && phase == .active { controls = .visible } }
+      .onChange(of: keepVisible) { _, value in if value { controls = .visible } }
+      .task(id: inScene && !keepVisible && controls == .visible ? visit.scene : nil) {
+        guard inScene, !keepVisible, controls == .visible else { return }
+        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+        guard !Task.isCancelled, controls == .visible else { return }
+        controls = .hidden
+      }
+  }
+
+  private var roomWithAudio: some View {
+    configuredRoom
+      .onChange(
+        of: visit.soundscape(
+          active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
+            && !inspectingClock
+            && paper == nil && !bringing && mail.opened == nil),
+        initial: true
+      ) {
+        _, choice in
+        weatherAudio.play(choice)
+      }
+      .onChange(
+        of: visit.environmentSound(
+          active: phase == .active && places.panel == nil && !editing && thingsPanel == nil
+            && !inspectingClock
+            && paper == nil && !bringing && mail.opened == nil), initial: true
+      ) { _, choice in
+        surroundings.playEnvironment(choice, outdoors: visit.place == .outdoor)
+      }
+      .task(id: departure) {
+        guard let route = departure else {
+          records.distance(visit.place == .outdoor)
+          return
+        }
+        do {
+          try await Task.sleep(
+            for: .seconds(max(0, route.start + route.delay + 1.1 - CACurrentMediaTime())))
+          try Task.checkCancellation()
+          if departure == route { records.distance(!route.inward) }
+        } catch { return }
+      }
+      .onChange(of: visit.place) { _, place in
+        if departure == nil { records.distance(place == .outdoor) }
+        if place == .stone || place == .room { records.pause() }
+      }
+      .onChange(of: visit.showingHelp || places.panel != nil || visit.motionPaused) { _, pause in
+        if pause { records.pause() }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification))
+    {
       event in
       if event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
         == AVAudioSession.InterruptionType.began.rawValue
@@ -558,7 +567,8 @@ struct VisitView: View {
         records.pause()
       }
     }
-    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) {
+      .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification))
+    {
       event in
       if event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
         == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
@@ -566,53 +576,58 @@ struct VisitView: View {
         records.pause()
       }
     }
-    .task(id: departure) {
-      guard let walk = departure else { return }
-      do {
-        // If Metal is unavailable, the existing still room is the fallback.
-        let deadline = waitingOutside == nil ? walk.end : walk.start + 3
-        try await Task.sleep(for: .seconds(max(0, deadline - CACurrentMediaTime())))
-        try Task.checkCancellation()
-        if departure == walk { finishDeparture() }
-      } catch { return }
-    }
-    .task(id: walking) {
-      guard walking else {
-        footsteps.stop()
-        return
+  }
+
+  var body: some View {
+    roomWithAudio
+      .task(id: departure) {
+        guard let walk = departure else { return }
+        do {
+          // If Metal is unavailable, the existing still room is the fallback.
+          let deadline = waitingOutside == nil ? walk.end : walk.start + 3
+          try await Task.sleep(for: .seconds(max(0, deadline - CACurrentMediaTime())))
+          try Task.checkCancellation()
+          if departure == walk { finishDeparture() }
+        } catch { return }
       }
-      do {
-        let duration = visit.scene == nil || visit.returning ? Approach.duration : Arrival.duration
-        try await Task.sleep(for: .seconds(max(0, started + duration - CACurrentMediaTime())))
-        try Task.checkCancellation()
-        arrive()
-      } catch { return }
-    }
-    .onChange(of: phase) { _, value in
-      changePhase(value)
-      if value == .active { updateShares(collect: true) }
-    }
-    .onChange(of: companion.chair.name) { _, _ in updateShares(collect: false) }
-    .onChange(of: lastSaved?.environment) { _, _ in updateShares(collect: false) }
-    .alert("Couldn’t open the envelope.", isPresented: $mail.failed) {
-      Button("OK", role: .cancel) {}
-    }
-    .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
-    .onChange(of: reduced) { _, value in
-      if value && visit.motionPaused && visit.place == .chair { visit.send(.toggleMotion) }
-      if value && walking { arrive() }
-      if value { finishDeparture() }
-      if value { visit.send(.finishLanding) }
-    }
-    .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
-    .onDisappear {
-      mail.cancelOpen()
-      records.stop()
-      weatherAudio.stop()
-      surroundings.stop()
-      footsteps.stop()
-      tracker.configure(.off)
-    }
+      .task(id: walking) {
+        guard walking else {
+          footsteps.stop()
+          return
+        }
+        do {
+          let duration =
+            visit.scene == nil || visit.returning ? Approach.duration : Arrival.duration
+          try await Task.sleep(for: .seconds(max(0, started + duration - CACurrentMediaTime())))
+          try Task.checkCancellation()
+          arrive()
+        } catch { return }
+      }
+      .onChange(of: phase) { _, value in
+        changePhase(value)
+        if value == .active { updateShares(collect: true) }
+      }
+      .onChange(of: companion.chair.name) { _, _ in updateShares(collect: false) }
+      .onChange(of: lastSaved?.environment) { _, _ in updateShares(collect: false) }
+      .alert("Couldn’t open the envelope.", isPresented: $mail.failed) {
+        Button("OK", role: .cancel) {}
+      }
+      .onChange(of: audible) { _, value in if !value { footsteps.stop() } }
+      .onChange(of: reduced) { _, value in
+        if value && visit.motionPaused && visit.place == .chair { visit.send(.toggleMotion) }
+        if value && walking { arrive() }
+        if value { finishDeparture() }
+        if value { visit.send(.finishLanding) }
+      }
+      .onChange(of: motion != nil) { _, enabled in if !enabled { tracker.configure(.off) } }
+      .onDisappear {
+        mail.cancelOpen()
+        records.stop()
+        weatherAudio.stop()
+        surroundings.stop()
+        footsteps.stop()
+        tracker.configure(.off)
+      }
   }
 
   @ViewBuilder private var quietControls: some View {
