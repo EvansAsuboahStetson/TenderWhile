@@ -89,3 +89,16 @@ import Testing
   #expect(!FamilyPolicy.valid(text: "", photo: Data([1]), hasClip: true))
   #expect(!FamilyPolicy.valid(text: String(repeating: "a", count: 1501), photo: nil, hasClip: true))
 }
+
+@Test func firstAlbumOpenCarriesTheTappedFilmAndTracksRefreshes() throws {
+  #expect(FamilyAlbumSelection([], at: 0) == nil)
+  #expect(FamilyAlbumSelection(["film"], at: 1) == nil)
+  let selection = try #require(FamilyAlbumSelection(["photo", "film", "note"], at: 1))
+  #expect(selection.current == "film")
+  selection.reconcile(available: ["film", "note", "new"])
+  #expect(selection.page == 0 && selection.current == "film")
+  selection.page = 1
+  #expect(selection.current == "note")
+  selection.reconcile(available: [])
+  #expect(selection.current == nil && selection.ids.isEmpty)
+}

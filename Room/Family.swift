@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // A family room is a separate, deliberately small collection. Local RoomRecord data never enters it.
 enum FamilyPolicy {
@@ -106,5 +107,25 @@ struct FamilyVolumes {
       return item.matches(shelf, favourites: favourites, today: today, calendar: calendar)
     }
     items = Array(filtered.prefix(shelf == .recent ? 5 : newestFirst.count))
+  }
+}
+
+// Keep the requested page and its volume together from the first presentation.
+@Observable final class FamilyAlbumSelection: Identifiable {
+  private(set) var ids: [String]
+  var page: Int
+
+  init?(_ ids: [String], at page: Int) {
+    guard ids.indices.contains(page) else { return nil }
+    self.ids = ids
+    self.page = page
+  }
+
+  var current: String? { ids.indices.contains(page) ? ids[page] : nil }
+
+  func reconcile(available: Set<String>) {
+    let selected = current
+    ids.removeAll { !available.contains($0) }
+    page = selected.flatMap { ids.firstIndex(of: $0) } ?? 0
   }
 }

@@ -88,9 +88,7 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
   @State private var volume: Int?
   @State private var favourites: Set<String> = []
   @State private var seen: Set<String> = []
-  @State private var album: [String] = []
-  @State private var page = 0
-  @State private var showing = false
+  @State private var album: FamilyAlbumSelection?
   @Environment(\.scenePhase) private var phase
   private var key: String { "family.\(store.account).\(room.id.ownerName).\(room.id.zoneName)." }
   private var unread: CKRecord? {
@@ -104,10 +102,8 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
     UserDefaults.standard.set(Array(favourites), forKey: key + "stars")
   }
   private func open(_ ids: [String], _ index: Int) {
-    guard ids.indices.contains(index) else { return }
-    album = ids
-    page = index
-    showing = true
+    guard ids.indices.contains(index), store.byID[ids[index]] != nil else { return }
+    album = FamilyAlbumSelection(ids, at: index)
   }
   private func reset() {
     author = nil
@@ -302,22 +298,23 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
       volume = nil
       if value == .note || value == .photo { store.classify(room) }
     }
-    .onChange(of: store.index.map(\.id)) { _, _ in
-      guard showing else { return }
-      let current = album.indices.contains(page) ? album[page] : ""
-      album = album.filter { store.byID[$0] != nil }
-      page = album.firstIndex(of: current) ?? 0
-      if album.isEmpty { showing = false }
+    .onChange(of: store.index.map(\.id)) { _, ids in
+      guard let selection = album else { return }
+      selection.reconcile(available: Set(ids))
+      if selection.ids.isEmpty { album = nil }
     }
-    .fullScreenCover(isPresented: $showing) {
-      let records = album.compactMap { store.byID[$0] }
-      if !records.isEmpty {
+    .fullScreenCover(item: $album) { selection in
+      @Bindable var selection = selection
+      let records = selection.ids.compactMap { store.byID[$0] }
+      if records.isEmpty {
+        ProgressView().onAppear { album = nil }
+      } else {
         FamilyAlbum(
-          title: room.title, records: records, credit: room.credit, page: $page, store: store,
+          title: room.title, records: records, credit: room.credit, page: $selection.page,
+          store: store,
           room: room, favourites: $favourites, star: star
         )
-        .onChange(of: page, initial: true) { _, n in if album.indices.contains(n) { mark(album[n]) }
-        }
+        .onChange(of: selection.current, initial: true) { _, id in if let id { mark(id) } }
         .privacySensitive().overlay { if phase != .active { Color.black.ignoresSafeArea() } }
       }
     }
