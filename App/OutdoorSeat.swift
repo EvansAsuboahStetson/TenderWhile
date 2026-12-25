@@ -167,13 +167,19 @@ struct OutdoorSeat: View {
   private func frame(_ image: UIImage, _ w: CGFloat) -> some View {
     Image(uiImage: image).resizable().scaledToFit()
       .frame(width: w * 0.119, height: w * 0.155)
-      .background(Color(white: 0.13)).padding(w * 0.006).background(Color(white: 0.9))
+      .background(Color(white: 0.13)).printFinish(
+        gloss: visit.candle ? 0.21 : 0.12, warmth: visit.candle ? 1 : 0
+      ).padding(w * 0.006).background(Color(white: 0.9))
       .padding(w * 0.011).background(
         LinearGradient(
           colors: [Color.brown, Color(red: 0.23, green: 0.09, blue: 0.04)], startPoint: .topLeading,
           endPoint: .bottomTrailing)
       )
       .overlay(Rectangle().stroke(.white.opacity(0.29), lineWidth: 1))
+      .background(Color(red: 0.21, green: 0.09, blue: 0.04).offset(x: 3, y: 1))
+      .overlay(alignment: .trailing) {
+        Rectangle().fill(.orange.opacity(visit.candle ? 0.68 : 0.12)).frame(width: 1.5)
+      }
       .rotation3DEffect(.degrees(-17), axis: (x: 0, y: 1, z: 0))
       .rotationEffect(.degrees(5)).shadow(color: .black.opacity(0.75), radius: 4, x: 3, y: 4)
       .accessibilityLabel("Their photograph")
@@ -192,20 +198,8 @@ private struct OutdoorPlayer: View {
       ZStack {
         Ellipse().fill(.black.opacity(0.55)).frame(width: width * 1.09, height: width * 0.31)
           .blur(radius: width * 0.04).offset(y: depth * 0.66)
-        RoundedRectangle(cornerRadius: width * 0.035)
-          .fill(
-            .linearGradient(
-              colors: [
-                Color(red: 0.15, green: 0.06, blue: 0.025),
-                Color(red: 0.47, green: 0.22, blue: 0.085),
-                Color(red: 0.19, green: 0.07, blue: 0.02),
-              ], startPoint: .leading, endPoint: .trailing)
-          )
-          .frame(width: width * 1.008, height: depth * 1.24).offset(y: depth * 0.69)
-        Turntable(player: player, still: still)
-          .frame(width: width, height: width * 2 / 3)
-          .rotation3DEffect(.degrees(64), axis: (x: 1, y: 0, z: 0), perspective: 0.37)
-          .offset(y: -depth * 0.52)
+        Turntable(player: player, still: still, outside: true, warmth: lit ? 1 : 0.12)
+          .frame(width: width, height: width / 2.22)
           .overlay(alignment: .topTrailing) {
             if lit {
               Ellipse().fill(.orange.opacity(0.23)).frame(width: width * 0.4, height: depth * 1.5)
@@ -230,6 +224,9 @@ private struct OutdoorCandle: View {
         let w = g.size.width
         let h = g.size.height
         ZStack(alignment: .bottom) {
+          Ellipse().fill(.black.opacity(0.5)).frame(width: w, height: h * 0.18).blur(
+            radius: w * 0.07
+          ).offset(y: h * 0.06)
           if lit {
             Circle().fill(.orange.opacity(0.45)).blur(radius: w * 0.46).offset(y: -h * 0.23)
           }
@@ -244,13 +241,29 @@ private struct OutdoorCandle: View {
             RoundedRectangle(cornerRadius: w * 0.14).stroke(.white.opacity(0.55)))
           RoundedRectangle(cornerRadius: w * 0.11).fill(
             LinearGradient(
-              colors: [lit ? .yellow : .white, lit ? .orange : .brown], startPoint: .top,
-              endPoint: .bottom)
+              colors: [
+                Color(red: 0.48, green: 0.25, blue: 0.12),
+                lit ? Color(red: 1, green: 0.73, blue: 0.37) : .brown,
+                lit ? Color(red: 1, green: 0.89, blue: 0.63) : Color(white: 0.86),
+                Color(red: 0.61, green: 0.36, blue: 0.18),
+              ], startPoint: .leading,
+              endPoint: .trailing)
           ).padding(.horizontal, w * 0.08).frame(height: h * 0.4).offset(y: -h * 0.08)
+          Ellipse().stroke(.white.opacity(0.48), lineWidth: 1).frame(
+            width: w * 0.92, height: h * 0.13)
+          Capsule().fill(.white.opacity(0.54)).frame(width: w * 0.045, height: h * 0.57).offset(
+            x: -w * 0.38, y: -h * 0.14)
+          Ellipse().fill(lit ? Color(red: 1, green: 0.86, blue: 0.58) : Color(white: 0.85)).frame(
+            width: w * 0.84,
+            height: h * 0.13
+          ).offset(y: -h * 0.405)
           Ellipse().stroke(.white.opacity(0.8)).frame(height: h * 0.15).offset(y: -h * 0.73)
           Rectangle().fill(.black).frame(width: 1.5, height: h * 0.12).offset(y: -h * 0.45)
           if lit {
-            Ellipse().fill(.white).frame(width: w * 0.14, height: h * (0.27 + flutter)).shadow(
+            CandleFlame().fill(
+              LinearGradient(
+                colors: [.orange, .white, .white, .orange], startPoint: .top, endPoint: .bottom)
+            ).frame(width: w * 0.17, height: h * (0.27 + flutter)).shadow(
               color: .yellow, radius: 3
             ).shadow(color: .orange, radius: 6).rotationEffect(
               .degrees(flutter * 85), anchor: .bottom
@@ -260,5 +273,21 @@ private struct OutdoorCandle: View {
           color: .black.opacity(0.43), radius: 3, y: 3)
       }
     }
+  }
+}
+
+private struct CandleFlame: Shape {
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    let w = rect.width
+    let h = rect.height
+    path.move(to: CGPoint(x: w * 0.55, y: 0))
+    path.addCurve(
+      to: CGPoint(x: w * 0.5, y: h), control1: CGPoint(x: w * 0.4, y: h * 0.34),
+      control2: CGPoint(x: -w * 0.55, y: h * 0.88))
+    path.addCurve(
+      to: CGPoint(x: w * 0.55, y: 0), control1: CGPoint(x: w * 1.36, y: h * 0.97),
+      control2: CGPoint(x: w * 0.91, y: h * 0.46))
+    return path
   }
 }

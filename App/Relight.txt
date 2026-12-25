@@ -988,6 +988,35 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
             material+=worlds.y*firelight*float3(.18,.068,.012)*exp(-length((nearUV-float2(.14,.51))*4.));
         }
         material*=1.+worlds.z*float3(-.10,-.04,.08)+worlds.x*float3(.055,.025,.01);
+        // Screen-space relief from the furniture artwork. Alpha edges outline cutouts,
+        // while the quieter interior response keeps photos and lettering readable.
+        if(furniture.a>.04) {
+            float2 texel=1./float2(1600.,2400.);
+            float4 dx=closeArt.sample(nearSampler,nearUV+float2(texel.x,0.))
+                     -closeArt.sample(nearSampler,nearUV-float2(texel.x,0.));
+            float4 dy=closeArt.sample(nearSampler,nearUV+float2(0.,texel.y))
+                     -closeArt.sample(nearSampler,nearUV-float2(0.,texel.y));
+            float4 weights=float4(.06,.12,.02,.7);
+            float2 slope=float2(dot(dx,weights),dot(dy,weights));
+            float2 key=normalize(float2(.45+params[2].y-.8*params[2].x,1.));
+            float relief=clamp(dot(key,slope),-.28,.32);
+            float3 glow=float3(1.,.76,.46)*params[2].x + tint*.46;
+            material=material*(1.+relief*.36)+glow*max(0.,relief)*.24;
+            if(!together) {
+                float2 pt=nearUV*float2(1600.,2400.);
+                float shift=clamp(params[4].y*2.+params[2].y*.18,-.6,.6);
+                // The portrait glass and drawer pull catch different parts of the window.
+                float2 portrait=(pt-float2(1179.,1379.))/float2(126.,175.);
+                portrait.x+=.11*portrait.y;
+                if(params[6].z>.5 && all(portrait>.09) && all(portrait<.91)) {
+                    float band=portrait.x+.49*portrait.y-.57-shift;
+                    material+=glow*.12*exp(-band*band*140.);
+                }
+                float2 handle=(pt-float2(1340.,1738.))/float2(70.,9.);
+                float shine=exp(-pow(abs(handle.x-shift)*4.,2.)-handle.y*handle.y*3.);
+                material+=glow*.20*shine;
+            }
+        }
         seat=mix(seat,material*material,furniture.a);
         if(!together && params[13].x>0.) {
             float coverage=furniture.a;

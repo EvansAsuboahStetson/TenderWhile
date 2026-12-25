@@ -104,10 +104,19 @@ import UIKit
       let tray = CGRect(x: 1296, y: 1488, width: 259, height: 76)
       shadow(tray.offsetBy(dx: 4, dy: 10), 9)
       c.saveGState()
+      let rim = tray.offsetBy(dx: 0, dy: 9)
+      c.addEllipse(in: rim)
+      c.clip()
+      gradient(c, rim, [0x341708, 0xb26c35, 0x442110, 0x251103])
+      c.restoreGState()
+      c.saveGState()
       c.addEllipse(in: tray)
       c.clip()
       UIImage(named: "Walnut")?.draw(in: tray.insetBy(dx: -5, dy: -18))
       c.restoreGState()
+      c.setStrokeColor(UIColor(red: 1, green: 0.75, blue: 0.41, alpha: 0.56).cgColor)
+      c.setLineWidth(2.5)
+      c.strokeEllipse(in: tray.insetBy(dx: 2, dy: 2))
       if !empty {
         shadow(CGRect(x: 1364, y: 1511, width: 123, height: 26), 7)
         UIImage(named: "Stone")?.draw(in: CGRect(x: 1351, y: 1448, width: 148, height: 100))
@@ -141,8 +150,7 @@ import UIKit
         let w = photo.size.width * fit
         let h = photo.size.height * fit
         photo.draw(in: CGRect(x: glass.midX - w / 2, y: glass.midY - h / 2, width: w, height: h))
-        c.setAlpha(0.13)
-        gradient(c, glass, [0xfff9de, 0xfff9de, 0x322010, 0x805533])
+        Self.glass(in: glass, context: c)
         c.restoreGState()
         c.restoreGState()
       }
@@ -160,6 +168,8 @@ import UIKit
         c.fill(page.offsetBy(dx: 1, dy: 4))
         c.setShadow(offset: .zero, blur: 0, color: nil)
         gradient(c, page, [0xc59a64, 0xffedc7, 0xe3bd84])
+        c.setStrokeColor(UIColor(white: 1, alpha: 0.7).cgColor)
+        c.stroke(page.insetBy(dx: 1, dy: 1), width: 1.5)
         if paper {
           c.beginPath()
           c.move(to: page.origin)
@@ -279,6 +289,12 @@ import UIKit
         x: rect.minX + edge + stride * CGFloat(i), y: rect.minY + edge,
         width: stride - edge, height: rect.height - 2 * edge)
       c.saveGState()
+      c.setShadow(
+        offset: CGSize(width: 1, height: 1.4), blur: 2,
+        color: UIColor.black.withAlphaComponent(0.4).cgColor)
+      c.setFillColor(UIColor(white: 0.99, alpha: 1).cgColor)
+      c.fill(frame.insetBy(dx: -edge * 0.23, dy: -edge * 0.23))
+      c.setShadow(offset: .zero, blur: 0, color: nil)
       c.clip(to: frame)
       // Crop in print space before foreshortening the sheet.
       let ratio = photo.size.width / photo.size.height
@@ -292,7 +308,27 @@ import UIKit
     }
   }
 
-  private static func gradient(_ c: CGContext, _ rect: CGRect, _ values: [Int]) {
+  static func glass(in rect: CGRect, context c: CGContext) {
+    c.saveGState()
+    c.clip(to: rect)
+    c.setStrokeColor(UIColor.black.withAlphaComponent(0.36).cgColor)
+    c.stroke(rect, width: 3)
+    c.setAlpha(0.13)
+    gradient(c, rect, [0xfff9de, 0xfff9de, 0x322010, 0x805533])
+    c.setFillColor(UIColor.white.cgColor)
+    for (start, width) in [(0.31, 0.17), (0.53, 0.035)] {
+      let x = rect.minX + rect.width * start
+      c.move(to: CGPoint(x: x, y: rect.minY))
+      c.addLine(to: CGPoint(x: x + width * rect.width, y: rect.minY))
+      c.addLine(to: CGPoint(x: x + (width - 0.54) * rect.width, y: rect.maxY))
+      c.addLine(to: CGPoint(x: x - 0.54 * rect.width, y: rect.maxY))
+      c.closePath()
+      c.fillPath()
+    }
+    c.restoreGState()
+  }
+
+  static func gradient(_ c: CGContext, _ rect: CGRect, _ values: [Int]) {
     let colors = values.map { v in
       UIColor(
         red: CGFloat(v >> 16) / 255, green: CGFloat((v >> 8) & 255) / 255,

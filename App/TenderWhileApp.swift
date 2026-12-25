@@ -1170,7 +1170,7 @@ struct VisitView: View {
         item: item, mail: mail, still: still, name: companion.chair.name, feedback: printFeedback)
     }
     .sheet(isPresented: $showingSongs) {
-      RecordCollection(player: records, still: still)
+      RecordCollection(player: records, still: still, illumination: illumination)
     }
     .fullScreenCover(item: $paper) { action in
       if action == .write {

@@ -30,7 +30,7 @@ struct Stationery: View {
       }.allowsHitTesting(false)
     }
     .overlay(Color.brown.opacity(scheme == .dark ? 0.19 : 0))
-    .clipShape(RoundedRectangle(cornerRadius: 3))
+    .clipShape(RoundedRectangle(cornerRadius: 3)).printFinish(gloss: 0.015)
     .shadow(color: .black.opacity(0.32), radius: 14, y: 9)
   }
 }

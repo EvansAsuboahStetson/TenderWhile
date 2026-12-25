@@ -63,6 +63,6 @@
 | TW-59 | Contextual share instructions that respect sharing and lock choices | App/VisitGuide.swift, Checks/visitGuide.yaml |
 | TW-60 | Short expandable help topics | App/VisitGuide.swift, Checks/returnGuide.yaml |
 | TW-61 | Adaptive actions, VoiceOver hints, larger text, contrast and reduced motion | App/VisitGuide.swift, App/TenderWhileApp.swift, Checks/visitGuide.yaml |
-| TW-68.1 | Eight 3D keepsakes with colour and rotation | App/KeepsakeScene.swift, App/Relight.txt |
-| TW-68.2 | Surface snapping, free placement and saved rotation | Room/Placement.swift, App/TheirThings.swift, Tests/BelongingTests.swift, Checks/dragBelonging.yaml |
-| TW-68.3 | Lighting, contact shadows and foreground chair arm | App/Relight.txt, App/BelongingArt.swift, App/RoomRenderer.swift |
+| TW-68.1 | Eight 3D keepsakes and a 3D turntable | App/Turntable.swift, Checks/records.yaml, App/KeepsakeScene.swift, App/Relight.txt |
+| TW-68.2 | Surface snapping and saved rotation for keepsakes and photos | Room/Placement.swift, App/TheirThings.swift, Tests/BelongingTests.swift, Checks/dragBelonging.yaml |
+| TW-68.3 | Lighting, print edges, contact shadows and foreground chair arm | App/PrintFinish.swift, Checks/photograph.yaml, App/Relight.txt, App/BelongingArt.swift, App/RoomRenderer.swift |

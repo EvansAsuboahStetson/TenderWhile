@@ -11,6 +11,7 @@ extension Belonging {
 
   var angle: Double {
     if let rotation { return rotation }
+    if !dimensional { return surface == .wall ? 0 : -12 }
     return source == .keepsake(.book) ? -23 : 12
   }
 
@@ -59,8 +60,27 @@ extension Belonging {
     return result
   }
 
+  var rotationRange: ClosedRange<Double> { dimensional ? -180...180 : -55...55 }
+
+  // Orthographic projection of an upright print. Its lower edge stays on the support.
+  var printTransform: CGAffineTransform {
+    let yaw = min(55, max(-55, angle)) * .pi / 180
+    let pitch = surface == .wall ? 0.0 : surface == .rug ? 0.39 : 0.24
+    let lean = surface == .wall ? 0.0 : 0.14
+    return CGAffineTransform(
+      a: cos(yaw), b: sin(yaw) * pitch, c: sin(yaw) * lean,
+      d: cos(lean), tx: 0, ty: 0)
+  }
+
   var displaySpan: CGFloat {
-    guard case .keepsake(let kind) = source else { return span }
+    guard case .keepsake(let kind) = source else {
+      switch surface {
+      case .sill, .shelf, .table: return 138 * scale
+      case .rug, .chair: return 210 * scale
+      case .wall: return 168 * scale
+      case nil: return span
+      }
+    }
     let base: Double
     switch kind {
     case .book: base = 214

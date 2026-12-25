@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct RecordCollection: View {
   @Bindable var player: OurSongs
   let still: Bool
+  let illumination: Illumination
   @Environment(\.dismiss) private var dismiss
   @State private var picking = false
   @State private var library = false
@@ -20,10 +21,12 @@ struct RecordCollection: View {
       ScrollView {
         VStack(spacing: 18) {
           Button(action: toggle) {
-            Turntable(player: player, still: still)
-              .shadow(color: .black.opacity(0.68), radius: 14, y: 13)
-              .rotation3DEffect(.degrees(arrived ? 0 : 48), axis: (x: 1, y: 0, z: 0))
-              .scaleEffect(arrived ? 1 : 0.72)
+            Turntable(
+              player: player, still: still, warmth: illumination.lamp, sun: illumination.sun
+            )
+            .shadow(color: .black.opacity(0.68), radius: 14, y: 13)
+            .rotation3DEffect(.degrees(arrived ? 0 : 48), axis: (x: 1, y: 0, z: 0))
+            .scaleEffect(arrived ? 1 : 0.72)
           }.buttonStyle(.plain).accessibilityLabel(player.playing ? "Lift needle" : "Lower needle")
             .padding(.vertical, 8)
           VStack(spacing: 6) {
@@ -202,7 +205,7 @@ private struct SongSleeve: View {
           TextField("Record title", text: $song.title).font(.system(.title2, design: .serif))
           if let bytes = song.photo, let photo = UIImage(data: bytes) {
             Image(uiImage: photo).resizable().scaledToFit().frame(maxHeight: 240).padding(7)
-              .background(.white).shadow(radius: 4, y: 3).rotationEffect(.degrees(-2))
+              .background(.white).printFinish().shadow(radius: 4, y: 3).rotationEffect(.degrees(-2))
           }
           HStack {
             let photoLabel = song.photo == nil ? "Add a picture" : "Change picture"
