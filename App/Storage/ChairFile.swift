@@ -8,7 +8,7 @@ import Foundation
   import Room
 #endif
 
-struct ChairFile {
+struct ChairFile: Sendable {
   let directory: URL
   private var file: URL { directory.appendingPathComponent("chair.json") }
   private struct Header: Decodable { let version: Int }
@@ -403,25 +403,41 @@ extension ChairFile {
     do { names = try FileManager.default.contentsOfDirectory(atPath: mail.path) } catch CocoaError
       .fileReadNoSuchFile
     { return [] }
-    return names.compactMap { name -> Envelope? in
-      let parts = name.split(separator: "_")
-      guard parts.count == 3, let id = UUID(uuidString: String(parts[0])),
-        let time = Double(parts[1]), time.isFinite,
-        let state = Envelope.State(rawValue: String(parts[2]))
-      else { return nil }
-      return Envelope(id: id, date: Date(timeIntervalSinceReferenceDate: time), state: state)
-    }.sorted { $0.date > $1.date }
+    return names.compactMap(Self.envelope).sorted { $0.date > $1.date }
+  }
+
+  private static func envelope(_ name: String) -> Envelope? {
+    let parts = name.split(separator: "_")
+    guard parts.count == 3, let id = UUID(uuidString: String(parts[0])),
+      let time = Double(parts[1]), time.isFinite,
+      let state = Envelope.State(rawValue: String(parts[2]))
+    else { return nil }
+    return Envelope(id: id, date: Date(timeIntervalSinceReferenceDate: time), state: state)
   }
 
   // A retry after interruption must never unarchive or duplicate an imported envelope.
   func receive(_ item: Moment) throws {
-    guard item.valid, try places().ids.contains(item.place) else { throw Failure.invalid }
-    let target = place(item.place)
-    if try target.envelopes().contains(where: { $0.id == item.id }) { return }
-    _ = try target.protectedDirectory()
-    let folder = ChairFile(directory: target.mail)
-    let entry = Envelope(id: item.id, date: item.date, state: .sealed)
-    try folder.writeProtected(item, to: target.mail.appendingPathComponent(entry.name))
+    try withDeliveryBatch { receive in try receive(item) }
+  }
+
+  // Collection is synchronous. Keep the index only for this pass so a later
+  // collection sees moves, removals and restores. Only index successful writes.
+  func withDeliveryBatch(_ collect: ((Moment) throws -> Void) throws -> Void) throws {
+    var delivered: [UUID: Set<UUID>] = [:]
+    try collect { item in
+      guard item.valid else { throw Failure.invalid }
+      let target = place(item.place)
+      if delivered[item.place] == nil {
+        guard try places().ids.contains(item.place) else { throw Failure.invalid }
+        delivered[item.place] = Set(try target.envelopes().map(\.id))
+      }
+      if delivered[item.place]?.contains(item.id) == true { return }
+      _ = try target.protectedDirectory()
+      let folder = ChairFile(directory: target.mail)
+      let entry = Envelope(id: item.id, date: item.date, state: .sealed)
+      try folder.writeProtected(item, to: target.mail.appendingPathComponent(entry.name))
+      delivered[item.place, default: []].insert(item.id)
+    }
   }
 
   private func entry(_ id: UUID) throws -> Envelope {
@@ -431,7 +447,12 @@ extension ChairFile {
     return item
   }
   func moment(_ id: UUID) throws -> Moment {
-    let data = try Data(contentsOf: mail.appendingPathComponent(entry(id).name))
+    try moment(entry(id))
+  }
+
+  fileprivate func moment(_ envelope: Envelope) throws -> Moment {
+    let id = envelope.id
+    let data = try Data(contentsOf: mail.appendingPathComponent(envelope.name))
     let item = try JSONDecoder().decode(Moment.self, from: data)
     guard item.id == id, item.valid else { throw Failure.invalid }
     return item
@@ -465,7 +486,7 @@ extension ChairFile {
         if CommandLine.arguments.contains("-chairQA") { return }
       #endif
       try MomentHandoff.publish([])
-      try MomentHandoff.collect(receive)
+      try withDeliveryBatch(MomentHandoff.collect)
     }
     func syncShares(collect: Bool) throws {
       #if DEBUG && targetEnvironment(simulator)
@@ -477,7 +498,7 @@ extension ChairFile {
         try writeProtected(true, to: marker)
       }
       try MomentHandoff.publish(destinations())
-      if collect { try MomentHandoff.collect(receive) }
+      if collect { try withDeliveryBatch(MomentHandoff.collect) }
     }
   }
 #endif
@@ -607,10 +628,12 @@ extension ChairFile {
   }
 
   private func inventoryEnvelopes(_ place: UUID, into result: inout [MemoryFile]) throws {
-    var names = try Self.children(mail)
+    let names = try Self.children(mail)
     var seen = Set<UUID>()
-    for entry in try envelopes().sorted(by: { $0.name < $1.name }) {
-      guard names.remove(entry.name) != nil, seen.insert(entry.id).inserted else {
+    for name in names.sorted() {
+      try Task.checkCancellation()
+      guard let entry = Self.envelope(name), entry.name == name, seen.insert(entry.id).inserted
+      else {
         throw Failure.invalid
       }
       let url = mail.appendingPathComponent(entry.name)
@@ -622,7 +645,6 @@ extension ChairFile {
         throw Failure.invalid
       }
     }
-    guard names.isEmpty else { throw Failure.invalid }
   }
 }
 
@@ -645,6 +667,7 @@ extension ChairFile {
       guard let next = try handle.read(upToCount: count - result.count), !next.isEmpty else {
         throw BackupError.damaged
       }
+      if next.count == count { return next }
       result.append(next)
     }
     return result
@@ -1144,5 +1167,17 @@ extension ChairFile {
         throw error
       }
     }
+  }
+}
+
+// Read the exact version selected by the user, without rescanning the inbox.
+actor EnvelopeReader {
+  func read(_ entry: Envelope, in file: ChairFile, place: UUID) throws -> Moment {
+    try Task.checkCancellation()
+    let item = try file.moment(entry)
+    guard item.place == place, item.date == entry.date else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    return item
   }
 }

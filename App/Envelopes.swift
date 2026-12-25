@@ -17,15 +17,25 @@ import SwiftUI
   func refresh() {
     do { items = try file.envelopes() } catch { failed = true }
   }
+  private let reader = EnvelopeReader()
+  @ObservationIgnored private var opening: Task<Void, Never>?
+
+  func cancelOpen() {
+    opening?.cancel()
+    opening = nil
+  }
+
   func open(_ item: Envelope) {
-    do {
-      let value = try file.moment(item.id)
-      guard value.place == place else {
-        failed = true
-        return
+    cancelOpen()
+    opening = Task { [weak self, reader, file, place] in
+      do {
+        let value = try await reader.read(item, in: file, place: place)
+        guard !Task.isCancelled, let self, items.contains(item), opened == nil else { return }
+        opened = value
+      } catch {
+        if !Task.isCancelled { self?.failed = true }
       }
-      opened = value
-    } catch { failed = true }
+    }
   }
   func finish(_ state: Envelope.State?) {
     guard let opened else { return }

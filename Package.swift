@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
   name: "TenderWhile",
+  platforms: [.macOS(.v14), .iOS(.v17)],
   targets: [
     .target(name: "Room", path: "Room"),
     .target(name: "ShareCore", path: "ShareCore"),
