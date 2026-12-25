@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
@@ -26,7 +26,17 @@ jobs:
       - name: Check Swift formatting
         run: xcrun swift-format lint --strict -r Room App Share ShareCore Tests Package.swift
       - name: Run Swift tests
-        run: swift test
+        shell: bash
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log" || {
+            # Expose the first diagnostic on the check without requiring log access.
+            reason=$(grep -m1 -E 'error:|recorded an issue|Expectation failed' "$RUNNER_TEMP/swift-test.log" || true)
+            if [[ -n "$reason" ]]; then
+              echo "::error::${reason//%/%25}"
+            fi
+            exit 1
+          }
       - name: Check project, assets and offline storage rules
         run: sh Checks/verify-assets.sh
       - name: Build the simulator app and share extension
