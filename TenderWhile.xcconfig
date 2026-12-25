@@ -11,9 +11,16 @@ IPHONEOS_DEPLOYMENT_TARGET = 17.0
 TARGETED_DEVICE_FAMILY = 1
 SWIFT_VERSION = 6.0
 ALWAYS_SEARCH_USER_PATHS = NO
-SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug] = $(inherited) DEBUG
+APP_DEBUG[config=Debug] = DEBUG
 INFOPLIST_KEY_NSMicrophoneUsageDescription = Record a private voice note only when you tap Record. Audio stays on this device.
 INFOPLIST_KEY_NSMotionUsageDescription = Tenderwhile uses your phone’s orientation to look around while you sit. Motion stays on this device.
 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Approximate location lets Tenderwhile match the room to sunrise and sunset. Coordinates are not saved. You can use clock lighting without location.
 INFOPLIST_FILE = Privacy.plist
-CODE_SIGN_ENTITLEMENTS = Share.entitlements
+CODE_SIGN_ENTITLEMENTS = $(APP_ENTITLEMENTS_$(FAMILY_CONNECTIONS))
+
+// Set FAMILY_CONNECTIONS=YES only with the app's iCloud and Group Activities profile.
+FAMILY_CONNECTIONS = NO
+APP_ENTITLEMENTS_NO = Share.entitlements
+APP_ENTITLEMENTS_YES = Family.entitlements
+APP_FLAGS_YES = FAMILY_CONNECTIONS
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(APP_DEBUG) $(APP_FLAGS_$(FAMILY_CONNECTIONS))

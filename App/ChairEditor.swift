@@ -314,6 +314,7 @@ struct ChairTarget: View {
   let chair: Chair
   let things: [Belonging]
   let inspect: (Belonging) -> Void
+  let telephone: (() -> Void)?
   let paper, tray, drawer, openChair, edit: () -> Void
   private var together: Bool { scene != nil }
 
@@ -363,6 +364,19 @@ struct ChairTarget: View {
             )
             .position(project(item.objectCenter.x, item.objectCenter.y, gaze, proxy.size))
           }
+        }
+        if !together, let telephone {
+          Button(action: telephone) {
+            RotaryPhone().frame(width: w * 0.125, height: w * 0.084)
+              .background(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 2).fill(
+                  .linearGradient(
+                    colors: [.brown, Color(red: 0.24, green: 0.10, blue: 0.03)], startPoint: .top,
+                    endPoint: .bottom)
+                )
+                .frame(width: w * 0.16, height: w * 0.016).offset(y: 3).shadow(radius: 2, y: 3)
+              }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+          }.accessibilityLabel("Telephone").position(project(282, 823, gaze, proxy.size))
         }
         if chair.photo != nil {
           Button(action: drawer) { Color.clear.contentShape(Rectangle()) }

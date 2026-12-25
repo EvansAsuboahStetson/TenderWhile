@@ -1,0 +1,12 @@
+# Start the isolated simulator seated with -showFamilyTelephone YES.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Telephone"
+- assertVisible: "A Familiar Voice"
+- tapOn: "Preview sitting together"
+- assertVisible: "Private preview"
+- scrollUntilVisible:
+    element: "Light candle"
+    direction: DOWN
+- tapOn: "Light candle"
+- assertVisible: "Put out candle"

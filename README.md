@@ -2,6 +2,10 @@
 
 You’re free to miss them here.
 
+## A Familiar Voice
+
+Open Telephone in the Tenderwhile menu to try a private preview. Turn on Show telephone in room to put the phone above the clock. [Family rooms and SharePlay](docs/FAMILY.md) describes the optional connected build and its privacy boundaries.
+
 ## A first visit
 
 Start right in the room. An empty place offers Add a name or photo. Skip it simply by choosing any activity. Just me keeps its own entrance. The prompt depends on the current place and returns if it becomes empty again.

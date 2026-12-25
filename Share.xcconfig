@@ -8,3 +8,5 @@ INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO
 APPLICATION_EXTENSION_API_ONLY = YES
 SKIP_INSTALL = YES
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+
+CODE_SIGN_ENTITLEMENTS = Share.entitlements

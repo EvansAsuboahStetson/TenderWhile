@@ -214,7 +214,7 @@ private struct OutdoorPlayer: View {
   }
 }
 
-private struct OutdoorCandle: View {
+struct OutdoorCandle: View {
   let lit, moving: Bool
   var body: some View {
     TimelineView(.animation(minimumInterval: 1 / 24, paused: !moving || !lit)) { tick in
