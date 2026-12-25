@@ -144,3 +144,25 @@ import Testing
   visit.send(.endQuietMode)
   #expect(visit.motionPaused && visit.place == .chair)
 }
+
+@Test func quietWeatherSoundIsTemporaryAndRespectsInterruptions() {
+  var visit = Visit()
+  visit.send(.weather(.snow))
+  visit.send(.sit)
+  visit.send(.together(.beside, reduced: true))
+  #expect(visit.soundscape(active: true) == nil)
+  visit.send(.toggleWeatherAudio)
+  visit.send(.together(.morning, reduced: true))
+  #expect(visit.soundscape(active: true) == .mist)
+  visit.send(.endQuietMode)
+  #expect(!visit.weatherAudio)
+  visit.send(.toggleWeatherAudio)
+  visit.send(.together(.storm, reduced: true))
+  visit.send(.toggleWeatherAudio)
+  visit.send(.endQuietMode)
+  #expect(visit.soundscape(active: true) == .snow)
+  visit.send(.together(.beside, reduced: true))
+  visit.interrupt()
+  visit.send(.endQuietMode)
+  #expect(!visit.weatherAudio)
+}

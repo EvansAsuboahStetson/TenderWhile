@@ -195,3 +195,10 @@ extension BackupManifest {
     return result
   }
 }
+
+// Compare identities only. No place names or memory contents enter the review.
+extension BackupManifest {
+  func placesMissingFromBackup(current: [UUID]) -> Int {
+    Set(current).subtracting(places).count
+  }
+}

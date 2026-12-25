@@ -32,7 +32,8 @@ struct OutdoorSeat: View {
           Spacer()
           if choices {
             QuietChoice(
-              writingAvailable: writingAvailable, stay: { choices = false }, write: write,
+              scene: nil, writingAvailable: writingAvailable, stay: { choices = false },
+              write: write,
               go: { visit.send(.back) }
             )
             .frame(maxHeight: 182)

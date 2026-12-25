@@ -101,7 +101,7 @@ struct VisitHelp: View {
       Section("Start here") {
         topic(
           "Sit with them",
-          "Choose the chair to sit down or the sun to sit outside. From the indoor chair, choose Quiet mode. Tap the view to change scenes or exit Quiet mode without leaving your seat."
+          "Choose the chair to sit down or the sun to sit outside. From the indoor chair, choose Quiet mode. Tap anywhere to show choices. Use the speaker for weather sound or choose Change scene. Exit quiet mode returns you to the same seat."
         )
         topic(
           "Leave something",

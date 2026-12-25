@@ -22,7 +22,40 @@ struct TogetherMenu: View {
   }
 }
 
+struct QuietRest: View {
+  let scene: Together
+  let titleVisible: Bool
+  let still: Bool
+  let reveal: () -> Void
+
+  var body: some View {
+    Button(action: reveal) {
+      ZStack(alignment: .bottom) {
+        Color.clear
+        VStack(spacing: 9) {
+          Image(systemName: scene.sky.icon).font(.title2)
+          Text(scene.rawValue).font(.system(.title, design: .serif))
+          Text("Tap anywhere for choices").font(.subheadline)
+        }
+        .multilineTextAlignment(.center).foregroundStyle(.white)
+        .padding(.horizontal, 24).padding(.bottom, 76)
+        .frame(maxWidth: .infinity)
+        .background(
+          LinearGradient(
+            colors: [.clear, .black.opacity(0.68)], startPoint: .top, endPoint: .bottom
+          ).padding(.top, -80)
+        )
+        .shadow(color: .black, radius: 4)
+        .opacity(titleVisible ? 1 : 0)
+        .animation(still ? nil : .easeInOut(duration: 1.05), value: titleVisible)
+      }.contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityLabel("Show choices")
+      .accessibilityIdentifier(titleVisible ? "sceneIntroduction" : "restingScene")
+  }
+}
+
 struct QuietChoice: View {
+  let scene: Together?
   let writingAvailable: Bool
   let stay, write, go: () -> Void
 
@@ -44,6 +77,11 @@ struct QuietChoice: View {
 
   private var lines: some View {
     VStack(spacing: 1) {
+      if let scene {
+        Label(scene.rawValue, systemImage: scene.sky.icon)
+          .font(.subheadline.weight(.medium)).padding(.bottom, 6)
+          .accessibilityAddTraits(.isHeader)
+      }
       line("Stay a little longer", stay)
       line("Leave some words", write).disabled(!writingAvailable)
       line("I’m ready to go", go)

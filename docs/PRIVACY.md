@@ -25,3 +25,9 @@ Individual chair and stone changes save a protected delta before changing the li
 ## Device verification
 
 Use a disposable place. Enable app lock, cancel authentication and retry. Check a cold launch, each delay, device lock and unlock, the switcher with an open letter, and a Files picker. Try sharing from Photos with names, numbers, Off and app lock. Verify the selected destination in the receiving room. Remove a test place with a reminder, restore it, then test permanent deletion only with disposable entries. Test low storage and interrupted operations before relying on recovery.
+
+## Checking a backup safely
+
+Choose Backup & Restore, then Restore from Files. Select the backup, enter its password and choose Check backup. The review compares saved place identifiers with the current library, even if the totals match. The count excludes individual changes inside places that still exist. If the current index cannot be read, the review reports that comparison is unavailable. Choose Finish checking without restoring to leave the library unchanged.
+
+Before replacing the library, recover anything you need from Recently Deleted and export your current places separately. Restoring clears Recently Deleted and local reminders. Family rooms stay in iCloud.

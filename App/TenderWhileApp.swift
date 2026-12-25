@@ -35,10 +35,14 @@ struct VisitView: View {
       && !visit.showingHelp
       && !editing && paper == nil
       && !bringing && !privacy && !inspectingClock && places.panel == nil
+      && openedPrint == nil && thingsPanel == nil && connection == nil
       && phase == .active
   }
-  private var keepVisible: Bool { reduced || voiceOver || visit.motionPaused }
+  private var keepVisible: Bool {
+    reduced || voiceOver || typeSize.isAccessibilitySize || visit.motionPaused
+  }
   private var quiet: Bool { inScene && controls == .hidden }
+  private var resting: Bool { inScene && !choosing }
   private var choosing: Bool {
     inScene && (controls == .choices || (controls == .visible && keepVisible))
   }
@@ -348,6 +352,7 @@ struct VisitView: View {
       if audible { footsteps.start(beside: true) }
       started = CACurrentMediaTime()
     }
+    if visit.scene == scene { controls = .visible }
     visit.send(.together(scene, reduced: reduced))
   }
 
@@ -654,6 +659,15 @@ struct VisitView: View {
 
   @ViewBuilder private var quietControls: some View {
     TogetherMenu(selected: visit.scene, choose: together)
+    Button {
+      visit.send(.toggleWeatherAudio)
+    } label: {
+      Image(systemName: visit.weatherAudio ? "speaker.wave.2.fill" : "speaker.slash")
+        .frame(width: 44, height: 46).contentShape(Rectangle())
+    }
+    .disabled(visit.motionPaused)
+    .accessibilityLabel("Weather sound")
+    .accessibilityValue(visit.motionPaused ? "Paused" : visit.weatherAudio ? "On" : "Off")
     Button("Exit quiet mode") { visit.send(.endQuietMode) }
       .frame(minHeight: 46).accessibilityHint("Return to the same chair and your saved weather.")
   }
@@ -863,11 +877,15 @@ struct VisitView: View {
                   }.accessibilityHint("Settle into a quiet scene. Tap the view to see controls.")
                 } else {
                   ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 20) { quietControls }.fixedSize()
+                    HStack(spacing: 8) { quietControls }.fixedSize()
                     VStack(spacing: 4) { quietControls }
                   }
+                  .padding(.horizontal, 14).padding(.vertical, 3)
+                  .foregroundStyle(.white).tint(.white)
+                  .background(.black.opacity(0.64), in: RoundedRectangle(cornerRadius: 24))
+                  .padding(.horizontal, 8)
                 }
-                if !choosing {
+                if visit.scene == nil {
                   HStack(spacing: 10) {
                     Menu {
                       WeatherOptions(visit: $visit)
@@ -894,16 +912,7 @@ struct VisitView: View {
                           .overlay(Circle().stroke(light.ink, lineWidth: 1))
                       }.accessibilityLabel("Recenter view")
                     }
-                    if visit.scene == nil {
-                      pill("Back", .back, light)
-                    } else {
-                      Button {
-                        controls = .choices
-                      } label: {
-                        Image(systemName: "ellipsis").frame(width: 48, height: 48)
-                          .overlay(Circle().stroke(light.ink))
-                      }.accessibilityLabel("Show choices")
-                    }
+                    pill("Back", .back, light)
                   }
                 }
               } else {
@@ -920,10 +929,10 @@ struct VisitView: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
-    .accessibilityHidden(quiet || bringing)
-    .opacity(quiet || bringing || openedPrint != nil || paper == .write ? 0 : 1)
-    .animation(reduced ? nil : .easeInOut(duration: quiet ? 1.2 : 0.22), value: quiet)
-    .statusBarHidden(quiet)
+    .accessibilityHidden(resting || bringing)
+    .opacity(resting || bringing || openedPrint != nil || paper == .write ? 0 : 1)
+    .animation(still ? nil : .easeInOut(duration: resting ? 0.65 : 0.25), value: resting)
+    .statusBarHidden(resting)
     .foregroundStyle(visit.place == .stone ? Light.midnight.ink : light.ink).tint(
       visit.place == .stone ? Light.midnight.ink : light.ink
     )
@@ -957,19 +966,6 @@ struct VisitView: View {
       Text(companion.tray.deletionWarning())
     }
     .alert("Couldn’t change the tray.", isPresented: $failed) { Button("Back", role: .cancel) {} }
-    .accessibilityHidden(quiet)
-    .allowsHitTesting(!quiet)
-    .overlay {
-      if quiet {
-        Button {
-          controls = .choices
-        } label: {
-          Color.clear.contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel("Show choices")
-        .accessibilityIdentifier("restingScene")
-      }
-    }
     .overlay {
       if visit.place == .room && !typeSize.isAccessibilitySize {
         EntranceTargets(
@@ -1014,13 +1010,15 @@ struct VisitView: View {
       {
         if visit.place == .room || visit.place == .chair {
           WindowClock(
-            motion: motion, seated: visit.place == .chair, light: illumination,
+            closeView: visit.scene != nil, motion: motion, seated: visit.place == .chair,
+            light: illumination,
             still: still,
             today: companion.chair.day?.date(MeaningfulDay.local).map(
               MeaningfulDay.local.isDateInToday) ?? false
           ) {
             if companion.unavailable { editing = true } else { inspectingClock = true }
-          }
+          }.opacity(resting ? 0 : 1)
+            .animation(still ? nil : .easeInOut(duration: 0.35), value: resting)
         }
         PendantControl(motion: motion, seated: visit.place == .chair, brightness: illumination.lamp)
         {
@@ -1031,11 +1029,13 @@ struct VisitView: View {
     .overlay(alignment: .top) {
       if choosing && openedPrint == nil {
         QuietChoice(
-          writingAvailable: !companion.unavailable,
+          scene: visit.scene, writingAvailable: !companion.unavailable,
           stay: { controls = .hidden }, write: { paper = .write }, go: walkBack
         ).frame(maxHeight: 240, alignment: .top).padding(.top, 54)
+          .transition(.opacity)
       }
     }
+    .animation(still ? nil : .easeInOut(duration: 0.3), value: choosing)
     .accessibilityHidden(openedPrint != nil)
     .allowsHitTesting(openedPrint == nil)
     .blur(radius: openedPrint == nil ? 0 : 7)
@@ -1047,6 +1047,17 @@ struct VisitView: View {
           opened: $openedPrint, writing: $writingBack, model: companion, light: illumination,
           feedback: printFeedback, tuck: tuck)
       }
+    }
+    .allowsHitTesting(!resting)
+    .accessibilityHidden(resting)
+    .overlay {
+      if resting, let scene = visit.scene {
+        QuietRest(scene: scene, titleVisible: !quiet, still: still) { controls = .choices }
+          .ignoresSafeArea()
+      }
+    }
+    .sensoryFeedback(.impact(weight: .light, intensity: 0.45), trigger: visit.scene) { _, _ in
+      !still && visit.place == .chair && phase == .active
     }
     .overlayPreferenceValue(DrawerAnchor.self) { anchor in
       if let anchor {
@@ -1232,11 +1243,7 @@ struct VisitView: View {
         #if FAMILY_CONNECTIONS
           case .family:
             NavigationStack {
-              FamilyRooms().toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                  Button("Done") { connection = nil }
-                }
-              }
+              FamilyRooms()
             }
         #endif
         }
@@ -1266,11 +1273,18 @@ struct VisitView: View {
     .sheet(isPresented: $privacy) {
       NavigationStack {
         List {
+          Section("Personal places") {
+            Text(
+              "Your personal memories are stored on this iPhone. They do not automatically appear on another device. Use Backup & Restore to keep a copy in Files."
+            )
+          }
           PrivacyControls()
           #if FAMILY_CONNECTIONS
-            Text(
-              "Family rooms use iCloud. Anyone who joins a shared room can see its earlier and future memories. Your personal places stay separate. Backup & Restore and Recently Deleted cover personal places only."
-            )
+            Section("Family rooms") {
+              Text(
+                "Family rooms use iCloud. Anyone who joins a shared room can see its earlier and future memories. Your personal places stay separate. Backup & Restore and Recently Deleted cover personal places only."
+              )
+            }
           #endif
           Text(
             "Backup & Restore lets you save an encrypted copy to Files. Anyone with the file and its password can open it. Keep the password separately."

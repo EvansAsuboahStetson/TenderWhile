@@ -48,3 +48,17 @@ import Testing
   #expect(store.lastExport() == nil)
   #expect(try store.read()?.name == "Fixture")
 }
+
+@Test func restoreComparisonUsesPlaceIdentityEvenWhenCountsMatch() throws {
+  let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let store = ChairFile(directory: folder)
+  let saved = UUID()
+  try store.createPlace(saved, chair: Chair(name: "Sample"), preferences: RoomPreferences())
+  let manifest = try store.backupPlan(created: .now, appVersion: "1").manifest
+  let builtIns = PlaceBook().ids
+  #expect(manifest.placesMissingFromBackup(current: builtIns + [saved]) == 0)
+  #expect(manifest.placesMissingFromBackup(current: builtIns + [UUID()]) == 1)
+  #expect(manifest.placesMissingFromBackup(current: builtIns + [saved, UUID(), UUID()]) == 2)
+  #expect(manifest.placesMissingFromBackup(current: builtIns) == 0)
+}

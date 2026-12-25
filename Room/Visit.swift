@@ -76,12 +76,16 @@ struct Visit: Equatable {
   private(set) var fromSeat = false
   private(set) var scene: Together?
   private var sceneDimmer: Double?
+  private var previousWeatherAudio: Bool?
+
   var weather: Weather? { place == .outside ? nil : scene?.sky ?? preferences.weather }
   private var dimmer: Double? { scene == nil ? preferences.lamp : sceneDimmer }
   private mutating func endScene() {
     guard scene != nil else { return }
     returning = false
     scene = nil
+    if let previousWeatherAudio { weatherAudio = previousWeatherAudio }
+    previousWeatherAudio = nil
     fromSeat = false
     sceneDimmer = nil
   }
@@ -123,6 +127,7 @@ struct Visit: Equatable {
   mutating func interrupt() {
     environmentAudio = false
     weatherAudio = false
+    previousWeatherAudio = scene == nil ? nil : false
     if place == .walking { send(.arrive) }
     landing = nil
   }
@@ -231,6 +236,7 @@ struct Visit: Equatable {
       case .together(let choice, let reduced):
         guard place == .room || place == .chair else { return }
         if scene == nil {
+          previousWeatherAudio = weatherAudio
           fromSeat = place == .chair
           place = fromSeat || motionPaused || reduced ? .chair : .walking
         }

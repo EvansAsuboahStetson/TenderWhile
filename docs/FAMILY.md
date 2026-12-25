@@ -55,3 +55,11 @@ CloudKit alone works with no extra server. The room checks for invitations every
 1. With two different iCloud accounts in a shared room, open a short film on one device and start Watch Together without a call. Verify the second device shows the invitation without starting playback.
 2. Play for several seconds before joining. Verify the second device catches up, then pause, seek and resume from either editor. Repeat with a read-only guest.
 3. Check leaving, returning, ending, expiry, simultaneous controls, airplane mode, deletion and revoked access. A replacement screening requires a new join. Check portrait and landscape clips and the separate FaceTime option.
+
+## Drafts and removal
+
+Done and All rooms ask before discarding unsaved text or attachments. The draft stays in memory only. Losing account access or closing the app can still remove it. The iOS share sheet controls in Privacy apply to incoming personal memories. Manage sharing controls the room audience.
+
+A room owner can remove any contribution. A contributor with write access can remove their own. The app checks the latest memory revision and sharing permissions before sending a deletion. These checks and deletion are separate CloudKit requests. Deletion cannot recall copies people saved elsewhere.
+
+For device review, use a disposable room and sample data. Cancel a draft exit with Keep editing and check the attachment is still present. Cancel deletion and reopen the item. Change access on another device before confirming and check that the old action cannot delete the memory. Verify access as the owner, a contributor and a read-only participant. Check with VoiceOver and large text.

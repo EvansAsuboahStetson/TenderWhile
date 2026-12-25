@@ -1,7 +1,48 @@
 import CloudKit
 import SwiftUI
 
+struct FamilyPaper: View {
+  @Environment(\.colorScheme) private var scheme
+  var body: some View {
+    let dark = scheme == .dark
+    LinearGradient(
+      colors: dark
+        ? [Color(red: 0.19, green: 0.13, blue: 0.10), Color(red: 0.09, green: 0.07, blue: 0.06)]
+        : [Color(red: 0.95, green: 0.89, blue: 0.79), Color(red: 0.99, green: 0.97, blue: 0.92)],
+      startPoint: .topLeading, endPoint: .bottomTrailing)
+  }
+}
+
+struct FamilyCover: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Spacer(minLength: 72)
+      Text("A place to remember together").font(.system(.title2, design: .serif, weight: .medium))
+        .fixedSize(horizontal: false, vertical: true)
+      Label("Family rooms use iCloud", systemImage: "icloud")
+        .font(.subheadline)
+    }
+    .foregroundStyle(.white).padding(20)
+    .frame(maxWidth: .infinity, minHeight: 184, alignment: .bottomLeading)
+    .background {
+      GeometryReader { proxy in
+        if let image = Light.familyPicture {
+          Image(uiImage: image).resizable().scaledToFill()
+            .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+            .overlay(
+              LinearGradient(
+                colors: [.black.opacity(0.08), .black.opacity(0.78)], startPoint: .top,
+                endPoint: .bottom))
+        }
+      }
+    }
+    .background(.brown)
+    .clipShape(RoundedRectangle(cornerRadius: 18))
+  }
+}
+
 struct FamilyHearth: View {
+  @Environment(\.dynamicTypeSize) private var type
   let title: String
   let notice: String?
   let lit: Bool
@@ -24,9 +65,13 @@ struct FamilyHearth: View {
             endPoint: .bottom
           )
           .frame(width: w, height: side)
-          Text(verbatim: title).font(.system(.title2, design: .serif, weight: .medium)).lineLimit(2)
+          if !type.isAccessibilitySize {
+            Text(verbatim: title).font(.system(.title2, design: .serif, weight: .medium)).lineLimit(
+              2
+            )
             .frame(width: w * 0.61, alignment: .trailing).multilineTextAlignment(.trailing)
             .offset(x: w * 0.34, y: 16).shadow(radius: 3)
+          }
           Button(action: candle) {
             OutdoorCandle(lit: lit, moving: !reduced).frame(width: w * 0.075, height: w * 0.115)
               .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -58,7 +103,14 @@ struct FamilyHearth: View {
             .font(.footnote).padding(14)
           }
         }
-      HStack(spacing: 0) {
+      if type.isAccessibilitySize {
+        Text(verbatim: title).font(.system(.title2, design: .serif)).padding()
+      }
+      LazyVGrid(
+        columns: Array(
+          repeating: GridItem(.flexible(), spacing: 0), count: type.isAccessibilitySize ? 2 : 5),
+        spacing: 4
+      ) {
         ForEach([FamilyShelf.photo, .note, .audio, .video, .all], id: \.self) { item in
           Button {
             shelf = item
@@ -67,7 +119,10 @@ struct FamilyHearth: View {
               Image(systemName: item.icon).font(.title3).frame(height: 26)
               Text(item.rawValue).font(.caption2).minimumScaleFactor(0.75)
             }.frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle())
-          }.foregroundStyle(shelf == item ? Color.orange : Color.white)
+          }.foregroundStyle(shelf == item ? Color(red: 1, green: 0.84, blue: 0.57) : Color.white)
+            .background(
+              .white.opacity(shelf == item ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 12)
+            )
             .accessibilityAddTraits(shelf == item ? .isSelected : [])
         }
       }.padding(.horizontal, 4)
@@ -259,15 +314,15 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
                     .foregroundStyle(
                       .brown
                     ).frame(width: 44, height: 44)
-                }.accessibilityLabel(
+                }.accessibilityHint("Changes favourites on this device only.").accessibilityLabel(
                   favourites.contains(id) ? "Remove from favourites" : "Add to favourites")
               }.buttonStyle(.plain)
                 .swipeActions {
-                  if room.owned || (room.mine(item) && room.writable) {
+                  if room.canDelete(item) {
                     Button("Delete memory", role: .destructive) { remove(item) }
                   }
                 }.contextMenu {
-                  if room.owned || (room.mine(item) && room.writable) {
+                  if room.canDelete(item) {
                     Button("Delete memory", role: .destructive) { remove(item) }
                   }
                 }
@@ -290,6 +345,8 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
         }
       }
     }
+    .scrollContentBackground(.hidden)
+    .background(FamilyPaper())
     .onChange(of: key, initial: true) { _, value in
       favourites = Set(UserDefaults.standard.stringArray(forKey: value + "stars") ?? [])
       seen = Set(UserDefaults.standard.stringArray(forKey: value + "seen") ?? [])

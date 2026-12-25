@@ -160,7 +160,7 @@ final class RoomSurface: MTKView {
   private var changed = 0.0
   var transition: Float {
     guard previous != nil else { return 1 }
-    let u = min(1, max(0, (clock.elapsed - changed) / 1.25))
+    let u = min(1, max(0, (clock.elapsed - changed) / 1.65))
     if mode != .playing || u == 1 {
       previous = nil
       return 1
@@ -176,11 +176,12 @@ final class RoomSurface: MTKView {
   }
   func stage(_ choice: Together?, image: UIImage?) {
     if scene != choice {
-      previous = mode == .playing && choice != nil ? closeTexture ?? companion : nil
+      previous = mode == .playing ? closeTexture ?? companion : nil
       changed = clock.elapsed
       scene = choice
-    } else if image !== closeArt {
-      previous = nil
+    } else if image !== closeArt && previous != nil {
+      // SwiftUI can publish the new scene one update before its artwork.
+      changed = clock.elapsed
     }
     closeArt = image
   }

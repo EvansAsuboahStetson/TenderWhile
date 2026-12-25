@@ -26,6 +26,19 @@ enum FamilyPolicy {
     return "Added by " + author
   }
 
+  static func canDelete(owned: Bool, writable: Bool, mine: Bool) -> Bool {
+    owned || (writable && mine)
+  }
+
+  static func needsDiscardConfirmation(words: String, hasPhoto: Bool, hasClip: Bool) -> Bool {
+    hasPhoto || hasClip || !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  static func matchesRevision(expected: String?, current: String?) -> Bool {
+    guard let expected, !expected.isEmpty else { return false }
+    return expected == current
+  }
+
   static func valid(text: String, photo: Data?, hasClip: Bool = false) -> Bool {
     let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
     return (!words.isEmpty || photo != nil || hasClip) && !(hasClip && photo != nil)

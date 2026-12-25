@@ -99,6 +99,7 @@ struct Mantel: View {
 }
 
 struct WindowClock: View {
+  var closeView = false
   let motion: SeatMotion?
   let seated: Bool
   let light: Illumination
@@ -115,7 +116,7 @@ struct WindowClock: View {
       let x = seated ? size.width * (0.5 + 0.94 * tan(ray)) : size.width / 2 + layout.side * 0.30
       let y =
         seated
-        ? size.height * (0.5 + (0.052 + gaze.pitch) * cos(0.413) / cos(ray))
+        ? size.height * (0.5 + ((closeView ? -0.085 : 0.052) + gaze.pitch) * cos(0.413) / cos(ray))
         : layout.top + layout.side * 0.326
       if !seated || abs(ray) < 0.51 {
         Button(action: open) {
