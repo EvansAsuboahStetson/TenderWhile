@@ -20,7 +20,9 @@ The personal room needs no TenderWhile account. Enter through Just sit and use L
 
 ## CloudKit preflight for build 2
 
-On December 25, 2026 the production container listed only Users. The development FamilyMemory type contained kind, media, picture, suffix and words. Before deploying, add signature as String and thumb as Bytes in development. Use a signed sample note and a sample photo to verify both fields. Review [the full field list](FAMILY.md), indexes and permissions, then deploy the schema with owner approval. Confirm the three family types in production and test the processed beta with two accounts before expanding access.
+On December 25, 2026 we created the [TenderWhile iOS record](https://appstoreconnect.apple.com/apps/6852153992) using U.S. English, SKU TENDERWHILE-IOS-001 and the existing app identifier. The initial App Store version is 1.0. We uploaded version 0.1 build 2 to TestFlight. Use a higher build number for the next upload.
+
+We added signature as String and thumb as Bytes to FamilyMemory in development. After deploying the schema we confirmed both fields and the FamilyRoom, FamilyMemory, FamilyWatch and cloudkit.share types in production. The app uses private and shared databases and disables public invitations. Verify a signed sample note, a photo thumbnail and synchronized playback with two accounts on the processed beta before expanding access.
 
 ## Owner checks before distribution
 
