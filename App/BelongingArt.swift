@@ -13,31 +13,35 @@ extension Belonging.Tint {
 
 extension Belonging {
   @MainActor func draw(in c: CGContext) {
-    guard let picture = picture else { return }
+    c.saveGState()
+    defer { c.restoreGState() }
+    if surface == .chair && !dimensional {
+      let clip = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 1600, height: 2400))
+      let arm = UIBezierPath()
+      arm.move(to: CGPoint(x: 335, y: 1337))
+      arm.addLine(to: CGPoint(x: 402, y: 1337))
+      arm.addCurve(
+        to: CGPoint(x: 471, y: 1595), controlPoint1: CGPoint(x: 469, y: 1398),
+        controlPoint2: CGPoint(x: 468, y: 1500))
+      arm.addLine(to: CGPoint(x: 404, y: 1595))
+      arm.addCurve(
+        to: CGPoint(x: 335, y: 1337), controlPoint1: CGPoint(x: 403, y: 1510),
+        controlPoint2: CGPoint(x: 395, y: 1375))
+      arm.close()
+      clip.append(arm)
+      clip.usesEvenOddFillRule = true
+      clip.addClip()
+    }
+    c.translateBy(x: restingPoint.x, y: restingPoint.y)
+    let wood = UIColor(red: 0.32, green: 0.16, blue: 0.08, alpha: 1)
+    drawSupport(in: c)
+    // The live renderer supplies the three-dimensional keepsakes.
+    guard !dimensional, let picture else { return }
     let factor = span / max(picture.size.width, picture.size.height)
     let w = picture.size.width * factor
     let h = picture.size.height * factor
-    c.saveGState()
-    defer { c.restoreGState() }
-    c.translateBy(x: anchor.x, y: anchor.y)
-    let wood = UIColor(red: 0.32, green: 0.16, blue: 0.08, alpha: 1)
-    let edge = UIColor(red: 0.74, green: 0.48, blue: 0.25, alpha: 1)
-    if position == nil && spot == .table {
-      c.setFillColor(UIColor.black.withAlphaComponent(0.32).cgColor)
-      c.fillEllipse(in: CGRect(x: -108, y: 157, width: 216, height: 40))
-      c.setFillColor(wood.cgColor)
-      for x in [-76, 60] { c.fill(CGRect(x: x, y: 8, width: 16, height: 168)) }
-      c.fillEllipse(in: CGRect(x: -112, y: -17, width: 224, height: 56))
-      c.setFillColor(edge.cgColor)
-      c.fillEllipse(in: CGRect(x: -112, y: -30, width: 224, height: 56))
-    } else if position == nil && (spot == .shelf || spot == .sill) {
-      c.setFillColor(wood.cgColor)
-      c.fill(CGRect(x: -115, y: 0, width: 230, height: 18))
-      c.setFillColor(edge.cgColor)
-      c.fill(CGRect(x: -115, y: -5, width: 230, height: 8))
-    }
     let rect = CGRect(x: -w / 2, y: -h, width: w, height: h)
-    if position == nil && spot == .wall {
+    if surface == .wall {
       c.setShadow(offset: CGSize(width: 6, height: 8), blur: 12)
       c.setFillColor(wood.cgColor)
       c.fill(rect.insetBy(dx: -17, dy: -17))
@@ -52,6 +56,82 @@ extension Belonging {
       offset: CGSize(width: 4, height: 4), blur: 6,
       color: UIColor.black.withAlphaComponent(0.32).cgColor)
     picture.draw(in: rect)
+  }
+
+  // Draw supports in the furniture layer so the room's colour grade reaches the wood.
+  @MainActor private func drawSupport(in c: CGContext) {
+    func walnut(_ path: UIBezierPath, _ tones: [Int], vertical: Bool = false) {
+      let colors = tones.map {
+        UIColor(
+          red: CGFloat($0 >> 16) / 255, green: CGFloat(($0 >> 8) & 255) / 255,
+          blue: CGFloat($0 & 255) / 255, alpha: 1
+        ).cgColor
+      }
+      guard
+        let gradient = CGGradient(
+          colorsSpace: CGColorSpaceCreateDeviceRGB(),
+          colors: colors as CFArray, locations: nil)
+      else { return }
+      c.saveGState()
+      path.addClip()
+      let b = path.bounds
+      c.drawLinearGradient(
+        gradient, start: b.origin,
+        end: CGPoint(x: vertical ? b.minX : b.maxX, y: vertical ? b.maxY : b.minY), options: [])
+      if let grain = UIImage(named: "Walnut") {
+        grain.draw(
+          in: b.insetBy(dx: -b.width * 0.32, dy: -b.height * 0.62),
+          blendMode: .softLight, alpha: 0.7)
+      }
+      c.restoreGState()
+    }
+    if surface == .table {
+      c.saveGState()
+      c.setShadow(offset: CGSize(width: -14, height: 2), blur: 24)
+      c.setFillColor(UIColor.black.withAlphaComponent(0.29).cgColor)
+      c.fillEllipse(in: CGRect(x: -114, y: 149, width: 211, height: 42))
+      c.restoreGState()
+      let legs: [(CGFloat, CGFloat)] = [(9, 149), (-76, 178), (66, 184)]
+      for (x, y) in legs {
+        let foot = x * 1.14
+        c.saveGState()
+        c.setShadow(offset: .zero, blur: 6)
+        c.setFillColor(UIColor.black.withAlphaComponent(0.53).cgColor)
+        c.fillEllipse(in: CGRect(x: foot - 11, y: y - 3, width: 22, height: 6))
+        c.restoreGState()
+        let leg = UIBezierPath()
+        leg.move(to: CGPoint(x: x - 12, y: 0))
+        leg.addLine(to: CGPoint(x: x + 12, y: 0))
+        leg.addLine(to: CGPoint(x: foot + 6, y: y))
+        leg.addLine(to: CGPoint(x: foot - 6, y: y))
+        leg.close()
+        walnut(leg, [0x321809, 0x59331d, 0xb67740, 0x48210e])
+        walnut(
+          UIBezierPath(
+            roundedRect: CGRect(x: foot - 6, y: y - 9, width: 12, height: 9), cornerRadius: 2),
+          [0x61411b, 0xd7a55e, 0x48260b])
+      }
+      let disk = CGRect(x: -111, y: -29, width: 222, height: 56)
+      walnut(
+        UIBezierPath(ovalIn: disk.offsetBy(dx: 0, dy: 16)),
+        [0x341908, 0x804421, 0x341d10, 0xb86b35, 0x522b15])
+      walnut(UIBezierPath(ovalIn: disk.offsetBy(dx: 0, dy: 4)), [0x743d17, 0xc48146, 0x783b14])
+      walnut(UIBezierPath(ovalIn: disk), [0xe0aa72, 0xaf6d40, 0x854526], vertical: true)
+    } else if surface == .shelf || surface == .sill || (surface == .wall && dimensional) {
+      let ledge = CGRect(x: -115, y: -8, width: 230, height: 21)
+      c.saveGState()
+      c.setShadow(offset: CGSize(width: -3, height: 7), blur: 8)
+      c.setFillColor(UIColor.black.withAlphaComponent(0.48).cgColor)
+      c.fill(ledge)
+      c.restoreGState()
+      walnut(
+        UIBezierPath(roundedRect: ledge, cornerRadius: 3), [0x8d522a, 0x693516, 0x43230e],
+        vertical: true)
+      walnut(
+        UIBezierPath(
+          roundedRect: ledge.insetBy(dx: 1, dy: 5).offsetBy(dx: 0, dy: -6), cornerRadius: 4),
+        [0x8a4b1d, 0xd1945a, 0x9d612d])
+    }
   }
 
   @MainActor var picture: UIImage? {

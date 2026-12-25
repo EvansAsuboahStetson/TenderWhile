@@ -621,6 +621,212 @@ float3 inwardView(float2 screen, float yaw, texture2d<float> destination,
     return mix(wall,threshold,smoothstep(-1.03,-.72,angle));
 }
 
+// Local coordinates: X along the cushion, Y up, Z towards the viewer.
+// A unit is the width of the object. The second component identifies the material.
+float kBox(float3 p, float3 b, float r) {
+    float3 q=abs(p)-b+r;
+    return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;
+}
+float kLine(float3 p,float3 a,float3 b,float radius) {
+    float3 d=b-a;
+    return length(p-a-d*saturate(dot(p-a,d)/dot(d,d)))-radius;
+}
+float2 kUnion(float2 a, float distance, float material) {
+    return a.x<distance ? a : float2(distance,material);
+}
+float kCylinder(float3 p, float radius, float h) {
+    float2 q=float2(length(p.xz)-radius,abs(p.y)-h);
+    return min(max(q.x,q.y),0.)+length(max(q,0.));
+}
+float2 keepsakeDistance(float3 p, int kind) {
+    if(kind==1) {
+        // Hardcover, recessed page block, rounded spine and ribbon marker.
+        float3 q=p-float3(0,.081,0);
+        float2 d=float2(kBox(q,float3(.466,.063,.324),.009),1);
+        d=kUnion(d,kBox(float3(q.x,abs(q.y)-.069,q.z),float3(.49,.012,.345),.009),0);
+        d=kUnion(d,kBox(q+float3(.452,0,0),float3(.049,.081,.345),.037),0);
+        return kUnion(d,kBox(q-float3(.236,.029,.37),float3(.027,.005,.058),.004),3);
+    }
+    if(kind==2) {
+        // Revolved ceramic shell with foot, rolled lip, tea and an integrated ear.
+        float r=length(p.xz);
+        float radius=.298+.065*p.y;
+        float2 d=float2(max(kCylinder(p-float3(0,.365,0),radius-.022,.31)-.022,
+                         -kCylinder(p-float3(0,.52,0),radius-.037,.405)),0);
+        d=kUnion(d,length(float2(r-.324,p.y-.689))-.020,1);
+        d=kUnion(d,kCylinder(p-float3(0,.028,0),.244,.022)-.006,1);
+        d=kUnion(d,kCylinder(p-float3(0,.605,0),.302,.008),4);
+        float3 h=p-float3(.347,.377,0);
+        return kUnion(d,length(float2(length(h.xy)-.19,h.z))-.043,0);
+    }
+    if(kind==3) {
+        float3 q=float3(abs(p.x)-.247,p.y-.175,p.z-.16);
+        q.y+=q.z*.23;
+        float rim=length(q.xy*float2(.78,1.))-.153;
+        float2 d=float2(length(float2(rim,q.z))-.018,0);
+        d=kUnion(d,max(rim,abs(q.z)-.005),5);
+        d=kUnion(d,kLine(p,float3(-.056,.21,.16),float3(.056,.21,.16),.017),2);
+        p.x=abs(p.x);
+        d=kUnion(d,kLine(p,float3(.455,.215,.16),float3(.414,.034,-.22),.017),2);
+        return kUnion(d,kLine(p,float3(.414,.034,-.22),float3(-.20,.019,-.244),.018),0);
+    }
+    if(kind==4) {
+        p.y-=.073;
+        float2 d=float2(kBox(p,float3(.484,.073,.31),.062),0);
+        p.y-=.135;
+        d=kUnion(d,kBox(p,float3(.479,.076,.32),.067),0);
+        return kUnion(d,kBox(p-float3(.01,.129,-.01),float3(.467,.069,.306),.061),0);
+    }
+    if(kind==5) {
+        // Tent-folded stationery.
+        p.z=abs(p.z);
+        float2 d=float2(kLine(float3(0,p.yz),float3(0,.61,0),float3(0,.01,.17),.009),1);
+        d.x=max(abs(p.x)-.49,d.x);
+        return d;
+    }
+    if(kind==6) {
+        float2 d=float2(kCylinder(p-float3(0,.062,0),.393,.041)-.017,2);
+        d=kUnion(d,kCylinder(p-float3(0,.44,0),.26,.31)-.02,1);
+        return kUnion(d,kLine(p,float3(0,.765,0),float3(.024,.845,0),.017),4);
+    }
+    if(kind==7) {
+        float2 d=float2(kCylinder(p-float3(0,.177,0),.17,.13)-.032,0);
+        d=kUnion(d,kCylinder(p-float3(0,.019,0),.143,.018),0);
+        d=kUnion(d,kCylinder(p-float3(0,.34,0),.20,.033)-.006,1);
+        d=kUnion(d,kLine(p,float3(0,.37,0),float3(.046,.84,0),.017),6);
+        d=kUnion(d,kLine(p,float3(.02,.49,0),float3(-.16,.61,.014),.043),6);
+        float3 f=p-float3(.046,.825,0);
+        float2 v=abs(f.xy);
+        d=kUnion(d,length(float3(max(v.x,v.y)-.122,min(v.x,v.y),f.z))-.092,7);
+        return kUnion(d,length(f-float3(0,0,.055))-.085,2);
+    }
+    // A loop of prayer beads lying flat with a small brass cross.
+    float2 v=(p.xz+float2(.09,.07))*float2(.88,1.);
+    float angle=atan2(v.y,v.x);
+    float stepAngle=6.2831853/23.;
+    float a=round(angle/stepAngle)*stepAngle;
+    float2 d=float2(length(float3(v-.284*float2(cos(a),sin(a)),p.y-.035))-.037,0);
+    d=kUnion(d,kLine(p,float3(.11,.025,.14),float3(.445,.025,.14),.021),2);
+    return kUnion(d,kLine(p,float3(.285,.025,.045),float3(.285,.025,.235),.022),2);
+}
+
+float3 kTurn(float3 p,float2 cs) {
+    return float3(dot(p.xz,cs),p.y,dot(p.xz,float2(-cs.y,cs.x)));
+}
+float3 kPigment(float3 p,float3 color,int kind,int mat) {
+    float grain=hash21(floor((p.xy+p.z*float2(.42,1.))*190.))-.5;
+    float3 gilt=float3(.96,.745,.376);
+    float3 parchment=float3(.985,.87,.66);
+    if(mat==2) return gilt;
+    if(mat==3) return float3(.57,.062,.035);
+    if(mat==4) return float3(.26,.103,.034);
+    if(mat==6) return float3(.25,.39,.14);
+    if(mat==7) return float3(.99,.75,.56);
+    if(kind==1) {
+        if(mat==1) return parchment*(.93+.065*sin(p.y*450.)+.065*grain);
+        // Gilt border, embossed lozenge, end bands and cloth grain.
+        float2 v=abs(p.xz);
+        float border=max(v.x-.417,v.y-.29);
+        float stamp=abs(abs(p.x)+abs(p.z)*1.24-.119);
+        if(p.y>.148 && (abs(border)<.006 || stamp<.009 || length(p.xz)<.032)) return gilt;
+        if(p.x<-.425 && abs(v.y-.233)<.011) return gilt;
+        return color*(.87+.13*grain+.1*smoothstep(-.43,-.39,p.x));
+    }
+    if(kind==2) {
+        if(mat==1) return parchment;
+        if(p.y>.571 && p.y<.59 && length(p.xz)>.316) return gilt;
+        return color*(.9+.15*smoothstep(.1,.68,p.y)+.065*grain);
+    }
+    if(kind==3) return color*.57+float3(.065,.034,.017);
+    if(kind==4) {
+        float weave=.88+.06*sin(230.*p.x)+.06*sin(237.*(p.y+p.z))+.13*grain;
+        return (abs(abs(p.x)-.361)<.015 ? parchment:color)*weave;
+    }
+    if(kind==5) {
+        float2 motif=float2(abs(p.x),p.y-.34);
+        if(length(motif-float2(.045,.03))<.057 || (motif.x<.10 && motif.y<.04 && motif.y>motif.x*1.26-.102)) return color;
+        if(abs(max(abs(p.x)-.447,abs(p.y-.31)-.256))<.006) return gilt;
+        if(abs(p.y-.152)<.009 && abs(p.x)<.257) return gilt;
+    }
+    if(mat==1) return parchment*(.98+.05*grain);
+    return color;
+}
+
+// Trace only inside each object's projected bounds. The room itself remains a single pass.
+float3 keepsakeLayer(float3 background, float2 pixel, constant float4 *params,
+                     float3 tint, float pulse, thread float &coverage) {
+    int count=int(params[13].x);
+    for(int i=0;i<count;i++) {
+        float4 pose=params[14+3*i];
+        float2 uv=(pixel-pose.xy)/pose.z;
+        if(abs(uv.x)>.83 || uv.y< -1.19 || uv.y>.49) continue;
+        float4 pigment=params[15+3*i], turn=params[16+3*i];
+        int kind=int(pose.w);
+        if(turn.z>.5) {
+            // Foreground bentwood arm, registered to the Companion cutout.
+            float k=clamp((pixel.y-1340.)/255.,0.,1.);
+            float right=402.+69.*(1.-pow(1.-k,3.));
+            if(pixel.y>1337. && pixel.y<1610. && pixel.x>right-67. && pixel.x<right) continue;
+            uv.y+=.055*uv.x;
+        }
+        float tilt=pigment.w;
+        float ct=sqrt(1.-tilt*tilt);
+        float3 eye=kTurn(float3(0,tilt,ct),turn.xy);
+        float3 origin=kTurn(float3(uv.x,-uv.y*ct,uv.y*tilt),turn.xy);
+        float lamp=params[2].x;
+        float3 key=kTurn(normalize(float3(.47+lamp*.43, .95, -.45+lamp*.72)),turn.xy);
+        float3 light=tint+float3(.19,.115,.043)*lamp+params[5].y*pulse*float3(.26,.29,.42);
+        float3 ground=kTurn(float3(uv.x,0,uv.y/tilt),turn.xy);
+        if(turn.w>.5 && abs(uv.y)<.47) {
+            // Project a soft shadow from the geometry, plus a tight contact term.
+            float ao=max(0.,keepsakeDistance(ground,kind).x);
+            float penumbra=1., travel=.025;
+            for(int j=0;j<10 && travel<1.23;j++) {
+                float dist=keepsakeDistance(ground+key*travel,kind).x;
+                penumbra=min(penumbra,4.5*max(0.,dist)/travel);
+                travel+=max(.024,dist);
+            }
+            float shadow=(.49*exp(-ao*15.)+.37*(1.-penumbra))*(1.-smoothstep(.62,.81,abs(uv.x)));
+            background*=1.-shadow*(1.-smoothstep(.3,.46,abs(uv.y)));
+        }
+        float march=.93;
+        float2 hit=float2(1,0);
+        float3 point=origin;
+        for(int j=0;j<54;j++) {
+            point=origin+eye*march;
+            hit=keepsakeDistance(point,kind);
+            if(hit.x<.002 || march<-.84) break;
+            march-=hit.x*.91;
+        }
+        if(hit.x>.002 || march<-.84) continue;
+        float2 e=float2(.003,0);
+        float3 n=normalize(float3(
+            keepsakeDistance(point+e.xyy,kind).x-keepsakeDistance(point-e.xyy,kind).x,
+            keepsakeDistance(point+e.yxy,kind).x-keepsakeDistance(point-e.yxy,kind).x,
+            keepsakeDistance(point+e.yyx,kind).x-keepsakeDistance(point-e.yyx,kind).x)+.00001);
+        int mat=int(hit.y);
+        float3 base=kPigment(point,pigment.xyz,kind,mat);
+        float ndl=saturate(dot(n,key));
+        float shine=pow(saturate(dot(n,normalize(key+eye))),kind==2 ? 54. : 26.);
+        float rim=pow(1.-saturate(dot(n,eye)),3.);
+        float3 surface=base*(.61+.47*ndl+.09*n.y)+.16*rim;
+        if(kind==2 && mat==0) {
+            // Broad reflection from the arched window on the glazed ceramic.
+            float window=exp(-pow(abs(dot(n,eye)-.73)*9.,2.));
+            surface+=float3(.24,.21,.17)*window*saturate(point.y*2.)*saturate(ndl+.22);
+        }
+        surface+=shine*(kind==2 || mat==2 || mat==4 ? .58 : .14);
+        surface*=light;
+        if(mat==5) {
+            background=background*.76+light*light*(.037+.17*shine+.13*rim);
+        } else {
+            background=surface*surface;
+        }
+        coverage=1.;
+    }
+    return background;
+}
+
 fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture(0)]],
                          texture2d<float> side [[texture(1)]], texture2d<float> outlook [[texture(2)]], texture2d<float> olive [[texture(3)]],
                          texture2d<float> companion [[texture(4)]], texture2d<float> scenery [[texture(5)]],
@@ -783,6 +989,11 @@ fragment float4 relight(Raster in [[stage_in]], texture2d<float> atlas [[texture
         }
         material*=1.+worlds.z*float3(-.10,-.04,.08)+worlds.x*float3(.055,.025,.01);
         seat=mix(seat,material*material,furniture.a);
+        if(!together && params[13].x>0.) {
+            float coverage=furniture.a;
+            seat=keepsakeLayer(seat,nearUV*float2(1600.,2400.),params,tint,pulse,coverage);
+            furniture.a=coverage;
+        }
         if(together && sky.z>0. && params[2].w>0.) {
             float2 rim=params[6].z>.5 ? float2(.641,.622) : float2(.525,.633);
             float spacing=params[6].z>.5 ? .066 : .100;

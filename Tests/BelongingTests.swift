@@ -39,7 +39,9 @@ import Testing
   item.story = "On the kitchen windowsill"
   item.tint = .sage
   item.offset = 0.4
-  item.move(to: CGPoint(x: 770, y: 1150))
+  item.move(to: CGPoint(x: 603, y: 1450))
+  item = item.settling(nearby: [])
+  item.rotation = -36
   try room.place(item)
   let bytes = try #require(
     Data(
@@ -97,4 +99,37 @@ import Testing
   book.position = .init(x: 700, y: -1)
   var room = RoomRecord()
   #expect(throws: (any Error).self) { try room.place(book) }
+}
+
+@Test func placementUsesCushionDepthAndKeepsFreePlacement() throws {
+  var book = Belonging(spot: .table, source: .keepsake(.book))
+  book.move(to: CGPoint(x: 600, y: 1482))
+  let seated = book.settling(nearby: [])
+  #expect(seated.surface == .chair)
+  #expect(seated.restingPoint == CGPoint(x: 600, y: 1456))
+  #expect(seated.spot == .table)
+  #expect(seated.settling(nearby: []) == seated)
+  book.move(to: CGPoint(x: 730, y: 1440))
+  #expect(book.settling(nearby: []).restingPoint.y < seated.restingPoint.y)
+  book.move(to: CGPoint(x: 990, y: 1595))
+  let cup = Belonging(spot: .table, source: .keepsake(.tea))
+  #expect(book.settling(nearby: [cup]).surface == nil)
+  #expect(book.settling(nearby: []).surface == .table)
+  book.move(to: CGPoint(x: 700, y: 820))
+  #expect(book.settling(nearby: []) == book)
+  book.rotation = .infinity
+  #expect(!book.valid)
+}
+
+@Test func placementSurvivesReloadWithoutChangingLegacySlots() throws {
+  for kind in Belonging.Keepsake.allCases {
+    var item = Belonging(spot: .shelf, source: .keepsake(kind))
+    item.move(to: CGPoint(x: 690, y: 1820))
+    item = item.settling(nearby: [])
+    item.rotation = 37
+    let saved = try JSONEncoder().encode(item)
+    let copy = try JSONDecoder().decode(Belonging.self, from: saved)
+    #expect(copy == item && copy.surface == .rug && copy.valid)
+    #expect(copy.displaySpan > Belonging(spot: .shelf, source: .keepsake(kind)).displaySpan)
+  }
 }

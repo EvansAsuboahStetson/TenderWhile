@@ -84,7 +84,7 @@ final class RoomRenderer {
     view.weatherAudio?.orient(gaze)
     view.surroundings?.orient(gaze)
     let heading = exit?.heading ?? path.map { Double.pi + $0.turn + $0.sway } ?? pose.yaw
-    let values = [
+    var values = [
       view.weights,
       SIMD4<Float>(Float(size.width), Float(size.height), Float(layout.side), Float(layout.top)),
       lighting,
@@ -111,6 +111,7 @@ final class RoomRenderer {
         0, 0),
 
     ]
+    values.append(contentsOf: view.objects)
     encoder.setRenderPipelineState(pipeline)
     encoder.setFragmentTexture(atlas, index: 0)
     encoder.setFragmentTexture(side, index: 1)
@@ -152,6 +153,7 @@ final class RoomRenderer {
 
 final class RoomSurface: MTKView {
   var motion: SeatMotion?
+  var objects: [SIMD4<Float>] = [.zero]
   var companion: MTLTexture?
   var closeTexture: MTLTexture?
   var previous: MTLTexture?
@@ -308,6 +310,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
   let fromSeat: Bool
   let framed: Bool
   let closeArt: UIImage?
+  let objects: [SIMD4<Float>]
   let furniture: UIImage
   let walkStart: Double?
   let departure: OutdoorWalk?
@@ -325,7 +328,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     scene: Together?, returning: Bool, fromSeat: Bool, framed: Bool, closeArt: UIImage?,
     weather: Weather?,
     weatherAudio: WeatherAudio, habitat: Habitat, surroundings: WeatherAudio?,
-    furniture: UIImage, motion: SeatMotion?,
+    furniture: UIImage, things: [Belonging], motion: SeatMotion?,
     renderer: RoomRenderer, walkStart: Double?, departure: OutdoorWalk?,
     returnReady: (@MainActor @Sendable (OutdoorWalk) -> Void)?,
     seated: Bool,
@@ -346,6 +349,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     mist = weather == .mist ? 1 : 0
     snow = weather == .snow ? 1 : 0
     self.motion = motion
+    self.objects = Belonging.sceneParameters(things)
     self.furniture = furniture
     self.renderer = renderer
     self.ambience = ambience
@@ -417,6 +421,7 @@ nonisolated struct LitRoom: UIViewRepresentable, Animatable {
     view.surroundings = surroundings
     view.habitat = SIMD4(Float(ocean), Float(forest), Float(city), 0)
     view.sky = SIMD4(Float(rain), Float(thunder), Float(mist), Float(snow))
+    view.objects = objects
     view.furniture = furniture
     view.returning = returning
     view.fromSeat = fromSeat

@@ -38,7 +38,7 @@ struct TheirThings: View {
                   thumbnail(item).frame(width: 48, height: 48)
                   VStack(alignment: .leading) {
                     Text(item.title).font(.headline)
-                    Text(item.position == nil ? item.spot.rawValue : "Custom position").font(
+                    Text(item.surface?.rawValue ?? "Custom position").font(
                       .subheadline
                     ).foregroundStyle(.secondary)
                   }
@@ -173,10 +173,26 @@ private struct ThingEditor: View {
   @State private var audio = WeatherAudio()
   @Environment(\.dismiss) private var dismiss
   @State private var closer = false
+  @State private var snap = true
+  private var movingItem: Belonging {
+    guard let translation else { return item }
+    return dragged(translation)
+  }
+
+  private func dragged(_ delta: CGSize) -> Belonging {
+    let moved = item.translated(by: delta, in: previewSize)
+    return snap ? moved.settling(nearby: others) : moved
+  }
   private var existing: Bool { model.room.things.contains { $0.id == item.id } }
   private var others: [Belonging] { model.room.things.filter { $0.id != item.id } }
   private var visual: Belonging {
     var value = item
+    // Size, colour and angle of the 3D models are shader inputs.
+    if value.dimensional {
+      value.scale = 1
+      value.tint = .clay
+    }
+    value.rotation = nil
     value.name = ""
     value.story = ""
     return value
@@ -250,6 +266,7 @@ private struct ThingEditor: View {
       Atmosphere(
         scene: nil, returning: false, fromSeat: false, framed: model.chair.photo != nil,
         weather: nil, weatherAudio: audio, habitat: habitat,
+        things: before ? model.room.things : others + [movingItem],
         furniture: before ? model.art : (translation == nil ? preview : backdrop) ?? model.art,
         closeArt: nil, motion: nil, light: illumination.light, stone: false, walkStart: nil,
         seated: true, ambience: .paused, illumination: illumination
@@ -261,8 +278,8 @@ private struct ThingEditor: View {
       .scaleEffect(
         closer ? 2.2 : 1,
         anchor: UnitPoint(
-          x: 0.5 + (item.anchor.x / 1600 - 0.5) / 0.84,
-          y: 0.5 + ((item.anchor.y - item.span / 2) / 2400 - 0.395) / 1.12)
+          x: 0.5 + (item.objectCenter.x / 1600 - 0.5) / 0.84,
+          y: 0.5 + (item.objectCenter.y / 2400 - 0.395) / 1.12)
       )
       .clipShape(RoundedRectangle(cornerRadius: 20))
       .accessibilityHidden(true)
@@ -276,9 +293,14 @@ private struct ThingEditor: View {
       }
       if !before && !closer {
         Text("Drag in the room to move your belonging.").font(.footnote)
-        if item.position != nil {
-          Button("Reset to " + item.spot.rawValue) { item.position = nil }
-            .frame(minHeight: 44)
+        surfaceControls
+        if item.position != nil || item.rotation != nil {
+          Button("Reset to " + item.spot.rawValue) {
+            item.position = nil
+            item.attachment = nil
+            item.rotation = nil
+          }
+          .frame(minHeight: 44)
         }
       }
       Picker("Room preview", selection: $before) {
@@ -286,6 +308,9 @@ private struct ThingEditor: View {
         Text("After").tag(false)
       }.pickerStyle(.segmented)
     }.frame(maxWidth: .infinity)
+      .onChange(of: item.rotation) { _, _ in before = false }
+      .onChange(of: item.scale) { _, _ in before = false }
+      .onChange(of: item.tint) { _, _ in before = false }
       .task(id: visual) {
         before = false
         if backdrop == nil {
@@ -295,18 +320,47 @@ private struct ThingEditor: View {
         }
         if item.position == nil { try? await Task.sleep(for: .milliseconds(85)) }
         guard !Task.isCancelled else { return }
+        if item.dimensional
+          && (item.surface == .chair || item.surface == .rug || item.surface == nil)
+        {
+          preview = backdrop
+          return
+        }
         preview = ChairArt.make(
           model.chair.details, empty: model.tray.empty, paper: model.chair.paperID != nil,
           sheet: model.chair.tableSheet, things: others + [item])
       }
   }
 
+  @ViewBuilder private var surfaceControls: some View {
+    Toggle(isOn: $snap) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text("Snap to surfaces")
+        Text(movingItem.surface?.rawValue ?? "Free placement")
+          .font(.footnote).foregroundStyle(.secondary)
+      }
+    }
+    if item.dimensional {
+      HStack {
+        Image(systemName: "rotate.3d").accessibilityHidden(true)
+        Slider(
+          value: Binding(get: { item.angle }, set: { item.rotation = $0 }),
+          in: -180...180, step: 1
+        )
+        .accessibilityLabel("Rotation")
+        .accessibilityValue("\(Int(item.angle)) degrees")
+        Text("\(Int(item.angle))°").monospacedDigit().font(.footnote)
+          .frame(minWidth: 46, alignment: .trailing).accessibilityHidden(true)
+      }
+    }
+  }
+
   // Keep the room texture still during a drag. Only the small image follows the finger.
   private var dragLayer: some View {
     ZStack {
       Color.clear
-      if let translation, let image = item.picture {
-        let moved = item.translated(by: translation, in: previewSize)
+      if translation != nil, !item.dimensional, let image = item.picture {
+        let moved = movingItem
         let factor = moved.span / max(image.size.width, image.size.height)
         let width = image.size.width * factor * previewSize.width / 1344
         let height = image.size.height * factor * previewSize.height / 2688
@@ -314,15 +368,15 @@ private struct ThingEditor: View {
           .frame(width: width, height: height)
           .shadow(radius: 3, y: 2)
           .position(
-            x: previewSize.width * (0.5 + (moved.anchor.x - 800) / 1344),
-            y: previewSize.height * (0.5 + (moved.anchor.y - 948) / 2688) - height / 2)
+            x: previewSize.width * (0.5 + (moved.restingPoint.x - 800) / 1344),
+            y: previewSize.height * (0.5 + (moved.restingPoint.y - 948) / 2688) - height / 2)
       }
     }
     .contentShape(Rectangle())
     .highPriorityGesture(
       DragGesture(minimumDistance: 3)
         .updating($translation) { value, state, _ in state = value.translation }
-        .onEnded { value in item = item.translated(by: value.translation, in: previewSize) }
+        .onEnded { value in item = dragged(value.translation) }
     )
   }
 
@@ -337,6 +391,7 @@ private struct ThingEditor: View {
       }.labelsHidden().onChange(of: item.spot) { _, _ in
         item.position = nil
         item.offset = 0
+        item.attachment = nil
       }
     }
     if case .keepsake = item.source {
@@ -357,13 +412,15 @@ private struct ThingEditor: View {
       Text("Left to right")
       Slider(
         value: Binding(
-          get: { item.anchor.x }, set: { item.move(to: CGPoint(x: $0, y: item.anchor.y)) }),
+          get: { item.restingPoint.x },
+          set: { item.move(to: CGPoint(x: $0, y: item.restingPoint.y)) }),
         in: Belonging.Position.horizontal
       ).accessibilityLabel("Left to right")
       Text("Top to bottom")
       Slider(
         value: Binding(
-          get: { item.anchor.y }, set: { item.move(to: CGPoint(x: item.anchor.x, y: $0)) }),
+          get: { item.restingPoint.y },
+          set: { item.move(to: CGPoint(x: item.restingPoint.x, y: $0)) }),
         in: Belonging.Position.vertical
       ).accessibilityLabel("Top to bottom")
     }
