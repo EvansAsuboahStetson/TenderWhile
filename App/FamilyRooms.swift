@@ -40,6 +40,18 @@ private struct FamilyRoom: Identifiable {
   let title: String
   let share: CKShare?
   var writable: Bool { owned || share?.currentUserParticipant?.permission == .readWrite }
+  func credit(_ record: CKRecord) -> String {
+    let creator = record.creatorUserRecordID
+    let mine =
+      creator?.recordName == CKCurrentUserDefaultName
+      || (creator != nil && creator == share?.currentUserParticipant?.userIdentity.userRecordID)
+    let participant = share?.participants.first {
+      creator != nil && $0.userIdentity.userRecordID == creator
+    }
+    return FamilyPolicy.credit(
+      mine: mine, signature: record["signature"] as? String,
+      givenName: participant?.userIdentity.nameComponents?.givenName)
+  }
   var scope: String {
     !owned ? "Joined room" : share == nil ? "Private iCloud room" : "Family room"
   }
@@ -124,8 +136,7 @@ private struct InviteSheet: UIViewControllerRepresentable {
     rooms = found.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     if let selected {
       self.selected = rooms.first { $0.id == selected.id }
-      entries = []
-      if let room = self.selected { try await read(room) }
+      if let room = self.selected { try await read(room) } else { entries = [] }
     }
   }
   func create(_ name: String) async throws {
@@ -194,6 +205,9 @@ struct FamilyRooms: View {
   @State private var store = FamilyStore()
   @State private var name = ""
   @State private var words = ""
+  @State private var signature = ""
+  @State private var albumOpen = false
+  @State private var page = 0
   @State private var photo: Data?
   @State private var pick: PhotosPickerItem?
   @State private var preparing = false
@@ -217,6 +231,8 @@ struct FamilyRooms: View {
     .onChange(of: phase) { _, next in if next == .active && !showInvite { refresh() } }
     .onReceive(NotificationCenter.default.publisher(for: .CKAccountChanged)) { _ in
       Invitations.shared.pending = nil
+      albumOpen = false
+      signature = ""
       store = FamilyStore()
       clearDraft()
       name = ""
@@ -236,6 +252,32 @@ struct FamilyRooms: View {
           store.message = "Couldn’t save the invitation."
         }
       }
+    }
+    .fullScreenCover(isPresented: $albumOpen) {
+      if let room = store.selected, !store.entries.isEmpty {
+        FamilyAlbum(title: room.title, records: store.entries, credit: room.credit, page: $page)
+          .privacySensitive()
+          .overlay { if phase != .active { Color.black.ignoresSafeArea() } }
+      } else {
+        ProgressView().onAppear { if !store.busy { albumOpen = false } }
+      }
+    }
+    .onChange(of: store.entries.map(\.recordID)) { before, after in
+      guard albumOpen else { return }
+      guard !after.isEmpty else {
+        albumOpen = false
+        return
+      }
+      if before.indices.contains(page), let index = after.firstIndex(of: before[page]) {
+        page = index
+      } else {
+        page = min(page, after.count - 1)
+      }
+    }
+    .onChange(of: store.selected?.id) { _, _ in
+      signature = ""
+      albumOpen = false
+      clearDraft()
     }
     .privacySensitive()
   }
@@ -315,8 +357,29 @@ struct FamilyRooms: View {
         )
       }
     }
+    if !store.entries.isEmpty {
+      Section {
+        Button {
+          openAlbum(at: 0)
+        } label: {
+          Label("Open family album", systemImage: "rectangle.stack")
+            .font(.system(.headline, design: .serif))
+            .frame(maxWidth: .infinity).padding(.vertical, 6)
+        }
+      }
+    }
     if room.writable {
       Section {
+        TextField("Display name (optional)", text: $signature)
+          .autocorrectionDisabled()
+        if let label = FamilyPolicy.signature(signature) {
+          Text("Others will see “Added by " + label + "” on this memory.").font(.caption)
+        } else if !signature.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          Text("Use up to 32 characters on one line. Avoid @ and the name “You”.").font(.caption)
+        } else {
+          Text("Without a nickname, others may see your first name from iCloud sharing.")
+            .font(.caption)
+        }
         TextField("Write a memory", text: $words, axis: .vertical).lineLimit(2...6)
         if let photo, let image = UIImage(data: photo) {
           Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 170)
@@ -344,6 +407,7 @@ struct FamilyRooms: View {
           let note = CKRecord(
             recordType: "FamilyMemory",
             recordID: .init(recordName: UUID().uuidString, zoneID: room.id))
+          note["signature"] = FamilyPolicy.signature(signature)
           note["words"] = words
           note["picture"] = photo
           store.run {
@@ -351,7 +415,11 @@ struct FamilyRooms: View {
             clearDraft()
             try await store.read(room)
           }
-        }.disabled(preparing || !FamilyPolicy.valid(text: words, photo: photo))
+        }.disabled(
+          preparing || !FamilyPolicy.valid(text: words, photo: photo)
+            || (!signature.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              && FamilyPolicy.signature(signature) == nil)
+        )
       } footer: {
         Text(
           room.share == nil
@@ -366,7 +434,12 @@ struct FamilyRooms: View {
             Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 290).printFinish()
           }
           if let text = record["words"] as? String, !text.isEmpty { Text(verbatim: text) }
-          if let date = record.creationDate { Text(date, style: .date).font(.caption) }
+          FamilyCredit(label: room.credit(record), date: record.creationDate)
+          Button("View in album", systemImage: "rectangle.expand.vertical") {
+            if let index = store.entries.firstIndex(where: { $0.recordID == record.recordID }) {
+              openAlbum(at: index)
+            }
+          }.buttonStyle(.borderless)
           if room.owned
             || record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName && room.writable
           {
@@ -387,6 +460,10 @@ struct FamilyRooms: View {
         }
       }
     }
+  }
+  private func openAlbum(at index: Int) {
+    page = index
+    albumOpen = true
   }
   private func photoReset() {
     photo = nil

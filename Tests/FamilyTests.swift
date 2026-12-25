@@ -30,3 +30,19 @@ import Testing
   }
   #expect(SharedSeat().view == .lake && !SharedSeat().candle)
 }
+
+@Test func familySignaturesAreOptionalAndBounded() {
+  #expect(FamilyPolicy.signature("  Nana 🌻 ") == "Nana 🌻")
+  for invalid in [" ", "You", "YOU", "a@b", "A\nB", String(repeating: "a", count: 33)] {
+    #expect(FamilyPolicy.signature(invalid) == nil)
+  }
+}
+
+@Test func familyCreditsPreferTheCreatorThenTheSignature() {
+  #expect(FamilyPolicy.credit(mine: true, signature: "Dad", givenName: "Joe") == "Added by you")
+  #expect(FamilyPolicy.credit(mine: false, signature: "Dad", givenName: "Joe") == "Added by Dad")
+  #expect(FamilyPolicy.credit(mine: false, signature: nil, givenName: "Joe") == "Added by Joe")
+  #expect(
+    FamilyPolicy.credit(mine: false, signature: "you", givenName: nil) == "Added by a family member"
+  )
+}
