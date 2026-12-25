@@ -46,3 +46,11 @@ xcodebuild -exportArchive -allowProvisioningUpdates -archivePath "$out/TenderWhi
 ```
 
 Check the exported app and extension signatures, matching versions, shared keychain group and disabled debugging. Confirm production CloudKit and Group Activities on the main app only. Retain the archive and both symbol files for crash reports.
+
+## First visit study for version 0.2
+
+Keep build 2 as the baseline. Use a fresh install on a spare device for the first visit. Do not delete a tester’s existing installation to repeat the welcome. An upgrade with saved rooms should reopen the existing place or gallery.
+
+Before explaining the app, ask “What do you think you could do here?” Let the tester choose their own path. If they choose a keepsake, observe whether they find how to move it, tell its story and see it again. Ask what they expected after tapping. Avoid recording names, images or stories.
+
+With permission, follow up after two weeks. Ask when they came back on their own, what brought them back and what they would miss if the room disappeared. Record whether they returned voluntarily, separately from any prompted test. The app adds no usage tracking.

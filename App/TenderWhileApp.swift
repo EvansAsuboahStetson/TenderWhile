@@ -412,6 +412,17 @@ struct VisitView: View {
       companion.load()
       records.load()
       updateShares(collect: true)
+      if let action = places.firstAction, action.destination == mail.place {
+        places.firstAction = nil
+        switch action {
+        case .someone: editing = true
+        case .memory:
+          visit.send(.sit)
+          thingsPanel = ThingsPanel(firstVisit: true)
+        case .myself: visit.send(.sit)
+        case .explore: break
+        }
+      }
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA"), CommandLine.arguments.contains("-placesQA"),
           let index = CommandLine.arguments.firstIndex(of: "-outdoorStudy"),
@@ -822,7 +833,7 @@ struct VisitView: View {
                 false)
               if visit.place == .room {
                 VStack(alignment: .leading, spacing: 4) {
-                  Text("You’re free to\nmiss them here.")
+                  Text("You’re free to feel here.")
                     .font(.largeTitle.weight(.light))
                     .accessibilityAddTraits(.isHeader)
                   if !companion.unavailable

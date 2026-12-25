@@ -27,7 +27,7 @@ struct MemoryRow: Identifiable {
 
 extension RoomRecord {
   func offersIntroduction(personal: Bool, hasMail: Bool) -> Bool {
-    !personal && !hasMail && chair == Chair() && tray == Tray()
+    !personal && !hasMail && things.isEmpty && chair == Chair() && tray == Tray()
   }
 
   func memories(envelopes: [(UUID, Date)]) -> [MemoryRow] {

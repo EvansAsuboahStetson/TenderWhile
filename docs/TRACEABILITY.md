@@ -2,7 +2,7 @@
 
 | ID | Behavior | Evidence |
 |---|---|---|
-| TW-01 | Open directly into a room, offline | Checks/visit.yaml, Checks/verify.sh source scan |
+| TW-01 | Open the room offline after the first visit | Checks/visit.yaml, Checks/verify.sh source scan |
 | TW-02 | Sit or hold and set down | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-03 | Help preserves place, Leave clears visit | Tests/VisitTests.swift, Checks/visit.yaml |
 | TW-04 | Four local lights and a temporary override | Tests/VisitTests.swift, Checks/visit.yaml |
@@ -66,3 +66,4 @@
 | TW-68.1 | Eight 3D keepsakes and a 3D turntable | App/Turntable.swift, Checks/records.yaml, App/KeepsakeScene.swift, App/Relight.txt |
 | TW-68.2 | Surface snapping and saved rotation for keepsakes and photos | Room/Placement.swift, App/TheirThings.swift, Tests/BelongingTests.swift, Checks/dragBelonging.yaml |
 | TW-68.3 | Lighting, print edges, contact shadows and foreground chair arm | App/PrintFinish.swift, Checks/photograph.yaml, App/Relight.txt, App/BelongingArt.swift, App/RoomRenderer.swift |
+| TW-70 | One optional choice opens the chair editor, a keepsake, Just me or the room. Existing places bypass the welcome. | App/FirstVisit.swift, Tests/FirstVisitTests.swift, Checks/firstVisit.yaml, Checks/firstVisitPaths.yaml |
