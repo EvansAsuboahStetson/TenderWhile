@@ -18,7 +18,7 @@
  A10000000000000000000013 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = A10000000000000000000015; buildSettings = {}; };
  A10000000000000000000014 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = A10000000000000000000015; buildSettings = {}; };
  A10000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = TenderWhile.xcconfig; sourceTree = "<group>"; };
- B10000000000000000000001 = {isa = PBXNativeTarget; name = TenderShare; productName = TenderShare; productType = "com.apple.product-type.app-extension"; productReference = B10000000000000000000004; buildConfigurationList = B10000000000000000000008; fileSystemSynchronizedGroups = (B10000000000000000000002,B10000000000000000000003,); buildPhases = (B10000000000000000000009,); };
+ B10000000000000000000001 = {isa = PBXNativeTarget; name = TenderShare; productName = TenderShare; productType = "com.apple.product-type.app-extension"; productReference = B10000000000000000000004; buildConfigurationList = B10000000000000000000008; fileSystemSynchronizedGroups = (B10000000000000000000002,B10000000000000000000003,); buildPhases = (B10000000000000000000009,C10000000000000000000001,); };
  B10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = ShareCore; sourceTree = "<group>"; };
  B10000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = Share; sourceTree = "<group>"; };
  B10000000000000000000004 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = TenderShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -26,6 +26,7 @@
  B10000000000000000000006 = {isa = PBXTargetDependency; target = B10000000000000000000001; };
  B10000000000000000000007 = {isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 13; files = (B10000000000000000000010,); name = "Embed App Extensions"; };
  B10000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (B10000000000000000000011,B10000000000000000000012,); defaultConfigurationName = Release; };
+ C10000000000000000000001 = {isa = PBXResourcesBuildPhase; files = (); };
  B10000000000000000000009 = {isa = PBXSourcesBuildPhase; files = (); };
  B10000000000000000000010 = {isa = PBXBuildFile; fileRef = B10000000000000000000004; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
  B10000000000000000000011 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = B10000000000000000000005; buildSettings = {}; };
