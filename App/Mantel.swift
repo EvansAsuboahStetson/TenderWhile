@@ -77,6 +77,12 @@ struct Mantel: View {
               .init(color: .orange.opacity(0.09 + illumination.lamp * 0.17), location: 1),
             ], startPoint: .topLeading, endPoint: .bottomTrailing)
         )
+        .overlay(
+          Circle().strokeBorder(
+            LinearGradient(
+              colors: [.white.opacity(0.58), .brown.opacity(0.36), .black.opacity(0.48)],
+              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: inspect ? 2 : 0.65)
+        )
         .scaleEffect(0.575).offset(y: -2)
         .animation(still ? nil : .linear(duration: 1), value: glint)
       }
@@ -85,7 +91,9 @@ struct Mantel: View {
           - (inspect ? 0 : 0.12)
       )
       .shadow(color: .orange.opacity(highlight ? 0.53 : 0), radius: inspect ? 22 : 5)
-      .shadow(color: .black.opacity(0.55), radius: inspect ? 12 : 2, x: 1, y: inspect ? 7 : 2)
+      .shadow(
+        color: .black.opacity(0.55), radius: inspect ? 12 : 2,
+        x: (inspect ? 5 : 1.5) * (illumination.lamp - illumination.sun), y: inspect ? 7 : 2)
     }.aspectRatio(1, contentMode: .fit).accessibilityHidden(true)
   }
 }

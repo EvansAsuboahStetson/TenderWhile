@@ -113,7 +113,7 @@ struct LivingPhotograph: View {
           .frame(width: width - 20, height: height - 24)
           .frame(width: width, height: height)
           .background { Stationery().environment(\.colorScheme, .light) }
-          .overlay { lightFall }
+          .overlay { lightFall }.printFinish(gloss: 0.1 + 0.04 * light.gold, warmth: light.lamp)
       }
       .accessibilityLabel("Return print \(index+1) to the sheet")
       .modifier(PaperFace(angle: reverse ? -180 : 0))
@@ -130,7 +130,7 @@ struct LivingPhotograph: View {
       )
       .background { Stationery().environment(\.colorScheme, .light) }
       .overlay { lightFall }
-      .modifier(PaperFace(angle: reverse ? 0 : 180))
+      .printFinish(gloss: 0.015, warmth: light.lamp).modifier(PaperFace(angle: reverse ? 0 : 180))
       .accessibilityHidden(!reverse).allowsHitTesting(reverse)
     }
     .buttonStyle(.plain)
@@ -244,7 +244,7 @@ nonisolated struct ReturningPrint: View, Animatable {
     Image(uiImage: photo).resizable().scaledToFit()
       .padding(10 - 8 * t).frame(width: max(1, w), height: max(1, h))
       .background(Color(red: 1, green: 0.94, blue: 0.82))
-      .rotationEffect(.degrees(-3 * (1 - t) + 6 * arc))
+      .printFinish(gloss: 0.1 * (1 - t)).rotationEffect(.degrees(-3 * (1 - t) + 6 * arc))
       .shadow(color: .black.opacity(0.48), radius: 18 - 16 * t, y: 10 - 8 * t)
       .position(
         x: start.x + (end.x - start.x) * t,

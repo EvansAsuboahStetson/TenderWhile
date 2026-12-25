@@ -12,6 +12,18 @@ extension Belonging.Tint {
 }
 
 extension Belonging {
+  // During a drag, redraw only the area around the print, including its supporting surface.
+  @MainActor func dragPreview() -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    return UIGraphicsImageRenderer(size: CGSize(width: 420, height: 720), format: format).image {
+      renderer in
+      let c = renderer.cgContext
+      c.translateBy(x: 210 - restingPoint.x, y: 360 - restingPoint.y)
+      draw(in: c)
+    }
+  }
+
   @MainActor func draw(in c: CGContext) {
     c.saveGState()
     defer { c.restoreGState() }
@@ -37,25 +49,57 @@ extension Belonging {
     drawSupport(in: c)
     // The live renderer supplies the three-dimensional keepsakes.
     guard !dimensional, let picture else { return }
-    let factor = span / max(picture.size.width, picture.size.height)
+    let factor = displaySpan / max(picture.size.width, picture.size.height)
     let w = picture.size.width * factor
     let h = picture.size.height * factor
-    let rect = CGRect(x: -w / 2, y: -h, width: w, height: h)
-    if surface == .wall {
-      c.setShadow(offset: CGSize(width: 6, height: 8), blur: 12)
-      c.setFillColor(wood.cgColor)
-      c.fill(rect.insetBy(dx: -17, dy: -17))
-      c.setFillColor(UIColor(red: 1, green: 0.92, blue: 0.77, alpha: 1).cgColor)
-      c.fill(rect.insetBy(dx: -10, dy: -10))
-    } else {
-      c.setShadow(offset: .zero, blur: 10)
-      c.setFillColor(UIColor.black.withAlphaComponent(0.37).cgColor)
-      c.fillEllipse(in: CGRect(x: -w * 0.47, y: -8, width: w * 0.94, height: 17))
+    let alpha = picture.cgImage?.alphaInfo
+    let cutout =
+      alpha == .premultipliedLast || alpha == .premultipliedFirst || alpha == .first
+      || alpha == .last
+    let framed = surface == .wall || !cutout
+    let border: CGFloat = framed ? max(5, min(w, h) * 0.074) : 0
+    let rect = CGRect(x: -w / 2, y: -h - border, width: w, height: h)
+    let face = rect.insetBy(dx: -border, dy: -border)
+    let projection = printTransform
+    if surface != .wall {
+      c.saveGState()
+      c.setShadow(
+        offset: CGSize(width: -4, height: 3), blur: 9,
+        color: UIColor.black.withAlphaComponent(0.65).cgColor)
+      c.setFillColor(UIColor.black.withAlphaComponent(0.45).cgColor)
+      c.rotate(by: atan2(projection.b, projection.a))
+      let width = face.width * projection.a
+      c.fillEllipse(in: CGRect(x: -width / 2, y: -5, width: width, height: 12))
+      c.restoreGState()
     }
+    c.concatenate(projection)
+    let side = CGFloat(sin(angle * .pi / 180)) * (framed ? 13 : 7)
+    c.saveGState()
     c.setShadow(
-      offset: CGSize(width: 4, height: 4), blur: 6,
-      color: UIColor.black.withAlphaComponent(0.32).cgColor)
+      offset: CGSize(width: -5, height: 5), blur: 8,
+      color: UIColor.black.withAlphaComponent(0.48).cgColor)
+    if framed {
+      let back = face.offsetBy(dx: side, dy: -2)
+      c.setFillColor(wood.cgColor)
+      c.fill(back)
+      c.setShadow(offset: .zero, blur: 0, color: nil)
+      c.fill(face.union(back))
+      ChairArt.gradient(c, face, [0xb67641, 0x572609, 0x94512a, 0x401c0a])
+      c.setStrokeColor(UIColor(red: 1, green: 0.83, blue: 0.54, alpha: 0.8).cgColor)
+      c.stroke(face.insetBy(dx: 2, dy: 2), width: 1.5)
+      c.setFillColor(UIColor(red: 1, green: 0.94, blue: 0.82, alpha: 1).cgColor)
+      c.fill(rect.insetBy(dx: -border * 0.42, dy: -border * 0.42))
+    } else {
+      // Extrude the subject's actual alpha silhouette without filling its transparent corners.
+      let edge = picture.withTintColor(wood, renderingMode: .alwaysOriginal)
+      for step in (1...5).reversed() {
+        edge.draw(in: rect.offsetBy(dx: side * CGFloat(step) / 5, dy: -CGFloat(step) * 0.32))
+        c.setShadow(offset: .zero, blur: 0, color: nil)
+      }
+    }
+    c.restoreGState()
     picture.draw(in: rect)
+    if framed { ChairArt.glass(in: rect, context: c) }
   }
 
   // Draw supports in the furniture layer so the room's colour grade reaches the wood.

@@ -197,7 +197,8 @@ struct ChairEditor: View {
               }
             }
             if let data = draft.photo, let image = UIImage(data: data) {
-              Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 142)
+              Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 142).padding(4)
+                .background(.white).printFinish()
                 .accessibilityLabel("Selected photograph")
             }
             let photoLabel = draft.photo == nil ? "Add a photograph" : "Change photograph"

@@ -132,7 +132,7 @@ struct ClosedEnvelope: View {
         .scaleEffect(released ? 0.68 : 1).opacity(released ? 0 : 1)
         .position(x: proxy.size.width * 0.5, y: proxy.size.height * 0.60)
       }
-    }.aspectRatio(1.53, contentMode: .fit).rotation3DEffect(
+    }.printFinish(gloss: 0.02).aspectRatio(1.53, contentMode: .fit).rotation3DEffect(
       .degrees(breeze ? -9 : 0), axis: (1, 0, 0), anchor: .bottomLeading
     ).shadow(
       color: .black.opacity(0.55), radius: 3, y: 2
@@ -203,6 +203,7 @@ struct MomentPaper: View {
       case .photo(let bytes):
         if let image = UIImage(data: bytes) {
           Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: compact ? 172 : 430)
+            .padding(4).background(.white).printFinish()
             .accessibilityLabel("Photograph")
         } else {
           Text("This picture couldn’t be opened.").padding()

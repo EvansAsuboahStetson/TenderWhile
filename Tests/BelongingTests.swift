@@ -133,3 +133,28 @@ import Testing
     #expect(copy.displaySpan > Belonging(spot: .shelf, source: .keepsake(kind)).displaySpan)
   }
 }
+
+@Test func printProjectionKeepsTheBaseOnTheSurfaceAndFacesForward() throws {
+  let printData = try #require(
+    Data(
+      base64Encoded:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3e0AAAAASUVORK5CYII="
+    ))
+  var photo = Belonging(spot: .wall, source: .photo(printData))
+  #expect(photo.angle == 0)
+  #expect(photo.printTransform == .identity)
+  photo.move(to: CGPoint(x: 605, y: 1450))
+  photo = photo.settling(nearby: [])
+  #expect(photo.surface == .chair && photo.displaySpan == 210)
+  photo.rotation = 38
+  let transform = photo.printTransform
+  #expect(CGPoint.zero.applying(transform) == .zero)
+  #expect(transform.a > 0 && transform.a < 1 && transform.b > 0)
+  let saved = try JSONEncoder().encode(photo)
+  let restored = try JSONDecoder().decode(Belonging.self, from: saved)
+  #expect(restored.valid && restored.printTransform == transform)
+  photo.move(to: CGPoint(x: 936, y: 1444))
+  photo = photo.settling(nearby: [])
+  #expect(photo.surface == .sill && photo.displaySpan == 138)
+  #expect(photo.spot == .wall && photo.angle == 38)
+}

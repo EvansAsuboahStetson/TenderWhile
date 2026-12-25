@@ -191,8 +191,8 @@ private struct ThingEditor: View {
     if value.dimensional {
       value.scale = 1
       value.tint = .clay
+      value.rotation = nil
     }
-    value.rotation = nil
     value.name = ""
     value.story = ""
     return value
@@ -318,7 +318,11 @@ private struct ThingEditor: View {
             model.chair.details, empty: model.tray.empty, paper: model.chair.paperID != nil,
             sheet: model.chair.tableSheet, things: others)
         }
-        if item.position == nil { try? await Task.sleep(for: .milliseconds(85)) }
+        if !item.dimensional {
+          try? await Task.sleep(for: .milliseconds(28))
+        } else if item.position == nil {
+          try? await Task.sleep(for: .milliseconds(85))
+        }
         guard !Task.isCancelled else { return }
         if item.dimensional
           && (item.surface == .chair || item.surface == .rug || item.surface == nil)
@@ -340,18 +344,16 @@ private struct ThingEditor: View {
           .font(.footnote).foregroundStyle(.secondary)
       }
     }
-    if item.dimensional {
-      HStack {
-        Image(systemName: "rotate.3d").accessibilityHidden(true)
-        Slider(
-          value: Binding(get: { item.angle }, set: { item.rotation = $0 }),
-          in: -180...180, step: 1
-        )
-        .accessibilityLabel("Rotation")
-        .accessibilityValue("\(Int(item.angle)) degrees")
-        Text("\(Int(item.angle))°").monospacedDigit().font(.footnote)
-          .frame(minWidth: 46, alignment: .trailing).accessibilityHidden(true)
-      }
+    HStack {
+      Image(systemName: "rotate.3d").accessibilityHidden(true)
+      Slider(
+        value: Binding(get: { item.angle }, set: { item.rotation = $0 }),
+        in: item.rotationRange, step: 1
+      )
+      .accessibilityLabel("Rotation")
+      .accessibilityValue("\(Int(item.angle)) degrees")
+      Text("\(Int(item.angle))°").monospacedDigit().font(.footnote)
+        .frame(minWidth: 46, alignment: .trailing).accessibilityHidden(true)
     }
   }
 
@@ -359,19 +361,22 @@ private struct ThingEditor: View {
   private var dragLayer: some View {
     ZStack {
       Color.clear
-      if translation != nil, !item.dimensional, let image = item.picture {
+      if translation != nil, !item.dimensional {
         let moved = movingItem
-        let factor = moved.span / max(image.size.width, image.size.height)
-        let width = image.size.width * factor * previewSize.width / 1344
-        let height = image.size.height * factor * previewSize.height / 2688
+        let image = moved.dragPreview()
         Image(uiImage: image).resizable()
-          .frame(width: width, height: height)
-          .shadow(radius: 3, y: 2)
+          .frame(
+            width: image.size.width * previewSize.width / 1344,
+            height: image.size.height * previewSize.height / 2688
+          )
           .position(
             x: previewSize.width * (0.5 + (moved.restingPoint.x - 800) / 1344),
-            y: previewSize.height * (0.5 + (moved.restingPoint.y - 948) / 2688) - height / 2)
+            y: previewSize.height * (0.5 + (moved.restingPoint.y - 948) / 2688))
       }
     }
+    .frame(width: previewSize.width, height: previewSize.height).clipShape(
+      RoundedRectangle(cornerRadius: 20)
+    )
     .contentShape(Rectangle())
     .highPriorityGesture(
       DragGesture(minimumDistance: 3)

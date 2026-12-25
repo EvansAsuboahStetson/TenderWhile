@@ -318,7 +318,8 @@ private struct PrintPreview: View {
             open?(i)
           } label: {
             Image(uiImage: image).resizable().scaledToFit()
-              .frame(maxWidth: .infinity).frame(height: 140)
+              .padding(3).background(Color(white: 0.97)).printFinish().frame(maxWidth: .infinity)
+              .frame(height: 140)
               .contentShape(Rectangle())
           }.buttonStyle(.plain).disabled(open == nil)
             .accessibilityIdentifier("drawerPrint\(i)").accessibilityLabel(
