@@ -40,6 +40,8 @@ struct Belonging: Codable, Equatable, Identifiable, Sendable {
   var offset = 0.0
   // Missing in earlier saves. Preserve the original spot and offset for reset.
   var position: Position?
+  var attachment: Spot?
+  var rotation: Double?
 
   struct Position: Codable, Equatable, Sendable {
     let x: Double
@@ -53,6 +55,7 @@ struct Belonging: Codable, Equatable, Identifiable, Sendable {
 
   mutating func move(to point: CGPoint) {
     guard point.x.isFinite, point.y.isFinite else { return }
+    attachment = nil
     position = Position(
       x: min(Position.horizontal.upperBound, max(Position.horizontal.lowerBound, point.x)),
       y: min(Position.vertical.upperBound, max(Position.vertical.lowerBound, point.y)))
@@ -63,8 +66,8 @@ struct Belonging: Codable, Equatable, Identifiable, Sendable {
     var result = self
     result.move(
       to: CGPoint(
-        x: anchor.x + delta.width * 1344 / size.width,
-        y: anchor.y + delta.height * 2688 / size.height))
+        x: restingPoint.x + delta.width * 1344 / size.width,
+        y: restingPoint.y + delta.height * 2688 / size.height))
     return result
   }
 
@@ -105,7 +108,8 @@ struct Belonging: Codable, Equatable, Identifiable, Sendable {
   }
 
   var valid: Bool {
-    guard position?.valid != false, (0.65...1.2).contains(scale), (-1...1).contains(offset),
+    guard (-180...180).contains(rotation ?? 0), position?.valid != false,
+      (0.65...1.2).contains(scale), (-1...1).contains(offset),
       name.count <= 60, name.utf8.count <= 512, story.count <= 2000, story.utf8.count <= 16000
     else { return false }
     if case .photo(let bytes) = source {

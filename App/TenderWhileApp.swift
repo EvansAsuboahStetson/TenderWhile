@@ -1087,7 +1087,7 @@ struct VisitView: View {
         framed: companion.framed,
         weather: visit.weather, weatherAudio: weatherAudio, habitat: visit.preferences.environment,
         surroundings: surroundings,
-        furniture: companion.art, closeArt: companion.closeArt,
+        things: companion.room.things, furniture: companion.art, closeArt: companion.closeArt,
         motion: departure == nil ? motion : nil,
         light: light, stone: visit.place == .stone, walkStart: walking ? started : nil,
         seated: visit.place == .chair,

@@ -223,7 +223,9 @@ import UIKit
       c.fill(CGRect(x: -108, y: -10, width: 216, height: 5))
       c.restoreGState()
       if scene == nil {
-        for item in things.sorted(by: { $0.anchor.y < $1.anchor.y }) { item.draw(in: c) }
+        for item in things.sorted(by: { $0.restingPoint.y < $1.restingPoint.y }) {
+          item.draw(in: c)
+        }
       }
     }
   }

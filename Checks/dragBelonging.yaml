@@ -24,7 +24,15 @@ appId: com.evansasuboah.tenderwhile.dev
 - assertVisible: "Cup of tea"
 - tapOn: "Cup of tea"
 - assertVisible: "Reset to Side table"
-- tapOn: "What do you remember?"
+- swipe:
+    start: "49%,76%"
+    end: "70%,76%"
+    duration: 750
+- swipe:
+    start: "94%,89%"
+    end: "94%,67%"
+    duration: 700
+- tapOn: "What do you remember.*"
 - inputText: "Sunday tea"
 - tapOn: "Save"
 - assertVisible: "Cup of tea"

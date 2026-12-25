@@ -4,6 +4,10 @@ appId: com.evansasuboah.tenderwhile.dev
 - tapOn: "Just sit"
 - assertVisible: "Cup of tea"
 - tapOn: "Cup of tea"
+- swipe:
+    start: "94%,89%"
+    end: "94%,67%"
+    duration: 700
 - assertVisible: "Sunday tea"
 - assertVisible: "Reset to Side table"
 - tapOn: "Reset to Side table"

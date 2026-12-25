@@ -141,6 +141,7 @@ struct Atmosphere: View {
   let weatherAudio: WeatherAudio
   let habitat: Habitat
   var surroundings: WeatherAudio? = nil
+  var things: [Belonging] = []
   let furniture: UIImage
   let closeArt: UIImage?
   let motion: SeatMotion?
@@ -163,7 +164,7 @@ struct Atmosphere: View {
           scene: scene, returning: returning, fromSeat: fromSeat, framed: framed,
           closeArt: closeArt, weather: weather,
           weatherAudio: weatherAudio, habitat: habitat, surroundings: surroundings,
-          furniture: furniture, motion: motion,
+          furniture: furniture, things: things, motion: motion,
           renderer: renderer, walkStart: walkStart, departure: departure, returnReady: returnReady,
           seated: seated,
           ambience: ambience,
@@ -182,6 +183,19 @@ struct Atmosphere: View {
               }.clipped()
             }
             Image(uiImage: closeArt ?? furniture).resizable().brightness(light.dark ? -0.28 : 0)
+            if closeArt == nil {
+              GeometryReader { geo in
+                ForEach(things.filter(\.dimensional)) { thing in
+                  if let picture = thing.picture {
+                    Image(uiImage: picture).resizable().scaledToFit()
+                      .frame(width: geo.size.width * thing.displaySpan / 1600)
+                      .position(
+                        x: geo.size.width * thing.objectCenter.x / 1600,
+                        y: geo.size.height * thing.objectCenter.y / 2400)
+                  }
+                }
+              }
+            }
           }.brightness((brightness - light.pendant) * 0.19)
             .overlay(
               LinearGradient(

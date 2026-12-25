@@ -347,7 +347,7 @@ struct ChairTarget: View {
           .frame(width: w * 0.41, height: h * 0.22)
           .position(project(together ? 456 : 540, 1464, gaze, proxy.size))
         if !together {
-          ForEach(things) { item in
+          ForEach(things.sorted { $0.restingPoint.y < $1.restingPoint.y }) { item in
             Button {
               inspect(item)
             } label: {
@@ -356,8 +356,11 @@ struct ChairTarget: View {
             .accessibilityLabel(item.title).accessibilityHint(
               "Read the story or edit this belonging"
             )
-            .frame(width: max(44, w * item.span / 1344), height: max(44, h * item.span / 2688))
-            .position(project(item.anchor.x, item.anchor.y - item.span * 0.45, gaze, proxy.size))
+            .frame(
+              width: max(44, w * item.displaySpan / 1344),
+              height: max(44, h * item.displaySpan / 2688)
+            )
+            .position(project(item.objectCenter.x, item.objectCenter.y, gaze, proxy.size))
           }
         }
         if chair.photo != nil {
