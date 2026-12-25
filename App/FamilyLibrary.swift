@@ -123,11 +123,16 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
     List {
       header()
       Section {
-        FamilyHearth(
-          title: room.title, notice: letter.map { room.sender($0) + " left a memory" },
-          lit: store.lit, writable: room.writable, candle: { store.toggleCandle(room) },
-          open: { if let letter { open([letter.recordID.recordName], 0) } }, shelf: $shelf
-        )
+        VStack(spacing: 0) {
+          if room.share != nil {
+            WatchInvitation(channel: WatchRoom(room: room, store: store))
+          }
+          FamilyHearth(
+            title: room.title, notice: letter.map { room.sender($0) + " left a memory" },
+            lit: store.lit, writable: room.writable, candle: { store.toggleCandle(room) },
+            open: { if let letter { open([letter.recordID.recordName], 0) } }, shelf: $shelf
+          )
+        }
         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
       }
       composer()

@@ -122,6 +122,7 @@ struct FamilyMediaPage: View {
   @State private var identity: ScreeningIdentity?
   @State private var legacyNote = false
   @State private var joined = false
+  @State private var watch: WatchRequest?
   @State private var unavailable = false
   @Environment(\.scenePhase) private var phase
   var body: some View {
@@ -135,6 +136,16 @@ struct FamilyMediaPage: View {
         VideoPlayer(player: player).frame(height: kind == "audio" ? 120 : height * 0.44).clipShape(
           RoundedRectangle(cornerRadius: 6))
         if kind == "video" {
+          if room.share != nil && room.writable && !joined {
+            Button("Watch Together", systemImage: "person.2.fill") {
+              player.pause()
+              watch = WatchRequest(film: record.recordID.recordName, invitation: nil, clip: clip)
+            }.buttonStyle(.borderedProminent).tint(.brown)
+            Text("Opens a screening for everyone in this room. No FaceTime call needed.").font(
+              .caption)
+          } else if room.share == nil {
+            Text("Invite family to this room to watch together.").font(.caption)
+          }
           if let session {
             Button(joined ? "Leave screening" : "Join screening", systemImage: "shareplay") {
               if joined {
@@ -172,6 +183,9 @@ struct FamilyMediaPage: View {
       } else {
         ProgressView().frame(maxWidth: .infinity, minHeight: 120)
       }
+    }
+    .fullScreenCover(item: $watch) { request in
+      WatchCinema(channel: WatchRoom(room: room, store: store), request: request)
     }
     .task(id: "\(active)-\(retry)-\(record.recordChangeTag ?? "")") {
       guard active else {

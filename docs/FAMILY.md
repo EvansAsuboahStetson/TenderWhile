@@ -39,3 +39,19 @@ The first visit reads all lightweight entries in batches of up to 100. Refresh u
 New optional CloudKit fields are FamilyRoom.candle (Int64), FamilyMemory.kind and suffix (String), thumb (Bytes), and media (Asset). Verify in development before promoting to production. Update both devices before testing because older clients can request entire records including media.
 
 Choose a film from Photos or a recording or film from Files. The full selected file, including embedded metadata, goes to the room after explicit save. The limit is 50 MB. The radio and cinema open these files on demand. For a screening, start FaceTime and open the same family film on both devices. Choose Watch together on FaceTime, then Join screening on each device. The activity contains only the room zone name and memory key. Both participants need independent access. Confirm synchronized play, pause and seek, leave, loss of access and deletion. Check that switching pages stops audio and that a read-only participant can browse but cannot edit the candle.
+
+## Watch Together without FaceTime
+
+In a shared room, an editor opens Cinema, picks a film and taps Watch Together. The screening opens paused. Other members open that same room and tap Join the screening above the chair. This is a room-wide invitation while the room is open. It does not send a push notification or turn on the microphone. FaceTime and SharePlay remain separate choices for calls.
+
+Each phone plays its own authorized copy of the same family film. Editors can play, pause, seek and end for everyone. Read-only members follow. Leaving closes only your player. Invitations expire within two minutes of the last editor update. Editors renew active sessions. Use End for everyone before switching films. Backgrounding closes playback.
+
+CloudKit needs FamilyWatch in the existing room zone, with timeline (Bytes) and film (Reference with deleteSelf). The fixed WatchTogether record is separate from the memory list. It contains a random session identifier, film key, playback position, running state, time anchor and expiry. The latest state can remain until replaced or the film is deleted. Review the development schema before deployment. There is no public database lookup.
+
+CloudKit alone works with no extra server. The room checks for invitations every eight seconds while the header is visible. Active players check every two seconds, subject to network latency and iCloud throttling. Use automatic date and time. A missed update is corrected on the next fetch. For optional faster refresh hints see Tools/Cinema. The relay receives no photo, clip, caption, name, access token or playback command.
+
+### Two-phone check
+
+1. With two different iCloud accounts in a shared room, open a short film on one device and start Watch Together without a call. Verify the second device shows the invitation without starting playback.
+2. Play for several seconds before joining. Verify the second device catches up, then pause, seek and resume from either editor. Repeat with a read-only guest.
+3. Check leaving, returning, ending, expiry, simultaneous controls, airplane mode, deletion and revoked access. A replacement screening requires a new join. Check portrait and landscape clips and the separate FaceTime option.
