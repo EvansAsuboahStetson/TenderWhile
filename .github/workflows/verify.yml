@@ -16,11 +16,19 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check formatting, tests, assets and offline storage rules
-        run: sh Checks/verify.sh
+      - name: Show build tools
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Check Swift formatting
+        run: xcrun swift-format lint --strict -r Room App Share ShareCore Tests Package.swift
+      - name: Run Swift tests
+        run: swift test
+      - name: Check project, assets and offline storage rules
+        run: sh Checks/verify-assets.sh
       - name: Build the simulator app and share extension
         run: |
           xcodebuild -project TenderWhile.xcodeproj -scheme TenderWhile \
