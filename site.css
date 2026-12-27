@@ -173,3 +173,19 @@ footer{padding:70px 7%}
  .actions a{gap:5px}
 }
 @media (pointer:coarse){.lights button{min-width:44px;min-height:44px}}
+
+#beta{padding:clamp(68px,8vw,128px) 6%;text-align:center;background:radial-gradient(ellipse at 50% 0,#fff7e9,transparent 75%),#efe5d7}
+#beta .kicker,#beta .pill{justify-content:center}
+#beta h2{margin:24px auto; font-size:clamp(52px,6.6vw,110px)}
+#beta p{max-width:51ch;margin:auto;line-height:1.7;font-size:clamp(16px,1.35vw,20px)}
+#request{max-width:560px;margin:32px auto 0;text-align:left}
+#request label{font-size:14px}
+.entry{display:flex;gap:10px;margin:8px 0 14px}
+.entry input{min-width:0;flex:1;height:56px;border:1px solid #ad967a;border-radius:32px;background:#fffaf3;padding:0 22px;font:16px DM,sans-serif;color:var(--ink)}
+.entry input:focus-visible{outline:2px solid #85512e;outline-offset:2px}
+.entry .pill{background:var(--ink);color:var(--paper);height:56px}
+.entry .pill:hover{background:#644434}
+.entry .pill:disabled{opacity:.7;cursor:wait}
+#privacy{display:block;color:#655342;line-height:1.55}
+#response:not(:empty){margin-top:24px;color:#734321}
+@media(max-width:560px){.entry{flex-direction:column} .entry input{flex:auto} #request{max-width:360px} #beta h2 em{display:block}.actions a{gap:4px}.actions{gap:14px}.actions a,.actions .pill{font-size:14px}.actions .pill{padding:0 15px}}
