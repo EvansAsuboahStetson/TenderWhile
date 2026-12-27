@@ -1,0 +1,46 @@
+# Use a fresh simulator fixture with -familyGuideQA as described in docs/FAMILY_TOUR_CREDITS.md.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Tenderwhile.*"
+- tapOn: "Family rooms"
+- waitForAnimationToEnd
+- tapOn: "New room name"
+- inputText: "Our table"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "Create private room"
+- waitForAnimationToEnd
+- tapOn:
+    id: "family.photo"
+- assertVisible: "Add a photo"
+- tapOn:
+    id: "family.note"
+- tapOn: "Write a note"
+- waitForAnimationToEnd
+- tapOn: "Write a memory"
+- inputText: "Grandma always kept a place for us."
+- waitForAnimationToEnd
+- swipe:
+    start: "85%,52%"
+    end: "85%,15%"
+    duration: 450
+- scrollUntilVisible:
+    element: "Save to private iCloud room"
+- tapOn: "Save to private iCloud room"
+- waitForAnimationToEnd
+- assertVisible: ".*Grandma always kept a place for us.*"
+- scrollUntilVisible:
+    element: "Invite family"
+    direction: UP
+- tapOn: "Invite family"
+- waitForAnimationToEnd
+- tapOn:
+    point: "10%,65%"
+- tapOn: "Family help"
+- waitForAnimationToEnd
+- tapOn:
+    id: "familyHelp.done"
+- tapOn: "All rooms"
+- tapOn: "Family help"
+- tapOn: "Join a room"
+- waitForAnimationToEnd

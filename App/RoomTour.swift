@@ -2,6 +2,7 @@ import AVKit
 import SwiftUI
 
 struct RoomTour: View {
+  var family = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
   @State private var player: AVPlayer?
@@ -12,11 +13,17 @@ struct RoomTour: View {
     VStack(spacing: 0) {
       HStack {
         Menu("Chapters") {
-          chapter("Finding your way", 0)
-          chapter("By the window", 12)
-          chapter("Their Things", 24)
-          chapter("Letters and memories", 48)
-          chapter("Outside", 68)
+          if family {
+            chapter("Create a room", 0)
+            chapter("Find and add memories", 16)
+            chapter("Invite and join", 52)
+          } else {
+            chapter("Finding your way", 0)
+            chapter("By the window", 12)
+            chapter("Their Things", 24)
+            chapter("Letters and memories", 48)
+            chapter("Outside", 68)
+          }
         }
         Spacer()
         Button("Done") { dismiss() }.accessibilityIdentifier("tour.done")
@@ -56,7 +63,10 @@ struct RoomTour: View {
     }
     .background(Color.black.ignoresSafeArea()).preferredColorScheme(.dark).tint(.white)
     .onAppear {
-      guard let url = Bundle.main.url(forResource: "RoomTour", withExtension: "mp4") else { return }
+      guard
+        let url = Bundle.main.url(
+          forResource: family ? "FamilyTour" : "RoomTour", withExtension: "mp4")
+      else { return }
       player = AVPlayer(url: url)
       player?.isMuted = true
       jump(0)

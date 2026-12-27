@@ -4,6 +4,7 @@ plutil -lint TenderWhile.xcodeproj/project.pbxproj
 test -s App/Relight.txt
 test -s App/Art/Steps.wav
 test -s App/Art/RoomTour.mp4
+test -s App/Art/FamilyTour.mp4
 test -s App/Art/Paper.wav
 test -s App/Art/Tick.wav
 test -s App/Art/AfterRain.wav

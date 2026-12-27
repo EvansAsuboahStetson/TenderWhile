@@ -125,3 +125,19 @@ import Testing
   #expect(FamilyPolicy.needsDiscardConfirmation(words: "", hasPhoto: true, hasClip: false))
   #expect(FamilyPolicy.needsDiscardConfirmation(words: "", hasPhoto: false, hasClip: true))
 }
+
+@Test func familyShortcutsMatchTheMemoriesTheyDisplay() {
+  let places = FamilyShelf.destinations
+  #expect(places.map(\.contents) == ["Photos", "Notes", "Audio", "Videos", "All memories"])
+  #expect(
+    places.map(\.contribution) == [
+      "Add a photo", "Write a note", "Add a recording", "Add a video", "Leave a memory",
+    ])
+  let rows = ["photo", "note", "audio", "video"].map {
+    FamilyIndexItem(id: $0, author: "A", date: nil, kind: $0)
+  }
+  for place in places.dropLast() {
+    #expect(FamilyVolumes(rows, shelf: place).items.map(\.id) == [place.key])
+  }
+  #expect(FamilyVolumes(rows, shelf: .all).items.count == rows.count)
+}

@@ -1,0 +1,24 @@
+# Launch a fresh simulator with -familyGuideQA and -familyReader as described in docs/FAMILY_TOUR_CREDITS.md.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Tenderwhile.*"
+- tapOn: "Family rooms"
+- tapOn:
+    id: "family.room"
+- assertVisible: "View only.*"
+- assertNotVisible: "Leave a memory"
+- tapOn:
+    id: "family.photo"
+- assertNotVisible: "Add a photo"
+- tapOn: "Family help"
+- assertVisible: "You can look and listen.*"
+- tapOn: "Watch the family tour"
+- tapOn: "Pause"
+- tapOn: "Chapters"
+- tapOn: "Invite and join"
+- assertVisible: "Pause"
+- tapOn:
+    id: "tour.done"
+- tapOn:
+    id: "familyHelp.done"
+- assertVisible: "View only.*"

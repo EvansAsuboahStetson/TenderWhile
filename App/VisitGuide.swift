@@ -97,6 +97,9 @@ struct ShareInstructions: View {
 
 struct VisitHelp: View {
   @State private var watching = false
+  #if FAMILY_CONNECTIONS
+    @State private var familyTour = false
+  #endif
   let showGuide: () -> Void
   var body: some View {
     List {
@@ -150,6 +153,11 @@ struct VisitHelp: View {
       }
       #if FAMILY_CONNECTIONS
         Section("Family") {
+          Button {
+            familyTour = true
+          } label: {
+            Label("Watch the family tour", systemImage: "play.circle").frame(minHeight: 44)
+          }.fullScreenCover(isPresented: $familyTour) { RoomTour(family: true) }
           topic(
             "Family rooms",
             "Choose Family rooms in the Tenderwhile menu. Only memories you add there go to iCloud. Everyone who joins a shared room can see earlier and future memories."
