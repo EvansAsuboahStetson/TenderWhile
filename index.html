@@ -37,7 +37,7 @@
 <div class="kicker"><span class="spark">✦</span>A quiet space for iPhone</div>
 <h1>A place for what<br><em>your heart holds.</em></h1>
 <p>Keep someone close, revisit a memory, or take a little time away from the world.</p>
-<div class="actions"><button class="pill" data-film="Room"><svg><use href="#play"/></svg>Watch the tour</button><a href="#room">Explore <svg><use href="#arrow"/></svg></a></div>
+<div class="actions"><button class="pill" data-film="Room"><svg><use href="#play"/></svg>Watch the tour</button><a href="#beta">Join the beta <svg><use href="#arrow"/></svg></a></div>
 </div>
 <div class="base">
 <span class="beta"><span></span> Currently in private beta</span>
@@ -74,10 +74,24 @@
 <button data-film="Family" class="pill"><svg><use href="#play"/></svg>Watch the family tour</button>
 </div>
 </section>
+<section id="beta" aria-labelledby="beta-title">
+<div class="kicker"><span class="spark" aria-hidden="true">✦</span>Private iPhone beta</div>
+<h2 id="beta-title">Help shape <em>TenderWhile.</em></h2>
+<p>Try the app on your iPhone and tell us how it feels. We review each request personally. If we have a place for you, you’ll get a separate invitation from Apple TestFlight.</p>
+<form id="request" method="post" action="/api/beta">
+<label for="email">Email address</label>
+<div class="entry"><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required maxlength="254" placeholder="you@example.com" aria-describedby="privacy">
+<button type="submit" class="pill">Request an invite <svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+<input hidden name="company" tabindex="-1" autocomplete="off">
+<small id="privacy">We keep your email on a private list and use it only for this beta. To withdraw, reply to your confirmation email.</small>
+</form>
+<p id="response" role="status" aria-live="polite"></p>
+<noscript>Enable JavaScript to request an invitation.</noscript>
+</section>
 <section id="questions" class="questions">
 <div class="kicker"><span class="spark">✦</span>Questions</div>
 <h2>Before you <em>visit.</em></h2>
-<details><summary>Is TenderWhile available yet?</summary><p>TenderWhile is in private beta for iPhone, with iOS 17 or later. If you’ve received an invitation, open it on your iPhone and follow the steps in <a href="https://testflight.apple.com/">Apple’s TestFlight</a>. You can watch both tours here without an invitation.</p></details>
+<details><summary>Is TenderWhile available yet?</summary><p>TenderWhile is in private beta for iPhone, with iOS 17 or later. If you’ve received an invitation, open it on your iPhone and follow the steps in <a href="https://testflight.apple.com/">Apple’s TestFlight</a>. You can <a href="#beta">request an invitation</a> or watch both tours here anytime.</p></details>
 <details><summary>Do I have to be grieving?</summary><p>No. You might miss a person, a street you grew up on, or the way life felt one summer. You can also come here simply to sit.</p></details>
 <details><summary>Who can see what I leave?</summary><p>Personal memories stay on your device unless you choose to share or export them. You can add an app lock. Family rooms use iCloud. Anyone who joins a shared room can see and save copies of everything already there and anything added later.</p></details>
 <details><summary>Can I keep a backup?</summary><p>In the Tenderwhile menu, choose Backup &amp; Restore to export a password-protected copy of your personal places. Keep the password somewhere safe. This backup doesn’t include family rooms.</p></details>
