@@ -1,0 +1,27 @@
+# Disposable simulator only. This flow clears the app between choices.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome.someone
+- assertVisible: "Who is this chair for.*"
+- tapOn: "Cancel"
+- assertVisible: "Just sit"
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome.myself
+- assertVisible: "Quiet mode"
+- stopApp
+- launchApp
+- assertNotVisible:
+    id: welcome.myself
+- assertVisible: "Just sit"
+- launchApp:
+    clearState: true
+- tapOn:
+    id: welcome.explore
+- assertVisible: "Just sit"
+- assertVisible: "Leave something"
+- assertVisible: "Remember"

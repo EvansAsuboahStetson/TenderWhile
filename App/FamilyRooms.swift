@@ -42,6 +42,9 @@ struct FamilyRoom: Identifiable {
   let share: CKShare?
   var writable: Bool { owned || share?.currentUserParticipant?.permission == .readWrite }
   func mine(_ record: CKRecord) -> Bool {
+    #if DEBUG && targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-familyGuideQA") { return owned }
+    #endif
     let creator = record.creatorUserRecordID
     return
       creator?.recordName == CKCurrentUserDefaultName
@@ -94,6 +97,9 @@ private struct InviteSheet: UIViewControllerRepresentable {
 }
 
 @MainActor @Observable final class FamilyStore {
+  #if DEBUG && targetEnvironment(simulator)
+    static let demo = CommandLine.arguments.contains("-familyGuideQA")
+  #endif
   let container = CKContainer(identifier: FamilyPolicy.container)
   var rooms: [FamilyRoom] = []
   var selected: FamilyRoom? {
@@ -121,6 +127,9 @@ private struct InviteSheet: UIViewControllerRepresentable {
   init() { thumbnails.countLimit = 64 }
 
   func toggleCandle(_ room: FamilyRoom) {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo { return }
+    #endif
     run {
       let header = try await self.database(room.owned).record(
         for: .init(recordName: "Room", zoneID: room.id))
@@ -220,6 +229,16 @@ private struct InviteSheet: UIViewControllerRepresentable {
     }
   }
   func load() async throws {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo {
+        if rooms.isEmpty && CommandLine.arguments.contains("-familyReader") {
+          rooms = [
+            FamilyRoom(id: .init(zoneName: "Demo"), owned: false, title: "Sunday tea", share: nil)
+          ]
+        }
+        return
+      }
+    #endif
     let activeAccount = try await container.userRecordID().recordName
     try Task.checkCancellation()
     guard account.isEmpty || account == activeAccount else {
@@ -264,6 +283,15 @@ private struct InviteSheet: UIViewControllerRepresentable {
     }
   }
   func create(_ name: String) async throws {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo {
+        let room = FamilyRoom(
+          id: .init(zoneName: UUID().uuidString), owned: true, title: name, share: nil)
+        rooms.append(room)
+        selected = room
+        return
+      }
+    #endif
     let db = database(true)
     let zone = try await db.save(CKRecordZone(zoneName: FamilyPolicy.prefix + UUID().uuidString))
     let header = CKRecord(
@@ -275,6 +303,9 @@ private struct InviteSheet: UIViewControllerRepresentable {
     selected = rooms.first { $0.id == zone.zoneID }
   }
   func read(_ room: FamilyRoom) async throws {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo { return }
+    #endif
     var cursor = token
     var rows = byID
     var flame = lit
@@ -321,12 +352,23 @@ private struct InviteSheet: UIViewControllerRepresentable {
   }
   // Another device may have shared a formerly private zone while this draft was open.
   func save(_ note: CKRecord, in room: FamilyRoom) async throws -> Bool {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo {
+        guard room.writable else { return false }
+        byID[note.recordID.recordName] = note
+        rebuild(room)
+        return true
+      }
+    #endif
     guard note.recordID.zoneID == room.id, try await checkAccess(room) else { return false }
     _ = try await database(room.owned).save(note)
     return true
   }
 
   func delete(_ record: CKRecord, in room: FamilyRoom) async throws {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo { return }
+    #endif
     guard room.canDelete(record), selected?.id == room.id else { return }
     let db = database(room.owned)
     let latest = try await db.records(for: [record.recordID], desiredKeys: ["kind"])
@@ -385,6 +427,9 @@ private struct InviteSheet: UIViewControllerRepresentable {
     return true
   }
   func manage(_ room: FamilyRoom) async throws {
+    #if DEBUG && targetEnvironment(simulator)
+      if Self.demo { return }
+    #endif
     if let share = room.share {
       invite = share
       return
@@ -402,10 +447,14 @@ private struct InviteSheet: UIViewControllerRepresentable {
 
 struct FamilyRooms: View {
   @State private var store = FamilyStore()
+  @FocusState private var naming: Bool
   @State private var name = ""
   @State private var words = ""
   @State private var signature = ""
   @State private var composing = false
+  @State private var shelf = FamilyShelf.recent
+  @State private var savedID: String?
+  @State private var help = false
   @State private var importing = false
   @State private var clip: FamilyClip?
   @State private var movie: PhotosPickerItem?
@@ -444,6 +493,7 @@ struct FamilyRooms: View {
         }
       }
     }
+    .scrollDismissesKeyboard(.interactively)
     .scrollContentBackground(.hidden)
     .background(FamilyPaper().ignoresSafeArea())
     .listSectionSpacing(12)
@@ -475,8 +525,21 @@ struct FamilyRooms: View {
         Button("Done") { leave(.close) }.disabled(store.busy || preparing)
       }
       ToolbarItem(placement: .primaryAction) {
+        Button("Family help", systemImage: "questionmark.circle") { help = true }
+      }
+      ToolbarItem(placement: .primaryAction) {
         Button("Refresh", systemImage: "arrow.clockwise") { refresh() }.disabled(store.busy)
       }
+    }
+    .onChange(of: store.selected?.id) { _, _ in
+      shelf = .recent
+      savedID = nil
+      help = false
+    }
+    .sheet(isPresented: $help) {
+      FamilyHelp(
+        room: store.selected, shelf: shelf, hasDraft: hasDraft,
+        invited: pendingInvite != nil)
     }
     .onAppear { refresh() }
     .onChange(of: phase) { _, next in if next == .active && !showInvite { refresh() } }
@@ -525,8 +588,14 @@ struct FamilyRooms: View {
     pick = nil
     removing = nil
   }
+  private var pendingInvite: CKShare.Metadata? {
+    #if DEBUG && targetEnvironment(simulator)
+      if FamilyStore.demo { return nil }
+    #endif
+    return Invitations.shared.pending
+  }
   @ViewBuilder private var rooms: some View {
-    if let pending = Invitations.shared.pending {
+    if let pending = pendingInvite {
       Section("Invitation") {
         Text(pending.share[CKShare.SystemFieldKey.title] as? String ?? "Family room")
         Button("Accept invitation") {
@@ -567,12 +636,14 @@ struct FamilyRooms: View {
               Spacer()
               Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
             }.padding(.vertical, 6).contentShape(Rectangle())
-          }.buttonStyle(.plain)
+          }.buttonStyle(.plain).accessibilityIdentifier("family.room")
         }
       }
     }
     Section {
       TextField("New room name", text: $name)
+        .autocorrectionDisabled().focused($naming).submitLabel(.done)
+        .onSubmit { naming = false }
       Button("Create private room") {
         let label = title
         store.run {
@@ -587,7 +658,9 @@ struct FamilyRooms: View {
     }
   }
   @ViewBuilder private func detail(_ room: FamilyRoom) -> some View {
-    FamilyLibrary(room: room, store: store, remove: { removing = $0 }) {
+    FamilyLibrary(
+      room: room, store: store, remove: { removing = $0 }, shelf: $shelf, savedID: savedID
+    ) {
       if let message = store.message { Text(message).foregroundStyle(.secondary) }
       HStack {
         Button("All rooms", systemImage: "chevron.left") {
@@ -595,9 +668,10 @@ struct FamilyRooms: View {
         }.disabled(preparing)
         Spacer()
         Button(
-          room.share == nil ? "Invite family" : "Manage sharing", systemImage: "person.badge.plus"
+          room.owned && room.share == nil ? "Invite family" : "Manage sharing",
+          systemImage: "person.badge.plus"
         ) {
-          if room.share == nil {
+          if room.owned && room.share == nil {
             confirmShare = true
           } else {
             store.run { try await store.manage(room) }
@@ -618,7 +692,16 @@ struct FamilyRooms: View {
     } composer: {
       if room.writable {
         Section {
-          DisclosureGroup("Leave a memory", isExpanded: $composing) {
+          DisclosureGroup(
+            hasDraft ? "Continue your memory" : shelf.contribution, isExpanded: $composing
+          ) {
+            Text(
+              room.share == nil
+                ? "Only you can see this iCloud room until you invite someone."
+                : "Everyone in this room can see and save this memory."
+            ).font(.subheadline)
+            if shelf == .note { noteField }
+            if shelf == .photo || shelf == .video || shelf == .audio { attachments(room) }
             TextField("Display name (optional)", text: $signature)
               .autocorrectionDisabled()
             if let label = FamilyPolicy.signature(signature) {
@@ -630,7 +713,7 @@ struct FamilyRooms: View {
               Text("Without a nickname, others may see your first name from iCloud sharing.")
                 .font(.caption)
             }
-            TextField("Write a memory", text: $words, axis: .vertical).lineLimit(2...6)
+            if shelf != .note { noteField }
             if let photo, let image = UIImage(data: photo) {
               Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 170)
               Button("Remove photo") { photoReset() }
@@ -644,60 +727,7 @@ struct FamilyRooms: View {
                 movie = nil
               }
             }
-            Group {
-              PhotosPicker(selection: $pick, matching: .images) { Text("Choose a photo") }.disabled(
-                preparing
-              )
-              .task(id: pick) {
-                guard let pick else { return }
-                preparing = true
-                defer { preparing = false }
-                do {
-                  guard let bytes = try await pick.loadTransferable(type: Data.self) else {
-                    throw CocoaError(.fileReadCorruptFile)
-                  }
-                  let jpeg = try await ChairPhoto.thumbnail(bytes)
-                  guard !Task.isCancelled, store.selected?.id == room.id else { return }
-                  guard jpeg.count <= 750000 else { throw CocoaError(.fileWriteOutOfSpace) }
-                  photo = jpeg
-                } catch {
-                  if !Task.isCancelled { store.message = "That photo couldn’t be prepared." }
-                }
-              }
-              PhotosPicker(selection: $movie, matching: .videos) { Text("Choose a film") }
-                .task(id: movie) {
-                  guard let movie else { return }
-                  preparing = true
-                  defer { preparing = false }
-                  do {
-                    guard let file = try await movie.loadTransferable(type: FamilyClip.self) else {
-                      throw CocoaError(.fileReadCorruptFile)
-                    }
-                    guard !Task.isCancelled, store.selected?.id == room.id else { return }
-                    clip = file
-                  } catch {
-                    if !Task.isCancelled {
-                      self.movie = nil
-                      store.message = "Choose a playable film up to 50 MB."
-                    }
-                  }
-                }
-              Button("Choose a recording or film from Files") { importing = true }
-                .fileImporter(isPresented: $importing, allowedContentTypes: [.audio, .movie]) {
-                  result in
-                  guard case .success(let url) = result else { return }
-                  preparing = true
-                  let current = store
-                  Task {
-                    defer { preparing = false }
-                    do {
-                      let file = try await FamilyClip.copy(url)
-                      guard current === store, store.selected?.id == room.id else { return }
-                      clip = file
-                    } catch { current.message = "Choose playable audio or video up to 50 MB." }
-                  }
-                }
-            }.disabled(preparing || photo != nil || clip != nil)
+            if shelf != .photo && shelf != .video && shelf != .audio { attachments(room) }
             if clip != nil {
               Text("The entire file, including embedded metadata, will be shared with this room.")
                 .font(.caption)
@@ -725,6 +755,9 @@ struct FamilyRooms: View {
               current.run {
                 defer { withExtendedLifetime(attachment) {} }
                 guard try await current.save(note, in: room), current === store else { return }
+                savedID = note.recordID.recordName
+                let kind = note["kind"] as? String
+                shelf = FamilyShelf.destinations.first { $0.key == kind } ?? .recent
                 clearDraft()
                 try await current.read(room)
               }
@@ -758,6 +791,76 @@ struct FamilyRooms: View {
         Text(
           "Everyone in this room will lose access to this memory. Recently Deleted and personal backups cannot restore it. Copies already saved elsewhere will remain."
         )
+      }
+  }
+  private var noteField: some View {
+    TextField("Write a memory", text: $words, axis: .vertical).lineLimit(2...6)
+  }
+  private func attachments(_ room: FamilyRoom) -> some View {
+    Group {
+      if shelf == .audio { filePicker(room) }
+      if shelf == .video { filmPicker(room) }
+      photoPicker(room)
+      if shelf != .video { filmPicker(room) }
+      if shelf != .audio { filePicker(room) }
+    }.disabled(preparing || photo != nil || clip != nil)
+  }
+  private func photoPicker(_ room: FamilyRoom) -> some View {
+    PhotosPicker(selection: $pick, matching: .images) { Text("Choose a photo") }.disabled(
+      preparing
+    )
+    .task(id: pick) {
+      guard let pick else { return }
+      preparing = true
+      defer { preparing = false }
+      do {
+        guard let bytes = try await pick.loadTransferable(type: Data.self) else {
+          throw CocoaError(.fileReadCorruptFile)
+        }
+        let jpeg = try await ChairPhoto.thumbnail(bytes)
+        guard !Task.isCancelled, store.selected?.id == room.id else { return }
+        guard jpeg.count <= 750000 else { throw CocoaError(.fileWriteOutOfSpace) }
+        photo = jpeg
+      } catch {
+        if !Task.isCancelled { store.message = "That photo couldn’t be prepared." }
+      }
+    }
+  }
+  private func filmPicker(_ room: FamilyRoom) -> some View {
+    PhotosPicker(selection: $movie, matching: .videos) { Text("Choose a film") }
+      .task(id: movie) {
+        guard let movie else { return }
+        preparing = true
+        defer { preparing = false }
+        do {
+          guard let file = try await movie.loadTransferable(type: FamilyClip.self) else {
+            throw CocoaError(.fileReadCorruptFile)
+          }
+          guard !Task.isCancelled, store.selected?.id == room.id else { return }
+          clip = file
+        } catch {
+          if !Task.isCancelled {
+            self.movie = nil
+            store.message = "Choose a playable film up to 50 MB."
+          }
+        }
+      }
+  }
+  private func filePicker(_ room: FamilyRoom) -> some View {
+    Button("Choose a recording or film from Files") { importing = true }
+      .fileImporter(isPresented: $importing, allowedContentTypes: [.audio, .movie]) {
+        result in
+        guard case .success(let url) = result else { return }
+        preparing = true
+        let current = store
+        Task {
+          defer { preparing = false }
+          do {
+            let file = try await FamilyClip.copy(url)
+            guard current === store, store.selected?.id == room.id else { return }
+            clip = file
+          } catch { current.message = "Choose playable audio or video up to 50 MB." }
+        }
       }
   }
   private func photoReset() {

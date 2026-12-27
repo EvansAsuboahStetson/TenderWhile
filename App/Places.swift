@@ -39,14 +39,31 @@ struct PlaceCard: Identifiable {
   var paused = false
   var still: Bool { reduced || paused }
 
-  func load() {
+  var welcoming = false
+  var firstAction: VisitIntention?
+
+  func begin(_ choice: VisitIntention) {
+    do {
+      var next = book
+      next.last = choice.destination
+      try root.savePlaces(next)
+      book = next
+      firstAction = choice
+      welcoming = false
+      reopen()
+    } catch { self.error = true }
+  }
+
+  func load(checkWelcome: Bool = false, resuming: Bool = false) {
     do {
       try root.recoverInterruptedRestore()
       try? root.clearTransfer()
       book = try root.places()
+      if checkWelcome { welcoming = try root.needsWelcome(resuming: resuming) }
       try? root.syncShares(collect: true)
+      if welcoming, try !root.needsWelcome(resuming: true) { welcoming = false }
       blocked = false
-      reopen()
+      if !welcoming { reopen() }
     } catch { blocked = true }
   }
 
@@ -118,6 +135,22 @@ struct PlaceCard: Identifiable {
 
 struct PlacesHome: View {
   @State private var places = Places()
+  @AppStorage("firstVisitPending") private var pending = false
+  @AppStorage("firstVisitComplete") private var complete = false
+
+  private func openHome() {
+    #if DEBUG && targetEnvironment(simulator)
+      if CommandLine.arguments.contains("-chairQA") {
+        places.load()
+        return
+      }
+    #endif
+    places.load(checkWelcome: !complete, resuming: pending)
+    if !places.blocked {
+      pending = places.welcoming
+      complete = !pending
+    }
+  }
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.scenePhase) private var phase
   private var still: Bool {
@@ -130,7 +163,15 @@ struct PlacesHome: View {
   var body: some View {
     ZStack {
       Color.black.ignoresSafeArea()
-      if let id = places.current {
+      if places.welcoming && !places.blocked {
+        FirstVisit { choice in
+          places.begin(choice)
+          if !places.welcoming {
+            complete = true
+            pending = false
+          }
+        }
+      } else if let id = places.current {
         VisitView(places: places, id: id).id(id)
           .allowsHitTesting(places.panel == nil && places.arrival == nil)
           .accessibilityHidden(places.panel != nil || places.arrival != nil)
@@ -151,7 +192,7 @@ struct PlacesHome: View {
         VStack {
           Text("Your places couldn’t be opened.")
           Button("Backup & Restore") { places.openBackups() }.frame(minHeight: 48)
-          Button("Try again") { places.load() }.frame(minHeight: 48)
+          Button("Try again") { openHome() }.frame(minHeight: 48)
         }.foregroundStyle(.white)
       }
     }
@@ -161,7 +202,7 @@ struct PlacesHome: View {
       if !places.managingMemories && !places.managingBackups && places.current == nil
         && places.panel == nil
       {
-        places.load()
+        openHome()
       }
     }
     .onChange(of: still) { _, value in

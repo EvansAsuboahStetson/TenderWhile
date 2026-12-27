@@ -4,7 +4,7 @@ Open Telephone in the Tenderwhile menu. Choose Family rooms directly from that m
 
 ## Development setup
 
-The standard build keeps the local preview available without a cloud account. For live development, enable Group Activities and iCloud with CloudKit on the main app identifier. Associate iCloud.com.evansasuboah.tenderwhile.dev with the main app and refresh its development profile. Build the TenderWhile scheme with FAMILY_CONNECTIONS=YES. The share extension keeps its original keychain access and has no cloud capability.
+The default Debug build keeps the local preview available without a cloud account. Release enables live family connections by default. For live development, enable Group Activities and iCloud with CloudKit on the main app identifier. Associate iCloud.com.evansasuboah.tenderwhile.dev with the main app and refresh its development profile. Build the TenderWhile scheme with FAMILY_CONNECTIONS=YES. The share extension keeps its original keychain access and has no cloud capability.
 
 CloudKit uses a dedicated custom zone per room in the owner’s private database. The title is a String on FamilyRoom. FamilyMemory stores words as String and an optional signature as String, with an optional re-encoded JPEG in picture as Bytes. Review and deploy these record types before distribution. Never put personal data in the public database.
 

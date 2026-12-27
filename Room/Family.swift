@@ -62,6 +62,26 @@ enum FamilyShelf: String, CaseIterable {
   case video = "Cinema"
   case stars = "Favourites"
   case anniversary = "On this day"
+  static let destinations: [FamilyShelf] = [.photo, .note, .audio, .video, .all]
+  var contents: String {
+    switch self {
+    case .photo: "Photos"
+    case .note: "Notes"
+    case .audio: "Audio"
+    case .video: "Videos"
+    case .all: "All memories"
+    default: rawValue
+    }
+  }
+  var contribution: String {
+    switch self {
+    case .photo: "Add a photo"
+    case .note: "Write a note"
+    case .audio: "Add a recording"
+    case .video: "Add a video"
+    default: "Leave a memory"
+    }
+  }
   var key: String { String(describing: self) }
   var icon: String {
     switch self {

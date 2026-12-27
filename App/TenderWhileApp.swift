@@ -53,6 +53,7 @@ struct VisitView: View {
     if audible { footsteps.start(returning: true) }
   }
   @State private var visit = Visit()
+  @State private var touring = false
   @State private var awaySince: ContinuousClock.Instant?
   @State private var preparingPictures = false
 
@@ -412,6 +413,17 @@ struct VisitView: View {
       companion.load()
       records.load()
       updateShares(collect: true)
+      if let action = places.firstAction, action.destination == mail.place {
+        places.firstAction = nil
+        switch action {
+        case .someone: editing = true
+        case .memory:
+          visit.send(.sit)
+          thingsPanel = ThingsPanel(firstVisit: true)
+        case .myself: visit.send(.sit)
+        case .explore: break
+        }
+      }
       #if DEBUG && targetEnvironment(simulator)
         if CommandLine.arguments.contains("-chairQA"), CommandLine.arguments.contains("-placesQA"),
           let index = CommandLine.arguments.firstIndex(of: "-outdoorStudy"),
@@ -668,7 +680,7 @@ struct VisitView: View {
     .disabled(visit.motionPaused)
     .accessibilityLabel("Weather sound")
     .accessibilityValue(visit.motionPaused ? "Paused" : visit.weatherAudio ? "On" : "Off")
-    Button("Exit quiet mode") { visit.send(.endQuietMode) }
+    Button("Exit quiet mode") { visit.send(.endQuietMode) }.guideSpot(.exit)
       .frame(minHeight: 46).accessibilityHint("Return to the same chair and your saved weather.")
   }
 
@@ -687,7 +699,7 @@ struct VisitView: View {
             Image(systemName: records.playing ? "waveform" : "music.note").frame(
               width: 44, height: 48
             ).contentShape(Rectangle())
-          }.accessibilityLabel("Our Songs")
+          }.accessibilityLabel("Our Songs").guideSpot(.music)
           EnvelopeButton(name: companion.chair.name, mail: mail)
         }
         Spacer()
@@ -774,7 +786,7 @@ struct VisitView: View {
               Image(systemName: "chevron.down").font(.caption)
             }.frame(minHeight: 48)
           }
-        }.disabled(walking).accessibilityLabel("Tenderwhile").accessibilityValue(
+        }.disabled(walking).accessibilityLabel("Tenderwhile").guideSpot(.menu).accessibilityValue(
           visit.followsTime && localSun.site != nil ? illumination.phaseName : light.rawValue)
         Spacer()
         Button {
@@ -804,7 +816,8 @@ struct VisitView: View {
                 light: light, empty: empty, restore: { restoring = true },
                 send: { visit.send($0) }
               ).frame(
-                width: bounds.size.width, height: min(bounds.size.width, bounds.size.height * 0.53))
+                width: bounds.size.width, height: min(bounds.size.width, bounds.size.height * 0.53)
+              ).guideSpot(.stone)
               stoneChoices
                 .opacity(visit.landing != nil ? 0.28 : 1)
                 .animation(reduced ? nil : .easeInOut(duration: 0.35), value: visit.landing)
@@ -822,7 +835,7 @@ struct VisitView: View {
                 false)
               if visit.place == .room {
                 VStack(alignment: .leading, spacing: 4) {
-                  Text("You’re free to\nmiss them here.")
+                  Text("You’re free to feel here.")
                     .font(.largeTitle.weight(.light))
                     .accessibilityAddTraits(.isHeader)
                   if !companion.unavailable
@@ -875,6 +888,7 @@ struct VisitView: View {
                   } label: {
                     Label("Quiet mode", systemImage: "moon.stars").frame(minHeight: 46)
                   }.accessibilityHint("Settle into a quiet scene. Tap the view to see controls.")
+                    .guideSpot(.quiet)
                 } else {
                   ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { quietControls }.fixedSize()
@@ -892,7 +906,7 @@ struct VisitView: View {
                     } label: {
                       Image(systemName: visit.weather?.icon ?? "cloud").frame(width: 46, height: 46)
                         .overlay(Circle().stroke(light.ink))
-                    }.accessibilityLabel("Weather").accessibilityValue(
+                    }.accessibilityLabel("Weather").guideSpot(.weather).accessibilityValue(
                       visit.weather?.title ?? "Clear")
                     if !reduced {
                       Button {
@@ -902,7 +916,8 @@ struct VisitView: View {
                           .font(.body).frame(width: 50, height: 50)
                           .overlay(Circle().stroke(light.ink, lineWidth: 1))
                       }.accessibilityLabel(
-                        visit.motionPaused ? "Resume room motion" : "Pause room motion")
+                        visit.motionPaused ? "Resume room motion" : "Pause room motion"
+                      ).guideSpot(.pause)
                     }
                     if let motion, !visit.motionPaused {
                       Button {
@@ -912,7 +927,7 @@ struct VisitView: View {
                           .overlay(Circle().stroke(light.ink, lineWidth: 1))
                       }.accessibilityLabel("Recenter view")
                     }
-                    pill("Back", .back, light)
+                    pill("Back", .back, light).guideSpot(.back)
                   }
                 }
               } else {
@@ -981,7 +996,9 @@ struct VisitView: View {
           }.accessibilityLabel("Window").accessibilityHint(
             "Change environment, sound, weather or time of day"
           )
-          .frame(width: proxy.size.width * 0.42, height: proxy.size.height * 0.21)
+          .frame(width: proxy.size.width * 0.42, height: proxy.size.height * 0.21).guideSpot(
+            .window
+          )
           .position(x: proxy.size.width * 0.47, y: proxy.size.height * 0.34)
         }.ignoresSafeArea()
         ChairTarget(
@@ -1208,6 +1225,19 @@ struct VisitView: View {
       still || waitingOutside != nil ? nil : .easeInOut(duration: 0.85),
       value: visit.place == .outdoor
     )
+    .allowsHitTesting(!touring)
+    .accessibilityHidden(touring)
+    .overlayPreferenceValue(GuideAnchors.self) { anchors in
+      if touring && visit.showingHelp {
+        RoomGuide(anchors: anchors) {
+          touring = false
+          visit.send(.back)
+        }
+      }
+    }
+    .onChange(of: visit.showingHelp) { _, open in
+      if !open { touring = false }
+    }
     .scaleEffect(
       !still && mail.opened != nil ? 1.18 : 1,
       anchor: UnitPoint(x: visit.place == .outdoor ? 0.56 : 0.84, y: 0.76)
@@ -1342,10 +1372,11 @@ struct VisitView: View {
     }
     .sheet(
       isPresented: Binding(
-        get: { visit.showingHelp }, set: { if !$0 && visit.showingHelp { visit.send(.back) } })
+        get: { visit.showingHelp && !touring },
+        set: { if !$0 && visit.showingHelp && !touring { visit.send(.back) } })
     ) {
       NavigationStack {
-        VisitHelp().navigationTitle("Help")
+        VisitHelp(showGuide: { touring = true }).navigationTitle("A little help")
           .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Back") { visit.send(.back) } }
             ToolbarItem(placement: .primaryAction) { Button("Leave") { visit.send(.leave) } }
@@ -1394,12 +1425,12 @@ struct VisitView: View {
     Button {
       note = .write
     } label: {
-      Label("Write", systemImage: "pencil.line").frame(minHeight: 44)
+      Label("Write", systemImage: "pencil.line").frame(minHeight: 44).guideSpot(.write)
     }
     Button {
       note = .speak
     } label: {
-      Label("Speak", systemImage: "mic").frame(minHeight: 44)
+      Label("Speak", systemImage: "mic").frame(minHeight: 44).guideSpot(.speak)
     }
   }
   @ViewBuilder private var trayButtons: some View {

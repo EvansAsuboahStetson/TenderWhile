@@ -188,6 +188,12 @@ struct ChairFile: Sendable {
 extension ChairFile {
   private var indexURL: URL { directory.appendingPathComponent("places.json") }
 
+  // Older installs publish a share marker even when they have never saved a memory.
+  func needsWelcome(resuming: Bool) throws -> Bool {
+    let names = try Self.children(directory)
+    return names.isEmpty || (resuming && names == ["share-ready"])
+  }
+
   func places() throws -> PlaceBook {
     let data: Data
     do { data = try Data(contentsOf: indexURL) } catch CocoaError.fileReadNoSuchFile {

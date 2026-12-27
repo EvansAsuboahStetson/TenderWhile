@@ -1,0 +1,12 @@
+# Launch at the entrance with an empty test room and reduced motion.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Hold the stone"
+- tapOn: "Help"
+- tapOn: "Show me around"
+- tapOn: "Stone"
+- assertVisible: "Tap the stone.*"
+- tapOn:
+    id: "guide.done"
+- assertVisible:
+    id: "closeUpStone"

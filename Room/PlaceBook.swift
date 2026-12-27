@@ -25,3 +25,10 @@ public struct PlaceBook: Codable, Equatable, Sendable {
     id == lake ? "day.once" : "day.once." + id.uuidString
   }
 }
+
+/// Used only until the first room opens. The reason for visiting stays in memory.
+enum VisitIntention: String, CaseIterable {
+  case someone, memory, myself, explore
+
+  var destination: UUID { self == .myself ? PlaceBook.personal : PlaceBook.lake }
+}

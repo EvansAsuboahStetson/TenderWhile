@@ -1,0 +1,27 @@
+# Launch an isolated place with -chairQA -placesQA <new UUID> -previewReduceMotion.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Help"
+- tapOn: "Show me around"
+- tapOn: "Drawer"
+- assertVisible: "Open the drawer.*"
+- tapOn:
+    id: "guide.done"
+- tapOn: "Just sit"
+- tapOn: "Help"
+- tapOn: "Show me around"
+- tapOn: "Second chair"
+- assertVisible: "Tap for chair options.*"
+- tapOn: "List"
+- tapOn: "Map"
+- tapOn:
+    id: "guide.done"
+- tapOn: "Back"
+- tapOn: "Sit outside"
+- tapOn: "Help"
+- tapOn: "Show me around"
+- tapOn: "Candle"
+- tapOn:
+    id: "guide.done"
+- tapOn: "Go inside"
+- assertVisible: "Second chair"

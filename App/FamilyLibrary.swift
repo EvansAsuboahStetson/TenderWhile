@@ -108,22 +108,29 @@ struct FamilyHearth: View {
       }
       LazyVGrid(
         columns: Array(
-          repeating: GridItem(.flexible(), spacing: 0), count: type.isAccessibilitySize ? 2 : 5),
+          repeating: GridItem(.flexible(), spacing: 0),
+          count: type.isAccessibilitySize ? 2 : type > .large ? 3 : 5),
         spacing: 4
       ) {
-        ForEach([FamilyShelf.photo, .note, .audio, .video, .all], id: \.self) { item in
+        ForEach(FamilyShelf.destinations, id: \.self) { item in
           Button {
             shelf = item
           } label: {
             VStack(spacing: 7) {
               Image(systemName: item.icon).font(.title3).frame(height: 26)
-              Text(item.rawValue).font(.caption2).minimumScaleFactor(0.75)
+              VStack(spacing: 3) {
+                Text(item.rawValue).font(.caption.weight(.semibold)).lineLimit(1)
+                  .minimumScaleFactor(0.78)
+                Text(item.contents).font(.caption2).foregroundStyle(.white.opacity(0.86))
+              }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Rectangle())
-          }.foregroundStyle(shelf == item ? Color(red: 1, green: 0.84, blue: 0.57) : Color.white)
-            .background(
-              .white.opacity(shelf == item ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 12)
-            )
-            .accessibilityAddTraits(shelf == item ? .isSelected : [])
+          }.accessibilityIdentifier("family." + item.key).foregroundStyle(
+            shelf == item ? Color(red: 1, green: 0.84, blue: 0.57) : Color.white
+          )
+          .background(
+            .white.opacity(shelf == item ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 12)
+          )
+          .accessibilityAddTraits(shelf == item ? .isSelected : [])
         }
       }.padding(.horizontal, 4)
     }.foregroundStyle(.white).background(Color(red: 0.19, green: 0.11, blue: 0.08))
@@ -135,9 +142,10 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
   let room: FamilyRoom
   let store: FamilyStore
   let remove: (CKRecord) -> Void
+  @Binding var shelf: FamilyShelf
+  let savedID: String?
   @ViewBuilder let header: () -> Header
   @ViewBuilder let composer: () -> Composer
-  @State private var shelf = FamilyShelf.recent
   @State private var author: String?
   @State private var year: Int?
   @State private var volume: Int?
@@ -181,12 +189,22 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
           FamilyHearth(
             title: room.title, notice: letter.map { room.sender($0) + " left a memory" },
             lit: store.lit, writable: room.writable, candle: { store.toggleCandle(room) },
-            open: { if let letter { open([letter.recordID.recordName], 0) } }, shelf: $shelf
+            open: { if let letter { open([letter.recordID.recordName], 0) } },
+            shelf: Binding(
+              get: { shelf },
+              set: {
+                reset()
+                shelf = $0
+              })
           )
         }
         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
       }
-      composer()
+      if room.writable {
+        composer()
+      } else {
+        Text("View only. Ask the room owner for permission to add memories.").font(.subheadline)
+      }
       Section {
         HStack {
           Menu {
@@ -283,7 +301,9 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
         if ids.isEmpty {
           Text(
             store.entries.isEmpty
-              ? "Leave the first memory for this room." : "No memories in this selection."
+              ? (room.writable
+                ? "Leave the first memory for this room." : "There are no memories here yet.")
+              : "No memories in this selection."
           )
           .foregroundStyle(.secondary)
         } else {
@@ -345,11 +365,15 @@ struct FamilyLibrary<Header: View, Composer: View>: View {
         }
       }
     }
+    .scrollDismissesKeyboard(.interactively)
     .scrollContentBackground(.hidden)
     .background(FamilyPaper())
     .onChange(of: key, initial: true) { _, value in
       favourites = Set(UserDefaults.standard.stringArray(forKey: value + "stars") ?? [])
       seen = Set(UserDefaults.standard.stringArray(forKey: value + "seen") ?? [])
+    }
+    .onChange(of: savedID) { _, id in
+      if id != nil { reset() }
     }
     .onChange(of: shelf) { _, value in
       volume = nil

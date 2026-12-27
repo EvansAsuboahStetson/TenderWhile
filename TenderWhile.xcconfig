@@ -1,8 +1,12 @@
 PRODUCT_BUNDLE_IDENTIFIER = com.evansasuboah.tenderwhile.dev
 PRODUCT_NAME = TenderWhile
-INFOPLIST_KEY_CFBundleDisplayName = Tenderwhile
-CURRENT_PROJECT_VERSION = 1
-MARKETING_VERSION = 0.1
+INFOPLIST_KEY_CFBundleDisplayName = TenderWhile
+CURRENT_PROJECT_VERSION = 3
+DEVELOPMENT_TEAM[config=Release] = Q3UK9788G4
+CODE_SIGN_STYLE[config=Release] = Automatic
+DEBUG_INFORMATION_FORMAT[config=Release] = dwarf-with-dsym
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+MARKETING_VERSION = 0.2
 GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
@@ -12,14 +16,15 @@ TARGETED_DEVICE_FAMILY = 1
 SWIFT_VERSION = 6.0
 ALWAYS_SEARCH_USER_PATHS = NO
 APP_DEBUG[config=Debug] = DEBUG
-INFOPLIST_KEY_NSMicrophoneUsageDescription = Record a private voice note only when you tap Record. Audio stays on this device.
-INFOPLIST_KEY_NSMotionUsageDescription = Tenderwhile uses your phone’s orientation to look around while you sit. Motion stays on this device.
-INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Approximate location lets Tenderwhile match the room to sunrise and sunset. Coordinates are not saved. You can use clock lighting without location.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Record a private voice note only when you tap Record. You can include it in an encrypted backup.
+INFOPLIST_KEY_NSMotionUsageDescription = TenderWhile uses your phone’s orientation to look around while you sit. Motion stays on this device.
+INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Approximate location lets TenderWhile match the room to sunrise and sunset. Coordinates are not saved. You can use clock lighting without location.
 INFOPLIST_FILE = Privacy.plist
 CODE_SIGN_ENTITLEMENTS = $(APP_ENTITLEMENTS_$(FAMILY_CONNECTIONS))
 
 // Set FAMILY_CONNECTIONS=YES only with the app's iCloud and Group Activities profile.
 FAMILY_CONNECTIONS = NO
+FAMILY_CONNECTIONS[config=Release] = YES
 APP_ENTITLEMENTS_NO = Share.entitlements
 APP_ENTITLEMENTS_YES = Family.entitlements
 APP_FLAGS_YES = FAMILY_CONNECTIONS

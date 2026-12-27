@@ -5,6 +5,7 @@ import SwiftUI
 struct ThingsPanel: Identifiable {
   let id = UUID()
   var item: Belonging?
+  var firstVisit = false
 }
 
 struct TheirThings: View {
@@ -67,8 +68,11 @@ struct TheirThings: View {
             }
             if loading { ProgressView("Finding the object…") }
           } header: {
-            Text("Add a belonging")
+            Text(panel.firstVisit ? "Bring something meaningful" : "Add a belonging")
           } footer: {
+            if panel.firstVisit {
+              Text("Place a watch or a favourite cup by your chair. Add a story if you like.")
+            }
             Text("Choose a clear photo of one object. Background removal happens on this device.")
           }.disabled(loading)
           Section("Choose a keepsake") {
@@ -93,7 +97,7 @@ struct TheirThings: View {
         Text("Sit in the indoor chair to see your belongings. Tap one to read its story.")
           .font(.footnote).foregroundStyle(.secondary)
       }
-      .navigationTitle("Their Things")
+      .navigationTitle(panel.firstVisit ? "Give it a place" : "Their Things")
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
       .onAppear { if let item = panel.item { draft = item } }
       .onChange(of: selection) { _, choice in
@@ -109,7 +113,7 @@ struct TheirThings: View {
         item: $draft,
         onDismiss: {
           photo = nil
-          if panel.item != nil { dismiss() }
+          if panel.item != nil || (panel.firstVisit && !model.room.things.isEmpty) { dismiss() }
         }
       ) { item in
         ThingEditor(

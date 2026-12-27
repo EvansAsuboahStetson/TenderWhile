@@ -39,9 +39,11 @@ struct OutdoorSeat: View {
             .frame(maxHeight: 182)
           } else {
             toolbar
-            Button("Go inside", action: inside).font(.system(.title3, design: .serif))
-              .padding(.horizontal, 34).frame(minHeight: 48).contentShape(Capsule()).overlay(
-                Capsule().stroke(.white.opacity(0.7)))
+            Button("Go inside", action: inside).guideSpot(.inside).font(
+              .system(.title3, design: .serif)
+            )
+            .padding(.horizontal, 34).frame(minHeight: 48).contentShape(Capsule()).overlay(
+              Capsule().stroke(.white.opacity(0.7)))
           }
         }
         .padding(.bottom, 14).foregroundStyle(.white).shadow(color: .black, radius: 3)
@@ -80,7 +82,7 @@ struct OutdoorSeat: View {
             .font(.subheadline.weight(.medium)).fixedSize().padding(.horizontal, 10)
           Image(systemName: player.playing ? "waveform" : "music.note")
         }.frame(minWidth: 46, minHeight: 46).contentShape(Rectangle())
-      }.accessibilityLabel("Our Songs")
+      }.accessibilityLabel("Our Songs").guideSpot(.music)
       Button {
         visit.send(.toggleEnvironmentSound)
       } label: {
@@ -88,6 +90,7 @@ struct OutdoorSeat: View {
           width: 46, height: 46
         ).contentShape(Rectangle())
       }.accessibilityLabel(visit.environmentAudio ? "Mute outdoor sound" : "Play outdoor sound")
+        .guideSpot(.sound)
       if !reduced {
         Button {
           visit.send(.toggleMotion)
@@ -95,14 +98,15 @@ struct OutdoorSeat: View {
           Image(systemName: visit.motionPaused ? "play.fill" : "pause.fill").frame(
             width: 46, height: 46
           ).contentShape(Rectangle())
-        }.accessibilityLabel(visit.motionPaused ? "Resume motion" : "Pause motion")
+        }.accessibilityLabel(visit.motionPaused ? "Resume motion" : "Pause motion").guideSpot(
+          .pause)
       }
       Button {
         choices = true
       } label: {
         Image(systemName: "ellipsis").frame(width: 46, height: 46).contentShape(Rectangle())
       }
-      .accessibilityLabel("Show choices")
+      .accessibilityLabel("Show choices").guideSpot(.choices)
     }
   }
 
@@ -146,7 +150,7 @@ struct OutdoorSeat: View {
             .frame(width: w * 0.089, height: w * 0.112)
             .frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
         }
-        .accessibilityLabel(visit.candle ? "Put out candle" : "Light candle")
+        .accessibilityLabel(visit.candle ? "Put out candle" : "Light candle").guideSpot(.candle)
         .position(x: w * candleX, y: level - w * 0.091)
         Button {
           if !reduced && !visit.motionPaused {
@@ -157,7 +161,7 @@ struct OutdoorSeat: View {
           OutdoorPlayer(player: player, still: mode != .playing, lit: visit.candle, world: world)
             .frame(width: w * 0.268, height: max(44, w * 0.121)).contentShape(Rectangle())
         }
-        .accessibilityLabel(player.playing ? "Pause record" : "Play record")
+        .accessibilityLabel(player.playing ? "Pause record" : "Play record").guideSpot(.record)
         .accessibilityHint("Choose a different record in Our Songs.")
         .position(x: w * 0.744, y: level + w * 0.012)
       }.frame(width: w, height: h)
