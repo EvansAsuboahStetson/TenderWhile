@@ -1,5 +1,5 @@
 export async function onRequest({request, env}) {
-  const reply = status => Response.json({ok: status === 200}, {
+  const reply = (status, error) => Response.json({ok: status === 200, error}, {
     status, headers: {'Cache-Control': 'no-store'}
   });
   if (request.method !== 'POST') return reply(405);
@@ -11,13 +11,19 @@ export async function onRequest({request, env}) {
   const email = (form.get('email') || '').trim().toLowerCase();
   if (email.length > 254 || !/^[a-z0-9][a-z0-9._%+'-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,63}$/.test(email)
       || email.includes('..') || email.includes('.@')) return reply(400);
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(env.BETA_ENDPOINT)) return reply(503);
+  const setting = env.BETA_ENDPOINT?.trim();
+  if (!setting) return reply(503, 'missing_configuration');
+  const id = setting.match(/^(?:https:\/\/script\.google\.com\/macros\/(?:u\/\d+\/)?s\/)?(AKfy[\w-]{40,})(?:\/exec\/?(?:\?[^#]*)?)?$/)?.[1];
+  if (!id) return reply(503, 'invalid_configuration');
   try {
-    const result = await fetch(env.BETA_ENDPOINT, {
-      method:'POST', body: JSON.stringify({email}), signal:AbortSignal.timeout(20000)
+    const result = await fetch('https://script.google.com/macros/s/' + id + '/exec', {
+      method:'POST', body: JSON.stringify({email}), redirect:'follow', signal:AbortSignal.timeout(20000)
     });
-    return reply(result.ok && (await result.json()).ok === true ? 200 : 503);
+    if (!result.ok) return reply(502, 'upstream_' + result.status);
+    if (result.url && new URL(result.url).hostname === 'accounts.google.com') return reply(502, 'sign_in_required');
+    if (!result.headers.get('content-type')?.includes('application/json')) return reply(502, 'unexpected_response');
+    return (await result.json()).ok === true ? reply(200) : reply(503, 'not_accepted');
   } catch {
-    return reply(503);
+    return reply(502, 'connection_failed');
   }
 }
