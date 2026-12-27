@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tenderwhile. — A place for what your heart holds.</title>
+<meta name="description" content="A quiet room on your iPhone for people you miss, memories you want to keep and time to yourself. Take a little tour of TenderWhile.">
+<meta property="og:image" content="assets/cover.jpg">
+<meta property="og:title" content="tenderwhile. — A place for what your heart holds.">
+<meta name="theme-color" content="#151719">
+<link rel="icon" href="assets/icon.png">
+<link rel="preload" as="font" href="assets/serif.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="assets/italic.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+<symbol id="mark" viewBox="0 0 40 44"><path d="M4 40V19a16 16 0 0 1 32 0v21H4Zm5 0V20a11 11 0 0 1 11-11M4 39q13-13 32-9M9 40q10-8 27-5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M23 11q.7 8 7 9-6.3 1-7 9-.7-8-7-9 6.3-1 7-9Z" fill="currentColor"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" fill="none" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="play" viewBox="0 0 20 20"><path d="M5 3.8Q5 2 6.7 3l10 6q1.6 1 0 2l-10 6Q5 18 5 16Z" fill="currentColor"/></symbol>
+</svg>
+<a href="#room" class="skip">Skip to the experience</a>
+<main>
+<section class="hero" id="home" aria-label="TenderWhile introduction">
+<div class="scenes" aria-hidden="true">
+<img alt="" class="scene active" src="assets/night.webp" fetchpriority="high" data-key="night">
+<div class="glow"></div>
+</div>
+<header>
+<a class="brand" href="#home"><svg aria-hidden="true"><use href="#mark"/></svg>tenderwhile.</a>
+<nav id="nav" aria-label="Main"><a href="#room">Your room</a><a href="#family">Family rooms</a><a href="#questions">Questions</a></nav>
+<button class="sound" aria-pressed="false" aria-label="Rain sound"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span id="sound-label">Sound off</span></button>
+<button class="burger" aria-expanded="false" aria-controls="nav" aria-label="Menu"><i></i><i></i></button>
+</header>
+<div class="intro">
+<div class="kicker"><span class="spark">✦</span>A quiet space for iPhone</div>
+<h1>A place for what<br><em>your heart holds.</em></h1>
+<p>Keep someone close, revisit a memory, or take a little time away from the world.</p>
+<div class="actions"><button class="pill" data-film="Room"><svg><use href="#play"/></svg>Watch the tour</button><a href="#room">Explore <svg><use href="#arrow"/></svg></a></div>
+</div>
+<div class="base">
+<span class="beta"><span></span> Currently in private beta</span>
+<div class="light-box">
+<span id="time" aria-live="polite">Night</span>
+<div class="lights" role="group" aria-label="Change the light in the room">
+<button data-key="morning" title="Morning" aria-label="Morning" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 9V3m-3 3 3-3 3 3M4 10l2 2m14-2-2 2"/></svg></button>
+<button data-key="day" title="Afternoon" aria-label="Afternoon" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+<button data-key="dusk" title="Dusk" aria-label="Dusk" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 17h20M6 21h12M7 17a5 5 0 0 1 10 0M12 3v6m-3-3 3 3 3-3M4 10l2 2m14-2-2 2"/></svg></button>
+<button data-key="night" title="Night" aria-label="Night" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/><path d="M17 3v5m-2.5-2.5h5"/></svg></button>
+</div></div>
+</div>
+</section>
+
+<section class="chapter" id="room">
+<div class="copy">
+<div class="kicker"><span class="spark">✦</span>Your room</div>
+<h2>What brings <br>you <em>here?</em></h2>
+<div class="stories">
+<details name="story" open data-image="window"><summary>Someone I miss</summary><p>Give the chair by the window a name. Leave a letter on the table, even if there’s nowhere to send it.</p></details>
+<details name="story" data-image="porch"><summary>Something I want to remember</summary><p>A cup like the one on Grandma’s porch. A watch you remember on his wrist. Bring a photo of a keepsake into your room and write down its story.</p></details>
+<details name="story" data-image="dock"><summary>Just myself</summary><p>Sit by the water for a minute. Listen to the lake or let it be quiet. There’s nothing to finish and no streak to keep.</p></details>
+</div>
+</div>
+<figure><img src="assets/window.webp" loading="lazy" alt="A chair facing a mountain lake at sunset" id="story-image"></figure>
+</section>
+
+<section class="chapter together" id="family">
+<figure><img src="assets/beach.webp" loading="lazy" alt="A wooden chair and table looking out to sea at sunset"></figure>
+<div class="copy"><div class="kicker"><span class="spark">✦</span>Family rooms</div>
+<h2>Remember <br><em>together.</em></h2>
+<p>Leave a photograph for your sister. Let her add the part of the story you forgot. Come back later to hear a familiar voice, or watch an old family film together.</p>
+<p>Your personal room stays separate. You choose who joins your family room.</p>
+<button data-film="Family" class="pill"><svg><use href="#play"/></svg>Watch the family tour</button>
+</div>
+</section>
+<section id="questions" class="questions">
+<div class="kicker"><span class="spark">✦</span>Questions</div>
+<h2>Before you <em>visit.</em></h2>
+<details><summary>Is TenderWhile available yet?</summary><p>TenderWhile is in private beta for iPhone, with iOS 17 or later. If you’ve received an invitation, open it on your iPhone and follow the steps in <a href="https://testflight.apple.com/">Apple’s TestFlight</a>. You can watch both tours here without an invitation.</p></details>
+<details><summary>Do I have to be grieving?</summary><p>No. You might miss a person, a street you grew up on, or the way life felt one summer. You can also come here simply to sit.</p></details>
+<details><summary>Who can see what I leave?</summary><p>Personal memories stay on your device unless you choose to share or export them. You can add an app lock. Family rooms use iCloud. Anyone who joins a shared room can see and save copies of everything already there and anything added later.</p></details>
+<details><summary>Can I keep a backup?</summary><p>In the Tenderwhile menu, choose Backup &amp; Restore to export a password-protected copy of your personal places. Keep the password somewhere safe. This backup doesn’t include family rooms.</p></details>
+<details><summary>Where can I find help in the app?</summary><p>Tap the question mark and choose Show me around to learn what each object does. In Family rooms, the question mark opens a guide to sharing and finding memories.</p></details>
+</section>
+</main>
+<footer><svg class="seal" aria-hidden="true"><use href="#mark"/></svg><p>You’re free to <em>feel here.</em></p><a href="#home">Back to the room ↑</a></footer>
+<dialog aria-labelledby="film-title"><div class="bar"><span id="film-title"></span><button aria-label="Close tour" id="close">×</button></div><video controls playsinline preload="none" aria-label="Silent tour with on-screen instructions"></video></dialog>
+<audio loop preload="none" src="assets/rain.m4a"></audio>
+</body></html>
