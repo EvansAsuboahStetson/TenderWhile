@@ -75,27 +75,3 @@ choices.forEach(choice => {
     $('#story-image').alt = scenes[choice.dataset.image];
   };
 });
-
-const signup = $('#request');
-signup.addEventListener('submit', async event => {
-  event.preventDefault();
-  const button = signup.querySelector('button');
-  if (button.disabled) return;
-  const status = $('#response');
-  button.disabled = true;
-  status.textContent = 'Sending your request…';
-  try {
-    const response = await fetch(signup.action, {
-      method: 'POST', body: new URLSearchParams(new FormData(signup)),
-      signal: AbortSignal.timeout(25000)
-    });
-    if (!response.ok || !(await response.json()).ok) throw new Error();
-    signup.reset();
-    signup.hidden = true;
-    status.textContent = 'Thank you. Your request is on our list. If you’re invited, you’ll hear from TestFlight separately.';
-  } catch {
-    status.textContent = 'We couldn’t confirm your request. Please try again in a little while.';
-  } finally {
-    button.disabled = false;
-  }
-});
