@@ -129,7 +129,7 @@ struct WindowClock: View {
             )
             .frame(width: width * 1.48, height: 4).shadow(radius: 3, y: 4)
           }.frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
-        }.buttonStyle(.plain).position(x: x, y: y)
+        }.buttonStyle(.plain).guideSpot(.clock).position(x: x, y: y)
           .accessibilityLabel("A day that matters").accessibilityHint(
             "Inspect the clock or choose a date"
           )

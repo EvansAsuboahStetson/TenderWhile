@@ -19,12 +19,12 @@ struct EntranceActions: View {
           .font(.headline).multilineTextAlignment(.center)
           .frame(maxWidth: .infinity, minHeight: 50).padding(.horizontal, 12)
           .contentShape(Rectangle())
-        }.accessibilityHint("Go straight to the chair.")
+        }.accessibilityHint("Go straight to the chair.").guideSpot(.sit)
         Rectangle().frame(width: 1, height: 24).opacity(0.4).accessibilityHidden(true)
         Button(action: outside) {
           Image(systemName: "sun.horizon").frame(width: 58, height: 50).contentShape(Rectangle())
         }.accessibilityLabel("Sit outside")
-          .accessibilityHint("Visit the outdoor seat.")
+          .accessibilityHint("Visit the outdoor seat.").guideSpot(.outside)
       }
       .foregroundStyle(light.wall).tint(light.wall)
       .background(light.ink, in: RoundedRectangle(cornerRadius: 26))
@@ -38,9 +38,9 @@ struct EntranceActions: View {
   }
 
   @ViewBuilder private var secondary: some View {
-    action("Leave something", "square.and.pencil", leave)
+    action("Leave something", "square.and.pencil", leave).guideSpot(.leave)
       .accessibilityHint("Write a letter, add photos or record a voice note.")
-    action("Remember", "book.closed", remember)
+    action("Remember", "book.closed", remember).guideSpot(.remember)
       .accessibilityHint("Browse memories in this place, newest first.")
   }
 
@@ -96,8 +96,21 @@ struct ShareInstructions: View {
 }
 
 struct VisitHelp: View {
+  @State private var watching = false
+  let showGuide: () -> Void
   var body: some View {
     List {
+      Section {
+        Button(action: showGuide) {
+          Label("Show me around", systemImage: "hand.tap").frame(minHeight: 48)
+        }.accessibilityHint("Explore the controls here without changing anything.")
+        Button {
+          watching = true
+        } label: {
+          Label("Watch a little tour", systemImage: "play.circle").frame(minHeight: 48)
+        }.accessibilityHint("One minute and sixteen seconds with captions and chapter choices.")
+          .fullScreenCover(isPresented: $watching) { RoomTour() }
+      }
       Section("Start here") {
         topic(
           "Sit with them",

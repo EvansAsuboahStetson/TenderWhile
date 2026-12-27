@@ -1,0 +1,17 @@
+# Start at the entrance in an isolated room.
+appId: com.evansasuboah.tenderwhile.dev
+---
+- tapOn: "Help"
+- tapOn: "Watch a little tour"
+- tapOn: "Pause"
+- assertVisible: "Play"
+- tapOn: "Chapters"
+- tapOn: "Letters and memories"
+- assertVisible: "Pause"
+- tapOn: "Pause"
+- tapOn: "Play"
+- tapOn:
+    id: "tour.done"
+- assertVisible: "Show me around"
+- tapOn: "Back"
+- assertVisible: "Just sit"

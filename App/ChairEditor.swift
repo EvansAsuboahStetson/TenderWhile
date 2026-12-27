@@ -340,7 +340,7 @@ struct ChairTarget: View {
           )
           .accessibilityElement()
           .accessibilityAddTraits(.isButton)
-          .accessibilityLabel("Second chair")
+          .accessibilityLabel("Second chair").guideSpot(.second)
           .accessibilityHint(
             chair.hasChosenSeat ? "Open chair options. Touch and hold to edit." : "About this chair"
           )
@@ -376,7 +376,8 @@ struct ChairTarget: View {
                 )
                 .frame(width: w * 0.16, height: w * 0.016).offset(y: 3).shadow(radius: 2, y: 3)
               }.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-          }.accessibilityLabel("Telephone").position(project(282, 823, gaze, proxy.size))
+          }.accessibilityLabel("Telephone").guideSpot(.phone).position(
+            project(282, 823, gaze, proxy.size))
         }
         if chair.photo != nil {
           Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
@@ -389,21 +390,21 @@ struct ChairTarget: View {
                 gaze, proxy.size))
         }
         Button(action: tray) { Color.clear.contentShape(Rectangle()) }
-          .accessibilityLabel("Walnut tray")
+          .accessibilityLabel("Walnut tray").guideSpot(.tray)
           .frame(width: together ? 74 : 46, height: 46)
           .position(
             project(
               together ? (sheet ? 1340 : 1300) : 1410, together ? (sheet ? 1580 : 1640) : 1498,
               gaze, proxy.size))
         Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
-          .accessibilityLabel("Open drawer")
+          .accessibilityLabel("Open drawer").guideSpot(.drawer)
           .accessibilityHint("Bring a memory or revisit words and pictures")
           .frame(width: 86, height: 52)
           .anchorPreference(key: DrawerAnchor.self, value: .center) { $0 }
           .position(project(center.x, center.y, gaze, proxy.size))
         if !sheet {
           Button(action: paper) { Color.clear.contentShape(Rectangle()) }
-            .accessibilityLabel(folded ? "Open folded paper" : "Blank paper")
+            .accessibilityLabel(folded ? "Open folded paper" : "Blank paper").guideSpot(.paper)
             .accessibilityHint(folded ? "Read the letter" : "Leave some words")
             .frame(width: together ? 68 : 46, height: 44)
             .position(project(page.x, page.y, gaze, proxy.size))
@@ -433,15 +434,15 @@ struct EntranceTargets: View {
       let x = size.width / 2 - layout.side * 0.266
       Group {
         Button(action: sit) { Color.clear.contentShape(Rectangle()) }
-          .accessibilityLabel("Your chair").accessibilityHint("Just sit")
+          .accessibilityLabel("Your chair").guideSpot(.chair).accessibilityHint("Just sit")
           .frame(width: layout.side * 0.46, height: layout.side * 0.46)
           .position(x: size.width / 2 + layout.side * 0.11, y: layout.top + layout.side * 0.65)
         Button(action: hold) { Color.clear.contentShape(Rectangle()) }
-          .accessibilityLabel("Hold the stone")
+          .accessibilityLabel("Hold the stone").guideSpot(.tray)
           .frame(width: 64, height: 44)
           .position(x: x, y: layout.top + layout.side * 0.62)
         Button(action: drawer) { Color.clear.contentShape(Rectangle()) }
-          .accessibilityLabel("Open drawer").accessibilityHint(
+          .accessibilityLabel("Open drawer").guideSpot(.drawer).accessibilityHint(
             "Bring a memory or revisit words and pictures"
           )
           .frame(width: 78, height: 52)

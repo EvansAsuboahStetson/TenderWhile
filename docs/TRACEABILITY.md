@@ -67,3 +67,4 @@
 | TW-68.2 | Surface snapping and saved rotation for keepsakes and photos | Room/Placement.swift, App/TheirThings.swift, Tests/BelongingTests.swift, Checks/dragBelonging.yaml |
 | TW-68.3 | Lighting, print edges, contact shadows and foreground chair arm | App/PrintFinish.swift, Checks/photograph.yaml, App/Relight.txt, App/BelongingArt.swift, App/RoomRenderer.swift |
 | TW-70 | One optional choice opens the chair editor, a keepsake, Just me or the room. Existing places bypass the welcome. | App/FirstVisit.swift, Tests/FirstVisitTests.swift, Checks/firstVisit.yaml, Checks/firstVisitPaths.yaml |
+| TW-84 | Optional room labels, accessible list and offline captioned tour with five chapters | App/RoomGuide.swift, App/RoomTour.swift, Checks/roomGuide.yaml, Checks/stoneGuide.yaml, Checks/roomTour.yaml, docs/ROOM_TOUR_CREDITS.md |

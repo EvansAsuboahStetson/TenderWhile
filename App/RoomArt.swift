@@ -265,7 +265,7 @@ struct PendantControl: View {
         )
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Pendant brightness")
+        .accessibilityLabel("Pendant brightness").guideSpot(.light)
         .accessibilityValue(brightness.formatted(.percent.precision(.fractionLength(0))))
         .accessibilityAction { toggle() }
         .accessibilityAdjustableAction { direction in
